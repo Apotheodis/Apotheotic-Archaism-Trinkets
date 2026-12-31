@@ -654,6 +654,20 @@ public final class CoreSmokeTest {
             throw new AssertionError("Fractional source XP bonuses must accumulate without being discarded");
         }
 
+        KillAbilityCalculator.Outcome heroRing = KillAbilityCalculator.calculate(
+                Set.of("eu:hero_ring_ring"), false, true);
+        KillAbilityCalculator.Outcome heroRingWrongTarget = KillAbilityCalculator.calculate(
+                Set.of("eu:hero_ring_ring"), false, false);
+        KillAbilityCalculator.Outcome sacredSkull = KillAbilityCalculator.calculate(
+                Set.of("arena:archaic_sacret_skull_archaiccharm"), false, false);
+        if (heroRing.effects().stream().noneMatch(effect ->
+                    effect.effectId().equals("minecraft:hero_of_the_village")
+                            && effect.durationTicks() == 200)
+                || !heroRingWrongTarget.effects().isEmpty()
+                || !sacredSkull.activateSkullKill()) {
+            throw new AssertionError("Hero Ring illager trigger or Sacred Skull stored kill state was not preserved");
+        }
+
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
         catch (IllegalStateException expected) { rejected = true; }
