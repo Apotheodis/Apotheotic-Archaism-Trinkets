@@ -33,18 +33,24 @@ public final class TaggedSourceDynamicPropertyStore implements SourceDynamicProp
 
     @Override
     public double getNumber(String key, double defaultValue) {
+        Double value = getNumberOrNull(key);
+        return value == null ? defaultValue : value;
+    }
+
+    @Override
+    public Double getNumberOrNull(String key) {
         String propertyPrefix = propertyPrefix(key);
         for (String tag : currentTags.get()) {
             if (!tag.startsWith(propertyPrefix)) continue;
             String raw = tag.substring(propertyPrefix.length());
             try {
                 double parsed = Double.parseDouble(raw);
-                return Double.isFinite(parsed) ? parsed : defaultValue;
+                return Double.isFinite(parsed) ? parsed : null;
             } catch (NumberFormatException ignored) {
-                return defaultValue;
+                return null;
             }
         }
-        return defaultValue;
+        return null;
     }
 
     @Override
