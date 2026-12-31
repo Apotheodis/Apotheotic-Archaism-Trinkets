@@ -300,6 +300,49 @@ public final class CoreSmokeTest {
         }
         if (nightTags.contains("arena:night_counted")) throw new AssertionError("Sleeping did not clear the night-counted tag");
 
+        Set<String> offensiveTags = new HashSet<>();
+        TaggedSourceDynamicPropertyStore offensiveStore = new TaggedSourceDynamicPropertyStore(
+                () -> Set.copyOf(offensiveTags), offensiveTags::add, offensiveTags::remove);
+        offensiveStore.setInt(SourceCounterService.TATTERS_KING_KILLS, 3);
+        Set<String> offensiveOwners = Set.of(
+                "arena:nefrite_edged_sword_talisman",
+                "arena:complexion_afinity_bracelet_charm",
+                "arena:doble_edged_charm",
+                "arena:archaic_triple_edged_sword_archaiccharm",
+                "arena:cherry_sword_charm",
+                "arena:conscious_star_archaiccharm",
+                "arena:demon_mask_face",
+                "arena:dream_tatters_of_the_king_body"
+        );
+        SourceCounterService.OffensiveHitOutcome[] hitOutcomes = new SourceCounterService.OffensiveHitOutcome[12];
+        for (int hit = 1; hit <= 11; hit++) {
+            hitOutcomes[hit] = SourceCounterService.resolvePlayerHit(
+                    offensiveStore, offensiveOwners, Set.copyOf(offensiveTags),
+                    new SourceCounterService.ConsumerTagAccess() {
+                        @Override public void add(String tag) { offensiveTags.add(tag); }
+                        @Override public void remove(String tag) { offensiveTags.remove(tag); }
+                    });
+        }
+        if (!hitOutcomes[1].tattersKing()) throw new AssertionError("Tatters King 3-kill hit bonus did not trigger");
+        if (!hitOutcomes[7].edgedSword() || !hitOutcomes[7].complexion()) {
+            throw new AssertionError("Nefrite/Complexion 7th-hit bonuses did not trigger");
+        }
+        if (!hitOutcomes[9].doubleEdged() || !hitOutcomes[9].cherrySword()) {
+            throw new AssertionError("Double-edged/Cherry Sword 9th-hit bonuses did not trigger");
+        }
+        if (!hitOutcomes[10].tripleEdged()) throw new AssertionError("Triple-edged 10th-hit bonus did not trigger");
+        if (!hitOutcomes[11].consciousStar() || !hitOutcomes[11].demonMask()) {
+            throw new AssertionError("Conscious Star/Demon Mask 11th-hit bonuses did not trigger");
+        }
+        for (String property : List.of("edged_hits", "complexion_hits", "doble_edged_hits",
+                "triple_edged_hits", "cherry_sword_hits", "conscious_hits", "demon_mask_hits",
+                SourceCounterService.TATTERS_KING_KILLS)) {
+            if (offensiveStore.getInt(property, -1) != 0) {
+                throw new AssertionError("Triggered offensive hit property was not consumed: " + property);
+            }
+        }
+        if (offensiveTags.contains("mask9_ready")) throw new AssertionError("Demon Mask ready tag was not consumed on activation");
+
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
         catch (IllegalStateException expected) { rejected = true; }
