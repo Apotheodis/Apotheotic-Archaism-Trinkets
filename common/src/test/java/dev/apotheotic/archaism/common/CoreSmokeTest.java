@@ -7,6 +7,7 @@ import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
+import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
@@ -41,6 +42,13 @@ public final class CoreSmokeTest {
         if (!claws.slots().contains(AccessorySlot.GAUNTLET) || !claws.slots().contains(AccessorySlot.GAUNTLET_LEFT)) throw new AssertionError("Multi-slot mapping was lost");
         if (claws.statModifiers().get("attack") != 1.0 || claws.statModifiers().get("meleeD") != 0.05) throw new AssertionError("Source modifiers were not preserved");
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
+        if (GeneratedPassiveEffectCatalog.RULES.stream().anyMatch(rule -> rule.ownerKey().contains("//"))) {
+            throw new AssertionError("JavaScript comments were incorrectly parsed as passive owner keys");
+        }
+        if (!AccessoryRuntimeData.runtimeOwnerKeys().containsAll(Set.of(
+                "arena:conscious_charge", "arena:mask_charged", "archaic_scroll", "bloodemblem_active"))) {
+            throw new AssertionError("Non-equipment passive owner keys were not identified");
+        }
 
         List<PassiveEffectRule> testRules = List.of(
                 new PassiveEffectRule("test:boots", "strength", 3, 330, "1", "test.js"),
@@ -61,13 +69,15 @@ public final class CoreSmokeTest {
             throw new AssertionError("Source immunity mappings were not preserved: " + judgmentImmunities);
         }
         List<AccessoryEffectService.EquippedAccessory> clawsLoadout = List.of(
-                new AccessoryEffectService.EquippedAccessory("archaism_trinkets:a_feral_claws", "gauntletleft"));
+                new AccessoryEffectService.EquippedAccessory("archaism_trinkets:a_feral_claws", "archaism/gauntletleft"));
         Set<String> clawsOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(generated, clawsLoadout, Set.of("bloodemblem_active"));
         if (!clawsOwnerKeys.contains("arena:a_feral_claws_gauntletleft") || !clawsOwnerKeys.contains("bloodemblem_active")) {
             throw new AssertionError("Native equipped slot was not mapped to the source owner key");
         }
         if (AccessorySlot.fromCuriosSlotId("archaism_ring").orElseThrow() != AccessorySlot.RING
-                || AccessorySlot.fromTrinketsSlotId("archaism", "ring").orElseThrow() != AccessorySlot.RING) {
+                || AccessorySlot.fromTrinketsSlotId("archaism", "ring").orElseThrow() != AccessorySlot.RING
+                || AccessorySlot.fromNativeSlotId("archaism/gauntletleft").orElseThrow() != AccessorySlot.GAUNTLET_LEFT
+                || AccessorySlot.fromNativeSlotId("archaism_gauntletleft").orElseThrow() != AccessorySlot.GAUNTLET_LEFT) {
             throw new AssertionError("Native slot ID mapping failed");
         }
 
@@ -113,6 +123,10 @@ public final class CoreSmokeTest {
                 "headBlock.typeId?.includes('water') && feetBlock?.typeId?.includes('water')",
                 sourceSnapshot::get)) {
             throw new AssertionError("Composite block-condition evaluation failed");
+        }
+        if (PassiveEffectConditionEvaluator.evaluate(
+                "player.getDynamicProperty('arena:uninitialized') >= 1", pathName -> null)) {
+            throw new AssertionError("An uninitialized Bedrock dynamic property must compare false");
         }
         for (PassiveEffectRule rule : GeneratedPassiveEffectCatalog.RULES) {
             PassiveEffectConditionEvaluator.evaluate(rule.conditionExpression(), pathName -> {
