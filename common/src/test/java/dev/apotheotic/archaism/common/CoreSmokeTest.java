@@ -58,10 +58,13 @@ public final class CoreSmokeTest {
         }
         AccessoryDefinition claws = generated.find("arena:a_feral_claws").orElseThrow();
         if (generated.findByJavaIdentifier("archaism_trinkets:a_feral_claws").orElseThrow() != claws) throw new AssertionError("Generated Java mapping failed");
+        if (!"arena:a_feral_claws".equals(AccessoryEffectService.resolveSourceIdentifier(generated, claws.javaIdentifier()))) {
+            throw new AssertionError("Generated catalog ID resolution failed");
+        }
         for (String sourceId : List.of("arena:hemlock_gauntlets", "arena:ornament_boots")) {
-            var definition = generated.find(sourceId).orElseThrow();
-            if (!sourceId.equals(AccessoryEffectService.resolveSourceIdentifier(generated, definition.javaIdentifier()))) {
-                throw new AssertionError("Generated source ID resolution failed for " + sourceId);
+            String javaId = "archaism_trinkets:" + sourceId.substring("arena:".length());
+            if (!sourceId.equals(AccessoryEffectService.resolveSourceIdentifier(generated, javaId))) {
+                throw new AssertionError("Source-only combat item ID resolution failed for " + sourceId);
             }
         }
         if (GeneratedItemProfiles.PROFILES.size() != 621) {
