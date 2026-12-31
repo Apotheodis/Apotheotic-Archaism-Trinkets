@@ -7,6 +7,7 @@ package dev.apotheotic.archaism.common.state;
  */
 public interface SourceDynamicPropertyStore {
     double getNumber(String key, double defaultValue);
+    Double getNumberOrNull(String key);
     void setNumber(String key, double value);
     void remove(String key);
 
