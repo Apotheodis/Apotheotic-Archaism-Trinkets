@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Merge all supplied Archaism MCADDON registries and generate Java mod data."""
+from __future__ import annotations
+import json, re, sys, zipfile
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import generate_accessory_catalog as base
+
+ARCHIVES = [
+    "ArchaismTrinketsV1.4.2-AddOn.mcaddon",
+    "Expansions(V1.4 Update).mcaddon",
+    "HotFix-Hydra-expansionV1.2-AddOn.mcaddon",
+    "The-TragedyV1.3.1-AddOn.mcaddon",
+]
+RES = ROOT / "common/src/main/resources"
+JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryIds.java"
+ICONS = {
+    "head":"empty_head.png","body":"empty_body.png","feet":"empty_feet.png",
+    "necklace":"empty_necklace.png","ring":"empty_ring.png","charm":"empty_charm.png",
+    "gauntlet":"empty_gauntlet.png","talisman":"empty_talisman.png",
+    "heartycharm":"empty_hearty_charm.png","doll":"empty_doll.png",
+    "witherring":"empty_main_ring.png","archaiccharm":"empty_main_charm.png",
+    "book":"empty_book.png","amulet":"empty_amulet.png","earring":"empty_earring.png",
+    "gauntletleft":"empty_gauntlet_2.png","witherringdown":"empty_main_ring.png",
+    "earringdown":"empty_earring.png","face":"empty_mask.png",
+    "rune":"empty_rune.png","runedown":"empty_rune.png",
+}
+
+def strip_comments(text: str) -> str:
+    return re.sub(r"(?m)^\s*//.*$", "", text)
+
+def json_write(path: Path, value: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+def texture_map(zf: zipfile.ZipFile) -> dict[str, str]:
+    result = {}
+    for name in zf.namelist():
+        if not name.replace("\\", "/").endswith("textures/item_texture.json"):
+            continue
+        try:
+            data = json.loads(strip_comments(zf.read(name).decode("utf-8-sig")))
+        except Exception:
+            continue
+        for key, meta in data.get("texture_data", {}).items():
+            if not isinstance(meta, dict): continue
+            value = meta.get("textures")
+            if isinstance(value, list): value = value[0] if value else None
+            if isinstance(value, dict): value = value.get("path") or value.get("textures")
+            if isinstance(value, str): result[key] = value.removesuffix(".png")
+    return result
+
+def collect_definitions(archives):
+    definitions, textures, language = {}, {}, {}
+    for archive_name, zf in archives:
+        tmap = texture_map(zf)
+        names = [n.replace("\\", "/") for n in zf.namelist()]
+        for name in names:
+            if "/items/" in name and name.endswith(".json"):
+                try:
+                    root = json.loads(zf.read(name).decode("utf-8-sig"))
+                    item = root.get("minecraft:item", {})
+                    identifier = item.get("description", {}).get("identifier")
+                    if not identifier: continue
+                    components = item.get("components", {})
+                    icon = components.get("minecraft:icon")
+                    if isinstance(icon, dict): icon = icon.get("texture")
+                    if isinstance(icon, list): icon = icon[0] if icon else None
+                    texture_file = None
+                    if icon in tmap:
+                        target = tmap[icon].removesuffix(".png") + ".png"
+                        texture_file = next((n for n in names if n == target or n.endswith("/" + target)), None)
+                    definitions.setdefault(identifier, {"source_archive":archive_name,"source_item_json":name,"icon_key":icon,"texture_file":texture_file})
+                    if texture_file: textures.setdefault(identifier, (zf, texture_file))
+                except Exception: continue
+            if name.endswith("texts/en_US.lang"):
+                try:
+                    for line in zf.read(name).decode("utf-8-sig").splitlines():
+                        if not line.startswith("item.") or "=" not in line: continue
+                        key, value = line.split("=",1)
+                        label = value.replace("\\n","\n").split("\n",1)[0]
+                        label = re.sub(r"§.","",label).strip()
+                        label = "".join(c for c in label if c.isprintable() and not (0xE000 <= ord(c) <= 0xF8FF))
+                        if label: language.setdefault(key[5:],label)
+                except Exception: pass
+    return definitions, textures, language
+
+def java_id(source_id: str) -> str:
+    namespace, path = source_id.split(":",1)
+    path = path.replace("/","_")
+    return "archaism_trinkets:" + (path if namespace == "arena" else namespace + "_" + path)
+
+def main() -> int:
+    missing = [name for name in ARCHIVES if not (ROOT/name).is_file()]
+    if missing:
+        print("Missing source archive(s): " + ", ".join(missing), file=sys.stderr)
+        return 2
+    archives = [(name,zipfile.ZipFile(ROOT/name)) for name in ARCHIVES]
+    try:
+        scripts = []
+        for pack_name,zf in archives:
+            for name in zf.namelist():
+                normalized = name.replace("\\","/")
+                if "/scripts/trinkets/" not in normalized or not normalized.endswith(".js"): continue
+                if normalized.rsplit("/",1)[-1] in {"main.js","trinketsInv.js","Vector3.js"}: continue
+                scripts.append((pack_name+"::"+normalized,zf.read(name).decode("utf-8-sig")))
+        items, raw_count = base.parse_registry(scripts)
+        if len(items) < 800: raise RuntimeError(f"Accessory registry unexpectedly small: {len(items)}")
+        definitions, texture_sources, language = collect_definitions(archives)
+        for item in items:
+            source_id = item["source_identifier"]
+            definition = definitions.get(source_id)
+            if definition:
+                item["java_identifier"] = java_id(source_id)
+                item["definition_status"] = "local_item_definition"
+                item["item_definition"] = definition
+                item["display_name"] = language.get(source_id) or source_id.split(":",1)[1].replace("_"," ").title()
+            else:
+                item["java_identifier"] = source_id
+                item["definition_status"] = "optional_or_unresolved_source_reference"
+        slots = sorted({s for item in items for s in item["slots"]})
+        slot_counts = Counter(s for item in items for s in item["slots"])
+        local_paths = sorted({item["java_identifier"].split(":",1)[1] for item in items if item["definition_status"]=="local_item_definition"})
+        catalog = {
+            "schema_version":2,"source_archives":ARCHIVES,"raw_registry_entry_count":raw_count,
+            "unique_identifier_count":len(items),"local_item_definition_count":len(local_paths),
+            "optional_or_unresolved_count":len(items)-len(local_paths),"slot_identifiers":slots,
+            "slot_assignment_counts":dict(sorted(slot_counts.items())),"trinkets":items,
+        }
+        json_write(RES/"data/archaism_trinkets/bedrock_registry.json",catalog)
+        JAVA.parent.mkdir(parents=True,exist_ok=True)
+        lines=["package dev.apotheotic.archaism.common.generated;","","import java.util.List;","","/** Generated from the provided Bedrock archives. */","public final class GeneratedAccessoryIds {","    private GeneratedAccessoryIds() {}","    public static final List<String> LOCAL_ITEM_PATHS = List.of("]
+        for index,path in enumerate(local_paths):
+            lines.append('        "'+path.replace("\\","\\\\").replace('"','\\"')+'"'+("," if index<len(local_paths)-1 else ""))
+        lines += ["    );","}",""]
+        JAVA.write_text("\n".join(lines),encoding="utf-8")
+        for slot_index,slot in enumerate(slots):
+            values=sorted({item["java_identifier"] if item["definition_status"]=="local_item_definition" else "?"+item["java_identifier"] for item in items if slot in item["slots"]})
+            json_write(RES/f"data/archaism_trinkets/curios/slots/archaism_{slot}.json",{"size":1,"order":100+slot_index,"icon":"curios:slot/empty_curios_slot","use_native_gui":True,"validators":["curios:tag"]})
+            json_write(RES/f"data/curios/tags/items/archaism_{slot}.json",{"replace":False,"values":values})
+            json_write(RES/f"data/trinkets/slots/archaism/{slot}.json",{"amount":1,"order":slot_index,"icon":f"archaism_trinkets:gui/slots/archaism/{slot}","drop_rule":"default","validator_predicates":["trinkets:tag"]})
+            json_write(RES/f"data/trinkets/tags/items/archaism/{slot}.json",{"replace":False,"values":values})
+        for slot,icon_name in ICONS.items():
+            found=None
+            for _,zf in archives:
+                for name in zf.namelist():
+                    if name.replace("\\","/").endswith("/textures/ui/"+icon_name):
+                        found=(zf,name); break
+                if found: break
+            if found:
+                zf,name=found
+                out=RES/f"assets/archaism_trinkets/textures/gui/slots/archaism/{slot}.png"
+                out.parent.mkdir(parents=True,exist_ok=True); out.write_bytes(zf.read(name))
+        assets=RES/"assets/archaism_trinkets"
+        model_dir=assets/"models/item"; texture_dir=assets/"textures/item"
+        lang={}; copied=0
+        for item in items:
+            if item["definition_status"]!="local_item_definition": continue
+            source_id=item["source_identifier"]; path=item["java_identifier"].split(":",1)[1]
+            lang[f"item.archaism_trinkets.{path}"]=item["display_name"]
+            if source_id in texture_sources:
+                zf,source_path=texture_sources[source_id]
+                target=texture_dir/f"{path}.png"; target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_bytes(zf.read(source_path)); copied+=1
+            json_write(model_dir/f"{path}.json",{"parent":"minecraft:item/generated","textures":{"layer0":f"archaism_trinkets:item/{path}"}})
+        json_write(assets/"lang/en_us.json",lang)
+        print(f"Registry: {len(items)} unique accessories / {raw_count} raw entries from four packages.")
+        print(f"Registered local items: {len(local_paths)}; optional/unresolved references: {len(items)-len(local_paths)}.")
+        print(f"Native slot definitions: {len(slots)}; original item textures copied: {copied}.")
+        return 0
+    finally:
+        for _,zf in archives: zf.close()
+
+if __name__=="__main__":
+    raise SystemExit(main())
