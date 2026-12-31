@@ -157,7 +157,9 @@ final class NeoForgePassiveEffects {
     private static void applyKillAbilities(ServerPlayer attacker, LivingEntity killedEntity) {
         awardKillExperience(attacker, killedEntity);
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
-                activeOwnerKeys(attacker), killedEntity.getType().getCategory() == MobCategory.MONSTER);
+                activeOwnerKeys(attacker), killedEntity.getType().getCategory() == MobCategory.MONSTER,
+                Set.of("minecraft:pillager", "minecraft:evoker", "minecraft:vindicator",
+                        "minecraft:illusioner", "minecraft:ravager").contains(BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString()));
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             ResourceLocation id = ResourceLocation.tryParse(grant.effectId());
             if (id == null) continue;
@@ -185,6 +187,7 @@ final class NeoForgePassiveEffects {
                 nearby.teleportTo(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ());
             }
         }
+        if (outcome.activateSkullKill()) attacker.addTag("skull_kill");
         if (outcome.activateBloodEmblem()) {
             SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.level().getGameTime(),
                     new SourceCounterService.ConsumerTagAccess() {
