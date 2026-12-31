@@ -71,7 +71,8 @@ final class ForgePassiveEffects {
                             || event.getSource().getDirectEntity() instanceof Projectile);
             applyRetaliatoryHitEffects(victim, attacker);
         }
-        if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            LivingEntity target = event.getEntity();
             SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
             applyOffensiveStatusEffects(attacker, target, outcome);
             applySourceHitEffects(attacker, target,
