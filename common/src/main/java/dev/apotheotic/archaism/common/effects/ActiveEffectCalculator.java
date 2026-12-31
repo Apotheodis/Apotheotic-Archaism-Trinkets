@@ -7,15 +7,19 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Mirrors Bedrock giveEffect(): sum levels per effect, keep the longest
- * duration, then resolve the four source-defined opposing-effect pairs.
+ * Mirrors Bedrock giveEffect(): sum levels per effect, keep the shortest
+ * duration, resolve all seven source opposition pairs, then cap Resistance
+ * and Regeneration at four levels.
  */
 public final class ActiveEffectCalculator {
     private static final List<Conflict> CONFLICTS = List.of(
             new Conflict("poison", "regeneration"),
             new Conflict("weakness", "strength"),
             new Conflict("mining_fatigue", "haste"),
-            new Conflict("slowness", "speed")
+            new Conflict("slowness", "speed"),
+            new Conflict("freezing", "fire_resistance"),
+            new Conflict("hunger", "resistance"),
+            new Conflict("blindness", "night_vision")
     );
 
     private ActiveEffectCalculator() {}
@@ -34,7 +38,7 @@ public final class ActiveEffectCalculator {
                 combined.put(rule.effectId(), new MutableEffect(rule.amplifierLevel(), rule.durationTicks()));
             } else {
                 existing.level += rule.amplifierLevel();
-                existing.duration = Math.max(existing.duration, rule.durationTicks());
+                existing.duration = Math.min(existing.duration, rule.durationTicks());
             }
         }
 
@@ -54,9 +58,17 @@ public final class ActiveEffectCalculator {
             }
         }
 
+        cap(combined, "resistance", 4);
+        cap(combined, "regeneration", 4);
+
         Map<String, ActiveEffect> result = new LinkedHashMap<>();
         combined.forEach((id, value) -> result.put(id, new ActiveEffect(id, value.level, value.duration)));
         return Map.copyOf(result);
+    }
+
+    private static void cap(Map<String, MutableEffect> effects, String id, int maximumLevel) {
+        MutableEffect effect = effects.get(id);
+        if (effect != null) effect.level = Math.min(effect.level, maximumLevel);
     }
 
     private static final class MutableEffect {
