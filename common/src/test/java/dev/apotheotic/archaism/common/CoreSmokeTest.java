@@ -4,6 +4,9 @@ import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
+import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +37,20 @@ public final class CoreSmokeTest {
         if (generated.findByJavaIdentifier("archaism_trinkets:a_feral_claws").orElseThrow() != claws) throw new AssertionError("Generated Java mapping failed");
         if (!claws.slots().contains(AccessorySlot.GAUNTLET) || !claws.slots().contains(AccessorySlot.GAUNTLET_LEFT)) throw new AssertionError("Multi-slot mapping was lost");
         if (claws.statModifiers().get("attack") != 1.0 || claws.statModifiers().get("meleeD") != 0.05) throw new AssertionError("Source modifiers were not preserved");
+        if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
+
+        List<PassiveEffectRule> testRules = List.of(
+                new PassiveEffectRule("test:boots", "strength", 3, 330, "1", "test.js"),
+                new PassiveEffectRule("test:ring", "weakness", 1, 60, "1", "test.js"),
+                new PassiveEffectRule("test:amulet", "resistance", 6, 120, "1", "test.js")
+        );
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects = PassiveEffectCalculator.calculate(
+                testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of(), "1"::equals);
+        if (effects.get("strength").amplifierLevel() != 2 || effects.containsKey("weakness")) throw new AssertionError("Opposed passive effects were not subtracted correctly");
+        if (effects.get("resistance").amplifierLevel() != 4) throw new AssertionError("Resistance cap failed");
+        Map<String, PassiveEffectCalculator.ActiveEffect> immune = PassiveEffectCalculator.calculate(
+                testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of("strength"), "1"::equals);
+        if (immune.containsKey("strength")) throw new AssertionError("Passive effect immunity failed");
 
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
