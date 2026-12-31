@@ -274,7 +274,7 @@ final class FabricPassiveEffects {
                     target -> target != killedEntity
                             && target.getType().getSpawnGroup() == SpawnGroup.MONSTER
                             && target.squaredDistanceTo(killedEntity) <= 4.0D)) {
-                nearby.teleport(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ());
+                nearby.teleport(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ(), false);
             }
         }
         if (outcome.activateBloodEmblem()) {
