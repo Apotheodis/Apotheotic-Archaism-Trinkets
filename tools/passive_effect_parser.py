@@ -230,6 +230,7 @@ def extract_passive_effects(source: str, source_script: str) -> list[dict[str, A
 
 def extract_tag_immunities(source: str, source_script: str) -> dict[str, list[str]]:
     """Extract the source tagImmunities object as owner-key -> effect IDs."""
+    source = _strip_js_comments(source)
     marker = source.find("export const tagImmunities")
     if marker < 0:
         raise ValueError(f"tagImmunities export not found in {source_script}")
