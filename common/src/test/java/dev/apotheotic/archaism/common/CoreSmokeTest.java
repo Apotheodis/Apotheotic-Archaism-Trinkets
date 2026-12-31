@@ -477,6 +477,25 @@ public final class CoreSmokeTest {
         }
         if (offensiveTags.contains("mask9_ready")) throw new AssertionError("Demon Mask ready tag was not consumed on activation");
 
+        Set<String> bloodEmblemTags = new HashSet<>();
+        TaggedSourceDynamicPropertyStore bloodEmblemStore = new TaggedSourceDynamicPropertyStore(
+                () -> Set.copyOf(bloodEmblemTags), bloodEmblemTags::add, bloodEmblemTags::remove);
+        SourceCounterService.ConsumerTagAccess bloodEmblemTagAccess =
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { bloodEmblemTags.add(tag); }
+                    @Override public void remove(String tag) { bloodEmblemTags.remove(tag); }
+                };
+        SourceCounterService.activateBloodEmblem(bloodEmblemStore, 100L, bloodEmblemTagAccess);
+        if (!bloodEmblemTags.contains(SourceCounterService.BLOOD_EMBLEM_ACTIVE_TAG)
+                || SourceCounterService.expireBloodEmblem(bloodEmblemStore, 159L, bloodEmblemTagAccess)) {
+            throw new AssertionError("Bloodbound Emblem activated or expired at the wrong time");
+        }
+        if (!SourceCounterService.expireBloodEmblem(bloodEmblemStore, 160L, bloodEmblemTagAccess)
+                || bloodEmblemTags.contains(SourceCounterService.BLOOD_EMBLEM_ACTIVE_TAG)
+                || bloodEmblemStore.getNumber(SourceCounterService.BLOOD_EMBLEM_RESET_AT, -1) != -1) {
+            throw new AssertionError("Bloodbound Emblem did not expire and clear its timer after 60 ticks");
+        }
+
         KillAbilityCalculator.Outcome killAbilities = KillAbilityCalculator.calculate(Set.of(
                 "arena:rhetoric_skull_talisman",
                 "eu:bravery_ring_ring",
