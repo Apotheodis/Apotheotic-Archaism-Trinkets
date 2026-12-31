@@ -180,3 +180,27 @@ def extract_passive_effects(source: str, source_script: str) -> list[dict[str, A
                 "source_script": source_script,
             })
     return rules
+
+def extract_tag_immunities(source: str, source_script: str) -> dict[str, list[str]]:
+    """Extract the source tagImmunities object as owner-key -> effect IDs."""
+    marker = source.find("export const tagImmunities")
+    if marker < 0:
+        raise ValueError(f"tagImmunities export not found in {source_script}")
+    object_start = source.find("{", marker)
+    if object_start < 0:
+        raise ValueError(f"tagImmunities object not found in {source_script}")
+    object_end = _matching(source, object_start, "{", "}")
+    body = source[object_start + 1:object_end]
+    result: dict[str, list[str]] = {}
+    for entry in _split_top_level(body):
+        pair = _split_top_level(entry, ":")
+        if len(pair) < 2:
+            continue
+        owner_key = _unquote(pair[0])
+        value = ":".join(pair[1:]).strip()
+        if not value.startswith("["):
+            continue
+        array_end = _matching(value, 0, "[", "]")
+        effects = [_unquote(item) for item in _split_top_level(value[1:array_end]) if item.strip()]
+        result[owner_key] = effects
+    return result
