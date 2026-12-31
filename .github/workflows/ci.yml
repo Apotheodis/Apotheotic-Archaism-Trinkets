@@ -41,7 +41,7 @@ jobs:
           - platform: platforms/forge-1.20.1
             java-version: '17'
           - platform: platforms/fabric-1.20.1
-            java-version: '17'
+            java-version: '21'
           - platform: platforms/neoforge-1.21.1
             java-version: '21'
           - platform: platforms/fabric-1.21.1
