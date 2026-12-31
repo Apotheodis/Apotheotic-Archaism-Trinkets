@@ -20,7 +20,6 @@ public final class DashImpulseCalculator {
                 activeOwnerKeys, usedDashes, falling, cursedActive, velocityX, velocityZ);
         if (!attempt.allowed()) return Result.denied(attempt.denial());
 
-        double speed = Math.hypot(velocityX, velocityZ);
         double scale = attempt.use().horizontalScale();
         return new Result(true, ExtraJumpCalculator.Denial.NONE,
                 velocityX * scale,
