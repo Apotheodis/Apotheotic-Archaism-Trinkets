@@ -1,0 +1,171 @@
+package dev.apotheotic.archaism.fabric;
+
+import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
+import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
+import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.SourceConditionContext;
+import dev.apotheotic.archaism.common.effects.SourceValueResolver;
+import dev.emi.trinkets.api.SlotReference;
+import dev.emi.trinkets.api.TrinketComponent;
+import dev.emi.trinkets.api.TrinketsApi;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.block.Block;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Pair;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Server-authoritative adapter from Trinkets 3.10 to the common source effect engine. */
+final class FabricPassiveEffects {
+    private static final int UPDATE_INTERVAL_TICKS = 50;
+
+    private FabricPassiveEffects() {}
+
+    static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
+    }
+
+    private static void onServerTick(MinecraftServer server) {
+        long tick = server.getOverworld().getTime();
+        if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) != 0) return;
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            updatePlayer(player);
+        }
+    }
+
+    private static void updatePlayer(ServerPlayerEntity player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        TrinketsApi.getTrinketComponent(player).ifPresent(component -> collectEquipped(component, equipped));
+        Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
+        SourceConditionContext context = createContext(player);
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects =
+                AccessoryEffectService.calculatePassiveEffects(
+                        AccessoryRuntimeData.ACCESSORIES,
+                        equipped,
+                        runtimeOwnerKeys,
+                        AccessoryRuntimeData.PASSIVE_RULES,
+                        AccessoryRuntimeData.IMMUNITIES,
+                        path -> resolveSourcePath(path, context, player)
+                );
+        applyEffects(player, effects);
+    }
+
+    private static void collectEquipped(
+            TrinketComponent component,
+            List<AccessoryEffectService.EquippedAccessory> equipped
+    ) {
+        for (Pair<SlotReference, ItemStack> pair : component.getAllEquipped()) {
+            SlotReference reference = pair.getLeft();
+            String group = reference.inventory().getSlotType().getGroup();
+            if (!"archaism".equals(group)) continue;
+            String slot = reference.inventory().getSlotType().getName();
+            String itemId = Registries.ITEM.getId(pair.getRight().getItem()).toString();
+            equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, group + "/" + slot));
+        }
+    }
+
+    private static SourceConditionContext createContext(ServerPlayerEntity player) {
+        BlockPos feet = player.getBlockPos();
+        BlockPos below = feet.down();
+        BlockPos head = feet.up();
+        Vec3d velocity = player.getVelocity();
+        ItemStack mainHand = player.getMainHandStack();
+        ItemStack offHand = player.getOffHandStack();
+        ItemStack headItem = player.getEquippedStack(EquipmentSlot.HEAD);
+        ItemStack chestItem = player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack legsItem = player.getEquippedStack(EquipmentSlot.LEGS);
+        ItemStack feetItem = player.getEquippedStack(EquipmentSlot.FEET);
+
+        return SourceConditionContext.builder()
+                .put("player.dimension.id", player.getWorld().getRegistryKey().getValue().toString())
+                .put("belowBlock?.typeId", blockId(player.getWorld().getBlockState(below).getBlock()))
+                .put("feetBlock?.typeId", blockId(player.getWorld().getBlockState(feet).getBlock()))
+                .put("headBlock.typeId", blockId(player.getWorld().getBlockState(head).getBlock()))
+                .put("player.getComponent('minecraft:health').currentValue", (double) player.getHealth())
+                .put("player.getComponent('equippable').getEquipment('Head')?.typeId", itemId(headItem))
+                .put("player.getComponent('equippable').getEquipment('Offhand')?.typeId", itemId(offHand))
+                .put("mainhand?.typeId", itemId(mainHand))
+                .put("mainhand?.amount", (double) mainHand.getCount())
+                .put("headItem?.typeId", itemId(headItem))
+                .put("chestItem?.typeId", itemId(chestItem))
+                .put("legsItem?.typeId", itemId(legsItem))
+                .put("feetItem?.typeId", itemId(feetItem))
+                .put("player.isSleeping", player.isSleeping())
+                .put("player.isSneaking", player.isSneaking())
+                .put("player.isFalling", !player.isOnGround() && velocity.y < -0.08)
+                .put("player.level", (double) player.experienceLevel)
+                .put("world.getTimeOfDay()", (double) Math.floorMod(player.getWorld().getTimeOfDay(), 24000L))
+                .put("player.getVelocity().x", velocity.x)
+                .put("player.getVelocity().y", velocity.y)
+                .put("player.getVelocity().z", velocity.z)
+                .build();
+    }
+
+    private static Object resolveSourcePath(String path, SourceConditionContext context, ServerPlayerEntity player) {
+        if (path.startsWith("player.hasTag(")) {
+            String tag = quotedArgument(path);
+            return tag != null && player.getCommandTags().contains(tag);
+        }
+        // Bedrock dynamic properties are migrated by the active-ability/state port.
+        // An unset property behaves like JavaScript undefined: numeric comparisons are false.
+        if (path.startsWith("player.getDynamicProperty(")) return null;
+        return context.resolve(path);
+    }
+
+    private static String quotedArgument(String expression) {
+        int first = expression.indexOf('(');
+        int last = expression.lastIndexOf(')');
+        if (first < 0 || last <= first + 2) return null;
+        String value = expression.substring(first + 1, last).trim();
+        if (value.length() < 2) return null;
+        char quote = value.charAt(0);
+        if ((quote != '\'' && quote != '"') || value.charAt(value.length() - 1) != quote) return null;
+        return value.substring(1, value.length() - 1);
+    }
+
+    private static String blockId(Block block) {
+        return Registries.BLOCK.getId(block).toString();
+    }
+
+    private static String itemId(ItemStack stack) {
+        return stack.isEmpty() ? "minecraft:air" : Registries.ITEM.getId(stack.getItem()).toString();
+    }
+
+    private static void applyEffects(
+            ServerPlayerEntity player,
+            Map<String, PassiveEffectCalculator.ActiveEffect> effects
+    ) {
+        for (PassiveEffectCalculator.ActiveEffect active : effects.values()) {
+            Identifier id = parseEffectId(active.effectId());
+            if (id == null) continue;
+            RegistryEntry<StatusEffect> effect = Registries.STATUS_EFFECT.getEntry(id).orElse(null);
+            if (effect == null) continue;
+            player.addStatusEffect(new StatusEffectInstance(
+                    effect,
+                    active.durationTicks(),
+                    Math.max(0, active.amplifierLevel() - 1),
+                    false,
+                    false,
+                    false
+            ));
+        }
+    }
+
+    private static Identifier parseEffectId(String value) {
+        String namespaced = value.indexOf(':') >= 0 ? value : "minecraft:" + value;
+        return Identifier.tryParse(namespaced);
+    }
+}
