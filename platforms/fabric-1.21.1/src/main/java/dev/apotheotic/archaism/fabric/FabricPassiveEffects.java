@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -29,6 +30,7 @@ import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -82,7 +84,10 @@ final class FabricPassiveEffects {
             }
         });
         ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((world, entity, killedEntity) -> {
-            if (entity instanceof ServerPlayerEntity attacker) recordPlayerKill(attacker);
+            if (entity instanceof ServerPlayerEntity attacker) {
+                applyKillAbilities(attacker, killedEntity);
+                recordPlayerKill(attacker);
+            }
         });
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayerEntity serverPlayer) recordBlockBreak(serverPlayer);
@@ -99,6 +104,11 @@ final class FabricPassiveEffects {
     }
 
     private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
+        SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
+            @Override public void add(String tag) { player.addCommandTag(tag); }
+            @Override public void remove(String tag) { player.removeCommandTag(tag); }
+        });
+
         SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
@@ -234,6 +244,27 @@ final class FabricPassiveEffects {
                     @Override public void remove(String tag) { player.removeCommandTag(tag); }
                 }
         );
+    }
+
+    private static void applyKillAbilities(ServerPlayerEntity attacker, LivingEntity killedEntity) {
+        KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
+                activeOwnerKeys(attacker), killedEntity.getType().isIn(EntityTypeTags.MONSTERS));
+        for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
+            Identifier id = parseEffectId(grant.effectId());
+            if (id == null) continue;
+            RegistryEntry<StatusEffect> effect = Registries.STATUS_EFFECT.getEntry(id).orElse(null);
+            if (effect != null) {
+                attacker.addStatusEffect(new StatusEffectInstance(effect, grant.durationTicks(),
+                        grant.amplifier(), false, true, true));
+            }
+        }
+        if (outcome.activateBloodEmblem()) {
+            SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.getWorld().getTime(),
+                    new SourceCounterService.ConsumerTagAccess() {
+                        @Override public void add(String tag) { attacker.addCommandTag(tag); }
+                        @Override public void remove(String tag) { attacker.removeCommandTag(tag); }
+                    });
+        }
     }
 
     private static void recordPlayerKill(ServerPlayerEntity player) {
