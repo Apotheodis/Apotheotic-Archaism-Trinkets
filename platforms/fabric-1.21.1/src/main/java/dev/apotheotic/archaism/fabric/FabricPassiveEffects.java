@@ -2,6 +2,7 @@ package dev.apotheotic.archaism.fabric;
 
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
+import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.SourceConditionContext;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
@@ -31,6 +32,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,6 +70,7 @@ final class FabricPassiveEffects {
         long tick = server.getOverworld().getTime();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             updatePersistentTimers(player, tick);
+            reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
     }
@@ -77,6 +80,24 @@ final class FabricPassiveEffects {
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
         SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
+    }
+
+    private static void reconcilePassiveEffects(ServerPlayerEntity player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        TrinketsApi.getTrinketComponent(player).ifPresent(component -> collectEquipped(component, equipped));
+        Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
+        SourceConditionContext context = createContext(player);
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects =
+                AccessoryEffectService.calculatePassiveEffects(
+                        AccessoryRuntimeData.ACCESSORIES,
+                        equipped,
+                        runtimeOwnerKeys,
+                        AccessoryRuntimeData.PASSIVE_RULES,
+                        AccessoryRuntimeData.IMMUNITIES,
+                        path -> resolveSourcePath(path, context, player, dynamic)
+                );
+        applyEffects(player, effects);
     }
 
     private static void updatePlayer(ServerPlayerEntity player) {
@@ -284,19 +305,69 @@ final class FabricPassiveEffects {
             ServerPlayerEntity player,
             Map<String, PassiveEffectCalculator.ActiveEffect> effects
     ) {
+        long currentTick = player.getWorld().getTime();
+        Set<String> desiredEffectIds = new HashSet<>();
         for (PassiveEffectCalculator.ActiveEffect active : effects.values()) {
             Identifier id = parseEffectId(active.effectId());
             if (id == null) continue;
             RegistryEntry<StatusEffect> effect = Registries.STATUS_EFFECT.getEntry(id).orElse(null);
             if (effect == null) continue;
-            player.addStatusEffect(new StatusEffectInstance(
-                    effect,
-                    active.durationTicks(),
-                    Math.max(0, active.amplifierLevel() - 1),
-                    false,
-                    false,
-                    false
-            ));
+
+            String effectId = id.toString();
+            int amplifier = Math.max(0, active.amplifierLevel() - 1);
+            desiredEffectIds.add(effectId);
+
+            ManagedStatusEffectOwnership.Ownership ownership =
+                    ManagedStatusEffectOwnership.find(player.getCommandTags(), effectId).orElse(null);
+            StatusEffectInstance current = player.getStatusEffect(effect);
+            if (ownership == null) {
+                ownership = current == null
+                        ? new ManagedStatusEffectOwnership.Ownership(
+                                effectId, false, -1, 0, false, false, false, currentTick, amplifier)
+                        : new ManagedStatusEffectOwnership.Ownership(
+                                effectId, true, current.getAmplifier(), current.getDuration(),
+                                current.isAmbient(), current.shouldShowParticles(), current.shouldShowIcon(),
+                                currentTick, amplifier);
+                player.addCommandTag(ManagedStatusEffectOwnership.encode(ownership));
+            } else if (ownership.appliedAmplifier() != amplifier) {
+                player.removeCommandTag(ManagedStatusEffectOwnership.encode(ownership));
+                ownership = ownership.withAppliedAmplifier(amplifier);
+                player.addCommandTag(ManagedStatusEffectOwnership.encode(ownership));
+            }
+
+            current = player.getStatusEffect(effect);
+            if (current == null || current.getDuration() != -1 || current.getAmplifier() != amplifier
+                    || current.isAmbient() || current.shouldShowParticles() || current.shouldShowIcon()) {
+                player.removeStatusEffect(effect);
+                player.addStatusEffect(new StatusEffectInstance(effect, -1, amplifier, false, false, false));
+            }
+        }
+
+        for (ManagedStatusEffectOwnership.Ownership ownership
+                : ManagedStatusEffectOwnership.readAll(player.getCommandTags())) {
+            if (desiredEffectIds.contains(ownership.effectId())) continue;
+            Identifier id = parseEffectId(ownership.effectId());
+            if (id != null) {
+                RegistryEntry<StatusEffect> effect = Registries.STATUS_EFFECT.getEntry(id).orElse(null);
+                if (effect != null) {
+                    StatusEffectInstance current = player.getStatusEffect(effect);
+                    if (current != null && current.getDuration() == -1
+                            && current.getAmplifier() == ownership.appliedAmplifier()
+                            && !current.isAmbient() && !current.shouldShowParticles() && !current.shouldShowIcon()) {
+                        player.removeStatusEffect(effect);
+                        if (ownership.hadPreviousEffect()) {
+                            int remaining = ManagedStatusEffectOwnership.remainingPreviousDuration(ownership, currentTick);
+                            if (remaining == -1 || remaining > 0) {
+                                player.addStatusEffect(new StatusEffectInstance(
+                                        effect, remaining, ownership.previousAmplifier(),
+                                        ownership.previousAmbient(), ownership.previousShowParticles(),
+                                        ownership.previousShowIcon()));
+                            }
+                        }
+                    }
+                }
+            }
+            player.removeCommandTag(ManagedStatusEffectOwnership.encode(ownership));
         }
     }
 

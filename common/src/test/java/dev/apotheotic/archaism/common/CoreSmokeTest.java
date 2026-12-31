@@ -10,6 +10,7 @@ import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
 import dev.apotheotic.archaism.common.effects.SourceValueResolver;
@@ -71,6 +72,27 @@ public final class CoreSmokeTest {
         if (!AccessoryRuntimeData.runtimeOwnerKeys().containsAll(Set.of(
                 "arena:conscious_charge", "arena:mask_charged", "archaic_scroll", "bloodemblem_active"))) {
             throw new AssertionError("Non-equipment passive owner keys were not identified");
+        }
+
+        ManagedStatusEffectOwnership.Ownership previousEffect = new ManagedStatusEffectOwnership.Ownership(
+                "minecraft:speed", true, 1, 240, false, true, true, 500L, 2);
+        String ownershipTag = ManagedStatusEffectOwnership.encode(previousEffect);
+        ManagedStatusEffectOwnership.Ownership decodedOwnership =
+                ManagedStatusEffectOwnership.parse(ownershipTag).orElseThrow();
+        if (!decodedOwnership.equals(previousEffect)) throw new AssertionError("Managed effect ownership did not round-trip");
+        if (ManagedStatusEffectOwnership.find(Set.of(ownershipTag), "minecraft:speed").orElseThrow()
+                .appliedAmplifier() != 2) throw new AssertionError("Managed effect ownership lookup failed");
+        if (ManagedStatusEffectOwnership.remainingPreviousDuration(previousEffect, 540L) != 200
+                || ManagedStatusEffectOwnership.remainingPreviousDuration(previousEffect, 800L) != 0) {
+            throw new AssertionError("Previous effect duration did not age while the accessory was equipped");
+        }
+        ManagedStatusEffectOwnership.Ownership infinitePrevious = new ManagedStatusEffectOwnership.Ownership(
+                "minecraft:night_vision", true, 0, -1, false, false, true, 500L, 0);
+        if (ManagedStatusEffectOwnership.remainingPreviousDuration(infinitePrevious, 5000L) != -1) {
+            throw new AssertionError("Previous infinite effect was not preserved");
+        }
+        if (ManagedStatusEffectOwnership.parse("archaism_trinkets:managed_effect|broken").isPresent()) {
+            throw new AssertionError("Malformed managed effect ownership tag was accepted");
         }
 
         List<PassiveEffectRule> testRules = List.of(

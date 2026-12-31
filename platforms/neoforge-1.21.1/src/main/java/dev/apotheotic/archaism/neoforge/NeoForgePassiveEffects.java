@@ -2,6 +2,7 @@ package dev.apotheotic.archaism.neoforge;
 
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
+import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.SourceConditionContext;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +42,7 @@ final class NeoForgePassiveEffects {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         long gameTime = player.serverLevel().getGameTime();
         updatePersistentTimers(player, gameTime);
+        reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
     }
 
@@ -136,6 +139,35 @@ final class NeoForgePassiveEffects {
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
         SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
+    }
+
+    private static void reconcilePassiveEffects(ServerPlayer player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.getCurios().forEach((slotId, stacksHandler) -> {
+                    if (!slotId.startsWith("archaism_")) return;
+                    var stacks = stacksHandler.getStacks();
+                    for (int slotIndex = 0; slotIndex < stacks.getSlots(); slotIndex++) {
+                        ItemStack stack = stacks.getStackInSlot(slotIndex);
+                        if (stack.isEmpty()) continue;
+                        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                        equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, slotId));
+                    }
+                })
+        );
+        Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
+        SourceConditionContext context = createContext(player);
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects =
+                AccessoryEffectService.calculatePassiveEffects(
+                        AccessoryRuntimeData.ACCESSORIES,
+                        equipped,
+                        runtimeOwnerKeys,
+                        AccessoryRuntimeData.PASSIVE_RULES,
+                        AccessoryRuntimeData.IMMUNITIES,
+                        path -> resolveSourcePath(path, context, player, dynamic)
+                );
+        applyEffects(player, effects);
     }
 
     private static void updatePlayer(ServerPlayer player) {
@@ -283,22 +315,74 @@ final class NeoForgePassiveEffects {
             ServerPlayer player,
             Map<String, PassiveEffectCalculator.ActiveEffect> effects
     ) {
+        long currentTick = player.level().getGameTime();
+        Set<String> desiredEffectIds = new HashSet<>();
         for (PassiveEffectCalculator.ActiveEffect active : effects.values()) {
             String namespaced = active.effectId().indexOf(':') >= 0
                     ? active.effectId() : "minecraft:" + active.effectId();
             ResourceLocation id = ResourceLocation.tryParse(namespaced);
             if (id == null) continue;
-            ResourceKey<MobEffect> key = ResourceKey.create(Registries.MOB_EFFECT, id);
-            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(key).orElse(null);
+            MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
             if (effect == null) continue;
-            player.addEffect(new MobEffectInstance(
-                    effect,
-                    active.durationTicks(),
-                    Math.max(0, active.amplifierLevel() - 1),
-                    false,
-                    false,
-                    false
-            ));
+
+            String effectId = id.toString();
+            int amplifier = Math.max(0, active.amplifierLevel() - 1);
+            desiredEffectIds.add(effectId);
+            ManagedStatusEffectOwnership.Ownership ownership =
+                    ManagedStatusEffectOwnership.find(player.getTags(), effectId).orElse(null);
+            MobEffectInstance current = player.getEffect(effect);
+            if (ownership == null) {
+                ownership = current == null
+                        ? new ManagedStatusEffectOwnership.Ownership(
+                                effectId, false, -1, 0, false, false, false, currentTick, amplifier)
+                        : new ManagedStatusEffectOwnership.Ownership(
+                                effectId, true, current.getAmplifier(), current.getDuration(),
+                                current.isAmbient(), current.isVisible(), current.showIcon(),
+                                currentTick, amplifier);
+                player.addTag(ManagedStatusEffectOwnership.encode(ownership));
+            } else if (ownership.appliedAmplifier() != amplifier) {
+                player.removeTag(ManagedStatusEffectOwnership.encode(ownership));
+                ownership = ownership.withAppliedAmplifier(amplifier);
+                player.addTag(ManagedStatusEffectOwnership.encode(ownership));
+            }
+
+            current = player.getEffect(effect);
+            if (current == null || current.getDuration() != -1 || current.getAmplifier() != amplifier
+                    || current.isAmbient() || current.isVisible() || current.showIcon()) {
+                player.removeEffect(effect);
+                player.addEffect(new MobEffectInstance(effect, -1, amplifier, false, false, false));
+            }
+        }
+
+        for (ManagedStatusEffectOwnership.Ownership ownership
+                : ManagedStatusEffectOwnership.readAll(player.getTags())) {
+            if (desiredEffectIds.contains(ownership.effectId())) continue;
+            String namespaced = ownership.effectId().indexOf(':') >= 0
+                    ? ownership.effectId() : "minecraft:" + ownership.effectId();
+            ResourceLocation id = ResourceLocation.tryParse(namespaced);
+            if (id != null) {
+                MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
+                if (effect != null) {
+                    MobEffectInstance current = player.getEffect(effect);
+                    if (current != null && current.getDuration() == -1
+                            && current.getAmplifier() == ownership.appliedAmplifier()
+                            && !current.isAmbient() && !current.isVisible() && !current.showIcon()) {
+                        player.removeEffect(effect);
+                        if (ownership.hadPreviousEffect()) {
+                            int remaining = ManagedStatusEffectOwnership.remainingPreviousDuration(ownership, currentTick);
+                            if (remaining == -1 || remaining > 0) {
+                                player.addEffect(new MobEffectInstance(
+                                        effect, remaining, ownership.previousAmplifier(),
+                                        ownership.previousAmbient(), ownership.previousShowParticles(),
+                                        ownership.previousShowIcon()));
+                            }
+                        }
+                    }
+                }
+            }
+            player.removeTag(ManagedStatusEffectOwnership.encode(ownership));
         }
     }
+
+
 }
