@@ -15,7 +15,7 @@ import dev.apotheotic.archaism.common.state.SourceCounterService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -153,7 +153,7 @@ final class NeoForgePassiveEffects {
 
     private static void applyKillAbilities(ServerPlayer attacker, LivingEntity killedEntity) {
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
-                activeOwnerKeys(attacker), killedEntity.getType().is(EntityTypeTags.MONSTERS));
+                activeOwnerKeys(attacker), killedEntity.getType().getCategory() == MobCategory.MONSTER);
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             ResourceLocation id = ResourceLocation.tryParse(grant.effectId());
             if (id == null) continue;
@@ -260,12 +260,13 @@ final class NeoForgePassiveEffects {
     }
 
     private static void updatePersistentTimers(ServerPlayer player, long gameTime) {
+
+
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
             @Override public void add(String tag) { player.addTag(tag); }
             @Override public void remove(String tag) { player.removeTag(tag); }
         });
-
-        SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
         SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
