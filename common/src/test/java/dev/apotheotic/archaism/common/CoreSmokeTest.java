@@ -71,6 +71,9 @@ public final class CoreSmokeTest {
                 testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of("strength"), "1"::equals);
         if (immune.containsKey("strength")) throw new AssertionError("Passive effect immunity failed");
         if (GeneratedPassiveImmunityCatalog.IMMUNITIES.isEmpty()) throw new AssertionError("Source immunity catalog is empty");
+        if (!AccessoryRuntimeData.collectRuntimeOwnerKeys(Set.of("arena:cursed_active")).contains("arena:cursed_active")) {
+            throw new AssertionError("Immunity-only runtime owner key was not recognized");
+        }
         Set<String> judgmentImmunities = AccessoryEffectService.collectImmuneEffectIds(
                 Set.of("arena:heart_of_judgment_heartycharm"), GeneratedPassiveImmunityCatalog.IMMUNITIES);
         if (!judgmentImmunities.containsAll(Set.of("resistance", "strength", "speed", "absorption"))) {
