@@ -66,7 +66,7 @@ final class NeoForgePassiveEffects {
         Set<String> owners = activeOwnerKeys(player);
         String mainHandId = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
         SourceCounterService.onPlayerKill(
-                dynamicStore(player), owners, mainHandId.equals("arena:fallen_scythe"),
+                dynamicStore(player), owners, mainHandId.equals(SourceCounterService.FALLEN_SCYTHE_JAVA_ITEM_ID),
                 player.level().getGameTime());
     }
 
