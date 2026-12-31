@@ -60,6 +60,7 @@ final class ForgePassiveEffects {
         if (event.getEntity() instanceof ServerPlayer victim
                 && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
             applyReflectiveSpikes(victim, attacker);
+            applyRetaliatoryHitEffects(victim, attacker);
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
             SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
@@ -148,6 +149,19 @@ final class ForgePassiveEffects {
                 player.level().getGameTime());
     }
 
+    /** Source-backed retaliation effects granted by accessories on the victim. */
+    private static void applyRetaliatoryHitEffects(ServerPlayer victim, LivingEntity attacker) {
+        Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
+                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, activeOwnerKeys(victim), path -> null);
+        for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
+            ResourceLocation id = ResourceLocation.tryParse(active.effectId().indexOf(':') >= 0 ? active.effectId() : "minecraft:" + active.effectId());
+            if (id == null) continue;
+            MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
+            if (effect == null) continue;
+            attacker.addEffect(new MobEffectInstance(effect, active.durationTicks(),
+                    Math.max(0, active.amplifierLevel() - 1), false, true, true));
+        }
+    }
     private static void applyReflectiveSpikes(ServerPlayer victim, net.minecraft.world.entity.LivingEntity attacker) {
         if (attacker == victim) return;
         int spikesDamage = SourceCounterService.onPlayerDamaged(

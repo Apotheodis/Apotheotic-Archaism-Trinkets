@@ -55,6 +55,7 @@ final class FabricPassiveEffects {
             if (amount > 0 && !APPLYING_SPIKES.get()) {
                 if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof LivingEntity attacker) {
                     applyReflectiveSpikes(victim, attacker);
+                    applyRetaliatoryHitEffects(victim, attacker);
                 }
             if (source.getAttacker() instanceof ServerPlayerEntity attacker) {
                 SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
@@ -234,6 +235,19 @@ final class FabricPassiveEffects {
         );
     }
 
+    /** Source-backed retaliation effects granted by accessories on the victim. */
+    private static void applyRetaliatoryHitEffects(ServerPlayerEntity victim, LivingEntity attacker) {
+        Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
+                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, activeOwnerKeys(victim), path -> null);
+        for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
+            Identifier id = parseEffectId(active.effectId());
+            if (id == null) continue;
+            StatusEffect effect = Registries.STATUS_EFFECT.get(id);
+            if (effect == null) continue;
+            attacker.addStatusEffect(new StatusEffectInstance(effect, active.durationTicks(),
+                    Math.max(0, active.amplifierLevel() - 1), false, true, true));
+        }
+    }
     private static void applyReflectiveSpikes(ServerPlayerEntity victim, net.minecraft.entity.LivingEntity attacker) {
         if (attacker == victim) return;
         int spikesDamage = SourceCounterService.onPlayerDamaged(
