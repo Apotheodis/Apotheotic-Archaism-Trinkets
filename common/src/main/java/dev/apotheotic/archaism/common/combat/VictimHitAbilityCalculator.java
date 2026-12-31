@@ -6,16 +6,38 @@ import java.util.Set;
 public final class VictimHitAbilityCalculator {
     private static final String BLAZE_SKULL_MASK = "arena:blaze_skull_mask_face";
     private static final String REGENERATION_NECKLACE = "arena:regeneration_necklace_necklace";
+    private static final String SKULL_ROSE = "arena:skull_rose_head";
+    private static final Set<String> UNCONDITIONAL_FIRE_AURAS = Set.of(
+            "arena:molten_skull_rose_head",
+            "arena:obsidian_rose_talisman",
+            "arena:lava_waders_feet",
+            "arena:terraspark_boots_feet"
+    );
 
     private VictimHitAbilityCalculator() {}
 
     public static Outcome calculate(Set<String> activeOwnerKeys) {
+        return calculate(activeOwnerKeys, false);
+    }
+
+    public static Outcome calculate(Set<String> activeOwnerKeys, boolean attackerPresent) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
+        boolean igniteNearby = (attackerPresent && owners.contains(SKULL_ROSE))
+                || UNCONDITIONAL_FIRE_AURAS.stream().anyMatch(owners::contains);
         return new Outcome(
                 owners.contains(BLAZE_SKULL_MASK),
-                owners.contains(REGENERATION_NECKLACE)
+                owners.contains(REGENERATION_NECKLACE),
+                igniteNearby,
+                attackerPresent && owners.contains("arena:frozen_shield_charm"),
+                attackerPresent && owners.contains("arena:end_of_the_time_charm")
         );
     }
 
-    public record Outcome(boolean igniteAttacker, boolean grantSpeedToVictim) {}
+    public record Outcome(
+            boolean igniteAttacker,
+            boolean grantSpeedToVictim,
+            boolean igniteNearbyEntities,
+            boolean applyFrozenShieldSlow,
+            boolean applyEndOfTimeSlow
+    ) {}
 }
