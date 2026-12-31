@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
@@ -18,6 +19,7 @@ import dev.emi.trinkets.api.SlotReference;
 import dev.emi.trinkets.api.TrinketComponent;
 import dev.emi.trinkets.api.TrinketsApi;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -56,12 +58,16 @@ import java.util.Set;
 /** Server-authoritative adapter from Trinkets 3.7 to the common source effect engine. */
 final class FabricPassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
+    private static final Identifier DASH_PACKET = new Identifier("archaism_trinkets", "dash");
+    private static final String DASH_USES_KEY = "archaism:dash_uses";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     private FabricPassiveEffects() {}
 
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
+        ServerPlayNetworking.registerGlobalReceiver(DASH_PACKET, (server, player, handler, buf, responseSender) ->
+                server.execute(() -> performDash(player)));
         // Fabric API 1.20.1 has no post-damage callback. ALLOW_DAMAGE is the closest
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
@@ -106,10 +112,33 @@ final class FabricPassiveEffects {
     private static void onServerTick(MinecraftServer server) {
         long tick = server.getOverworld().getTime();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            SourceDynamicPropertyStore movementState = dynamicStore(player);
+            if (player.isOnGround() && movementState.getInt(DASH_USES_KEY, 0) != 0) {
+                movementState.setInt(DASH_USES_KEY, 0);
+            }
             updatePersistentTimers(player, tick);
             reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
+    }
+
+
+    /** Validates and executes a dash entirely on the logical server. */
+    private static void performDash(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3d velocity = player.getVelocity();
+        Vec3d look = player.getRotationVec(1.0F);
+        SourceDynamicPropertyStore movementState = dynamicStore(player);
+        int usedDashes = Math.max(0, movementState.getInt(DASH_USES_KEY, 0));
+        boolean falling = !player.isOnGround() && velocity.y < -0.08D;
+        boolean cursed = player.getCommandTags().contains("arena:cursed_active");
+        DashImpulseCalculator.Result dash = DashImpulseCalculator.resolve(
+                activeOwnerKeys(player), usedDashes, falling, cursed,
+                velocity.x, velocity.z, look.x, look.z);
+        if (!dash.allowed()) return;
+        player.addVelocity(dash.impulseX(), dash.impulseY(), dash.impulseZ());
+        player.velocityModified = true;
+        movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
     }
 
     private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
