@@ -144,8 +144,55 @@ def _numeric_literal(value: str, field: str) -> int:
     return int(value)
 
 
+def _strip_js_comments(source: str) -> str:
+    """Remove JavaScript line/block comments while preserving quoted strings and line offsets."""
+    out: list[str] = []
+    quote: str | None = None
+    escaped = False
+    index = 0
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+        if quote is not None:
+            out.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            index += 1
+            continue
+        if char in "'\"":
+            quote = char
+            out.append(char)
+            index += 1
+            continue
+        if char == "/" and next_char == "/":
+            out.extend((" ", " "))
+            index += 2
+            while index < len(source) and source[index] != "\\n":
+                out.append(" ")
+                index += 1
+            continue
+        if char == "/" and next_char == "*":
+            out.extend((" ", " "))
+            index += 2
+            while index < len(source):
+                if source[index] == "*" and index + 1 < len(source) and source[index + 1] == "/":
+                    out.extend((" ", " "))
+                    index += 2
+                    break
+                out.append("\\n" if source[index] == "\\n" else " ")
+                index += 1
+            continue
+        out.append(char)
+        index += 1
+    return "".join(out)
+
+
 def extract_passive_effects(source: str, source_script: str) -> list[dict[str, Any]]:
-    function_start = source.find("export function getPassiveEffects")
+    source = _strip_js_comments(source)\n    function_start = source.find("export function getPassiveEffects")
     if function_start < 0:
         raise ValueError(f"getPassiveEffects export not found in {source_script}")
     return_start = source.find("return {", function_start)
