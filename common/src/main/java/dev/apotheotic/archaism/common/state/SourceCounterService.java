@@ -187,6 +187,19 @@ public final class SourceCounterService {
         });
     }
 
+    /** Also clears the Demon Mask's ready flag when its source trinket is unequipped. */
+    public static void resetUnequippedCounters(
+            SourceDynamicPropertyStore store,
+            Set<String> activeOwnerKeys,
+            Set<String> runtimeTags,
+            ConsumerTagAccess tags
+    ) {
+        resetUnequippedCounters(store, activeOwnerKeys);
+        if (!activeOwnerKeys.contains("arena:demon_mask_face") && runtimeTags.contains("mask9_ready")) {
+            tags.remove("mask9_ready");
+        }
+    }
+
     /** Reset values that the Bedrock source explicitly clears on player death. */
     public static void onPlayerDeath(SourceDynamicPropertyStore store) {
         store.setInt(FALLEN_SCYTHE_KILLS, 0);
@@ -198,6 +211,7 @@ public final class SourceCounterService {
         values.put("arena:archaic_triple_edged_sword_archaiccharm", "triple_edged_hits");
         values.put("arena:nefrite_edged_sword_talisman", "edged_hits");
         values.put("arena:complexion_afinity_bracelet_charm", "complexion_hits");
+        values.put("arena:demon_mask_face", "demon_mask_hits");
         values.put("arena:dream_tatters_of_the_king_body", TATTERS_KING_KILLS);
         values.put("arena:cherry_sword_charm", "cherry_sword_hits");
         values.put("arena:conscious_star_archaiccharm", "conscious_hits");
