@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.ItemStack;
@@ -35,6 +36,7 @@ import java.util.Set;
 /** Server-authoritative adapter from Trinkets 3.7 to the common source effect engine. */
 final class FabricPassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
+    private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     private FabricPassiveEffects() {}
 
@@ -44,8 +46,11 @@ final class FabricPassiveEffects {
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (amount > 0 && source.getAttacker() instanceof ServerPlayerEntity attacker) {
-                recordPlayerHit(attacker);
+            if (amount > 0 && !APPLYING_SPIKES.get()) {
+                if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof LivingEntity attacker) {
+                    applyReflectiveSpikes(victim, attacker);
+                }
+                if (source.getAttacker() instanceof ServerPlayerEntity attacker) recordPlayerHit(attacker);
             }
             return true;
         });
@@ -151,6 +156,19 @@ final class FabricPassiveEffects {
                 mainHandId.equals(SourceCounterService.FALLEN_SCYTHE_JAVA_ITEM_ID),
                 player.getWorld().getTime()
         );
+    }
+
+    private static void applyReflectiveSpikes(ServerPlayerEntity victim, net.minecraft.entity.LivingEntity attacker) {
+        if (attacker == victim) return;
+        int spikesDamage = SourceCounterService.onPlayerDamaged(
+                dynamicStore(victim), activeOwnerKeys(victim), true);
+        if (spikesDamage <= 0) return;
+        APPLYING_SPIKES.set(true);
+        try {
+            attacker.damage(victim.getDamageSources().playerAttack(victim), (float) spikesDamage);
+        } finally {
+            APPLYING_SPIKES.set(false);
+        }
     }
 
     private static void recordBlockBreak(ServerPlayerEntity player) {
