@@ -143,7 +143,12 @@ final class NeoForgePassiveEffects {
                     @Override public void remove(String tag) { player.removeTag(tag); }
                 }
         );
-        SourceCounterService.resetUnequippedCounters(dynamic, activeOwnerKeys);
+        SourceCounterService.resetUnequippedCounters(
+                dynamic, activeOwnerKeys, player.getTags(),
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { player.addTag(tag); }
+                    @Override public void remove(String tag) { player.removeTag(tag); }
+                });
         if (activeOwnerKeys.contains("twm:mender_pendant_necklace")) repairEquippedEquipment(player);
         SourceConditionContext context = createContext(player);
         Map<String, PassiveEffectCalculator.ActiveEffect> effects =
