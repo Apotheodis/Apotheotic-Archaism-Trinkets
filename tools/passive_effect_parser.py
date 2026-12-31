@@ -264,7 +264,7 @@ def extract_active_effects(source: str, source_script: str) -> list[dict[str, An
                 continue
             raw_level = props.get("level", "1").strip()
             condition_expression = props.get("condition", "true").strip()
-            if re.fullmatch(r"\\d+", raw_level):
+            if re.fullmatch(r"\d+", raw_level):
                 amplifier_level = int(raw_level)
             else:
                 # Three source rules intentionally use a boolean dimension

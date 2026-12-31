@@ -106,7 +106,7 @@ public final class CoreSmokeTest {
                 new ActiveEffectRule("test:gauntlet", "slowness", 1, 120,
                         "damageSource.cause != 'projectile'", "test.js"),
                 new ActiveEffectRule("test:ring", "slowness", 2, 180, "1", "test.js"),
-                new ActiveEffectRule("test:ring", "poison", 1, 60, "1", "test.js"),
+                new ActiveEffectRule("test:ring", "poison", 2, 60, "1", "test.js"),
                 new ActiveEffectRule("test:charm", "regeneration", 1, 100, "1", "test.js")
         );
         Map<String, ActiveEffectCalculator.ActiveEffect> meleeDebuffs = ActiveEffectCalculator.calculate(
