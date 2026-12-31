@@ -41,6 +41,13 @@ public final class CoreSmokeTest {
         AccessoryRegistry registry = AccessoryRegistry.builder().register(ring).build();
         if (registry.size() != 1 || registry.inSlot(AccessorySlot.RING).size() != 1) throw new AssertionError("Registry indexing failed");
         if (registry.findByJavaIdentifier("archaism_trinkets:smoke_test_ring").isEmpty()) throw new AssertionError("Java ID index failed");
+        if (!"arena:smoke_test_ring".equals(AccessoryEffectService.resolveSourceIdentifier(
+                registry, "archaism_trinkets:smoke_test_ring"))) {
+            throw new AssertionError("Java accessory ID did not resolve to its source identifier");
+        }
+        if (!"minecraft:stick".equals(AccessoryEffectService.resolveSourceIdentifier(registry, "minecraft:stick"))) {
+            throw new AssertionError("Non-accessory Java ID fallback changed");
+        }
         Map<String, Double> stats = AccessoryStats.calculate(List.of(ring));
         if (stats.get("health") != 24.0 || stats.get("speed") != 0.11) throw new AssertionError("Static modifier aggregation failed: " + stats);
         if (AccessoryStats.calculate(List.of(), true).get("speed") != 0.2) throw new AssertionError("rush_of_fear speed state not preserved");
@@ -51,6 +58,12 @@ public final class CoreSmokeTest {
         }
         AccessoryDefinition claws = generated.find("arena:a_feral_claws").orElseThrow();
         if (generated.findByJavaIdentifier("archaism_trinkets:a_feral_claws").orElseThrow() != claws) throw new AssertionError("Generated Java mapping failed");
+        for (String sourceId : List.of("arena:hemlock_gauntlets", "arena:ornament_boots")) {
+            var definition = generated.find(sourceId).orElseThrow();
+            if (!sourceId.equals(AccessoryEffectService.resolveSourceIdentifier(generated, definition.javaIdentifier()))) {
+                throw new AssertionError("Generated source ID resolution failed for " + sourceId);
+            }
+        }
         if (GeneratedItemProfiles.PROFILES.size() != 621) {
             throw new AssertionError("Expected 621 local Bedrock item profiles");
         }
