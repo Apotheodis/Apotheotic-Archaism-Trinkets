@@ -229,7 +229,8 @@ def main() -> int:
         ]
         for item in items:
             source_id = item["source_identifier"]
-            # Unresolved Bedrock IDs stay mapped to their original namespaced ID so a companion mod can provide them optionally.\n            java_identifier = item["java_identifier"]
+            # Unresolved Bedrock IDs stay mapped to their original namespaced ID so a companion mod can provide them optionally.
+            java_identifier = item["java_identifier"]
             java_literal = json.dumps(java_identifier)
             slot_values = ", ".join(
                 "AccessorySlot.fromSourceId(" + json.dumps(slot) + ").orElseThrow()"
