@@ -204,7 +204,7 @@ final class NeoForgePassiveEffects {
         VictimHitAbilityCalculator.Outcome abilities =
                 VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim), attackerPresent);
         if (abilities.grantSpeedToVictim()) {
-            Holder<MobEffect> speed = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.withDefaultNamespace("speed")).orElse(null);
+            Holder<MobEffect> speed = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.tryParse("minecraft:speed")).orElse(null);
             if (speed != null) victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
         }
         if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
