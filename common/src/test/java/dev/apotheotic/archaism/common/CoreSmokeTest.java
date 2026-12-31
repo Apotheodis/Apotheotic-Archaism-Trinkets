@@ -7,6 +7,7 @@ import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
+import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
@@ -218,6 +219,23 @@ public final class CoreSmokeTest {
         );
         if (ExtraJumpCalculator.buildSequence(allMovementOwners).size() != 40) {
             throw new AssertionError("All 25 Bedrock movement configs must provide 40 ordered uses");
+        }
+
+        DashImpulseCalculator.Result momentumDash = DashImpulseCalculator.resolve(
+                Set.of("arena:fallen_feather_talisman"), 0, true, false,
+                0.0D, 2.0D, 1.0D, 0.0D);
+        DashImpulseCalculator.Result stationaryDash = DashImpulseCalculator.resolve(
+                Set.of("arena:fallen_feather_talisman"), 0, true, false,
+                0.0D, 0.0D, 0.0D, -1.0D);
+        DashImpulseCalculator.Result directionlessDash = DashImpulseCalculator.resolve(
+                Set.of("arena:fallen_feather_talisman"), 0, true, false,
+                0.0D, 0.0D, 0.0D, 0.0D);
+        if (!momentumDash.allowed() || Math.abs(momentumDash.impulseZ() - 8.6D) > 1.0e-9
+                || Math.abs(momentumDash.impulseX()) > 1.0e-9
+                || !stationaryDash.allowed() || Math.abs(stationaryDash.impulseZ() + 0.0D) > 1.0e-9
+                || directionlessDash.allowed()
+                || directionlessDash.denial() != ExtraJumpCalculator.Denial.NO_DIRECTION) {
+            throw new AssertionError("Dash impulse must follow momentum, fall back to view direction, and reject zero direction");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
