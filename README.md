@@ -35,13 +35,14 @@ The passive-effects map contains **449 rules across 284 owner keys**, including 
 - Server-side damage, kill, block-break and player-death event hooks, plus defensive third-hit retaliation.
 - Source-derived kill XP bonuses for the experience amulet, hook gauntlets, Agustin Doll, emerald earrings and extraction runes; fractional XP is persisted between kills so sub-point bonuses are not discarded.
 - Source kill-triggered effects for Rhetoric Skull, Bravery Ring, Rage Stone, Marble Skull Charm, Archaic Sacred Skull, Blossom Crown and Bloodbound Emblem.
+- Sacred Skull's stored combat state: 20% offensive critical proc (adds the source +1 critical multiplier and consumes the charge only on success) and 30% direct-hit defensive heal/reflect proc (does not consume the charge), protected from recursive damage callbacks.
 - CI validation for generated resources and independent builds for all four loaders; successful builds upload JAR artifacts.
 
 ## Current limitations
 
 The 621 local items are still generic Java item instances; their source names, stacks, durability, rarity, fire resistance and hand-held rendering metadata are preserved, but all bespoke use actions, attack attributes, glint overrides, wearable behavior, and item-specific active abilities are not yet implemented. The remaining 236 IDs are optional references to companion items, not local replacements.
 
-Dynamic counters now persist in entity tags, and several source timer/counter transitions are ported. Some counter-triggered offensive damage/status bonuses remain queued for the next runtime pass. The stored Sacred Skull critical bonus is not yet wired into the final damage calculation. Recipes, loot, crafting stations, supporting blocks/entities, static attribute/damage integration, complete client UI validation and in-game client/server regression tests are still outstanding. Successful CI builds prove compile/package compatibility only; they do not establish full gameplay parity.
+Dynamic counters now persist in entity tags, and several source timer/counter transitions are ported. Some counter-triggered offensive damage/status bonuses remain queued for the next runtime pass. Fabric 1.20.1 exposes a pre-damage allow hook rather than the post-damage callback used by the other targets, so its defensive Sacred Skull heal/reflect is deferred to the server executor after the current damage call; exact timing still needs in-game validation. Recipes, loot, crafting stations, supporting blocks/entities, static attribute/damage integration, complete client UI validation and in-game client/server regression tests are still outstanding. Successful CI builds prove compile/package compatibility only; they do not establish full gameplay parity.
 
 ## Build
 
