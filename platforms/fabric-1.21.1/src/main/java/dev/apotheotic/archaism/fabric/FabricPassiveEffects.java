@@ -253,7 +253,9 @@ final class FabricPassiveEffects {
     private static void applyKillAbilities(ServerPlayerEntity attacker, LivingEntity killedEntity) {
         awardKillExperience(attacker, killedEntity);
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
-                activeOwnerKeys(attacker), killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER);
+                activeOwnerKeys(attacker), killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER,
+                Set.of("minecraft:pillager", "minecraft:evoker", "minecraft:vindicator",
+                        "minecraft:illusioner", "minecraft:ravager").contains(Registries.ENTITY_TYPE.getId(killedEntity.getType()).toString()));
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             Identifier id = parseEffectId(grant.effectId());
             if (id == null) continue;
@@ -281,6 +283,7 @@ final class FabricPassiveEffects {
                 nearby.teleport(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ(), false);
             }
         }
+        if (outcome.activateSkullKill()) attacker.addCommandTag("skull_kill");
         if (outcome.activateBloodEmblem()) {
             SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.getWorld().getTime(),
                     new SourceCounterService.ConsumerTagAccess() {
