@@ -1,11 +1,13 @@
 package dev.apotheotic.archaism.fabric;
 
-import dev.apotheotic.archaism.common.generated.GeneratedAccessoryIds;
+import dev.apotheotic.archaism.common.accessory.ItemProfile;
+import dev.apotheotic.archaism.common.generated.GeneratedItemProfiles;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Rarity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,10 +17,23 @@ public final class ArchaismTrinketsFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        for (String path : GeneratedAccessoryIds.LOCAL_ITEM_PATHS) {
-            Registry.register(Registries.ITEM, new Identifier(MOD_ID, path), new Item(new Item.Settings().maxCount(1)));
+        for (ItemProfile profile : GeneratedItemProfiles.PROFILES) {
+            Item.Settings settings = new Item.Settings().maxCount(profile.maxStackSize());
+            if (profile.maxDamage() > 0) settings.maxDamage(profile.maxDamage());
+            if (profile.fireResistant()) settings.fireproof();
+            settings.rarity(toRarity(profile.rarity()));
+            Registry.register(Registries.ITEM, new Identifier(MOD_ID, profile.itemPath()), new Item(settings));
         }
-        LOGGER.info("Registered {} Archaism item entries.", GeneratedAccessoryIds.LOCAL_ITEM_PATHS.size());
+        LOGGER.info("Registered {} Archaism item profiles.", GeneratedItemProfiles.PROFILES.size());
         FabricPassiveEffects.register();
+    }
+
+    private static Rarity toRarity(String rarity) {
+        return switch (rarity) {
+            case "uncommon" -> Rarity.UNCOMMON;
+            case "rare" -> Rarity.RARE;
+            case "epic" -> Rarity.EPIC;
+            default -> Rarity.COMMON;
+        };
     }
 }
