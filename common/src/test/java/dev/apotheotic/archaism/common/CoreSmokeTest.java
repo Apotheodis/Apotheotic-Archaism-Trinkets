@@ -223,19 +223,19 @@ public final class CoreSmokeTest {
 
         DashImpulseCalculator.Result momentumDash = DashImpulseCalculator.resolve(
                 Set.of("arena:fallen_feather_talisman"), 0, true, false,
-                0.0D, 2.0D, 1.0D, 0.0D);
+                0.0D, 2.0D);
         DashImpulseCalculator.Result stationaryDash = DashImpulseCalculator.resolve(
                 Set.of("arena:fallen_feather_talisman"), 0, true, false,
-                0.0D, 0.0D, 0.0D, -1.0D);
+                0.0D, 0.0D);
         DashImpulseCalculator.Result directionlessDash = DashImpulseCalculator.resolve(
                 Set.of("arena:fallen_feather_talisman"), 0, true, false,
-                0.0D, 0.0D, 0.0D, 0.0D);
+                0.0D, 0.0D);
         if (!momentumDash.allowed() || Math.abs(momentumDash.impulseZ() - 8.6D) > 1.0e-9
                 || Math.abs(momentumDash.impulseX()) > 1.0e-9
-                || !stationaryDash.allowed() || Math.abs(stationaryDash.impulseZ() + 0.0D) > 1.0e-9
-                || directionlessDash.allowed()
-                || directionlessDash.denial() != ExtraJumpCalculator.Denial.NO_DIRECTION) {
-            throw new AssertionError("Dash impulse must preserve momentum scaling and reject a directionless request");
+                || !stationaryDash.allowed() || Math.abs(stationaryDash.impulseZ()) > 1.0e-9
+                || Math.abs(stationaryDash.impulseY() - 0.35D) > 1.0e-9
+                || !directionlessDash.allowed() || directionlessDash.nextUsedCount() != 1) {
+            throw new AssertionError("Dash impulse must scale existing momentum and preserve vertical impulse when horizontal speed is zero");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
