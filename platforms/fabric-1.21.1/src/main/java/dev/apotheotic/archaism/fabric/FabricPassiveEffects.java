@@ -2,6 +2,7 @@ package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -23,6 +24,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.Npc;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -249,6 +251,7 @@ final class FabricPassiveEffects {
     }
 
     private static void applyKillAbilities(ServerPlayerEntity attacker, LivingEntity killedEntity) {
+        awardKillExperience(attacker, killedEntity);
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
                 activeOwnerKeys(attacker), killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER);
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
@@ -285,6 +288,22 @@ final class FabricPassiveEffects {
                         @Override public void remove(String tag) { attacker.removeCommandTag(tag); }
                     });
         }
+    }
+
+    private static void awardKillExperience(ServerPlayerEntity attacker, LivingEntity killedEntity) {
+        if (attacker.getCommandTags().contains("arena:cursed_active")) return;
+        Set<String> owners = activeOwnerKeys(attacker);
+        String entityId = Registries.ENTITY_TYPE.getId(killedEntity.getType()).toString();
+        boolean boss = Set.of("minecraft:wither", "minecraft:ender_dragon", "minecraft:warden").contains(entityId);
+        boolean brute = Set.of("minecraft:piglin_brute", "minecraft:ravager").contains(entityId);
+        boolean special = Set.of("minecraft:elder_guardian", "minecraft:evocation_illager",
+                "minecraft:guardian", "minecraft:enderman").contains(entityId);
+        boolean normalMob = killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER;
+        boolean passive = killedEntity instanceof MobEntity && !normalMob;
+        double bonus = KillExperienceCalculator.calculateBonus(
+                owners, passive, normalMob, special, brute, boss);
+        int points = SourceCounterService.accrueExperienceBonus(dynamicStore(attacker), bonus);
+        if (points > 0) attacker.addExperience(points);
     }
 
     private static void recordPlayerKill(ServerPlayerEntity player) {
