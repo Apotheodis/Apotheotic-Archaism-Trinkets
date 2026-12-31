@@ -280,7 +280,11 @@ final class NeoForgePassiveEffects {
         }
     }
     private static void applySacredSkullCritical(ServerPlayer attacker, LivingEntity target, double baseDamage) {
+        String heldItemId = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem()).toString();
         if (attacker == target || baseDamage <= 0.0D
+                || attacker.getTags().contains("arena:cursed_active")
+                || java.util.Set.of("minecraft:wind_charge", "minecraft:egg", "minecraft:brown_egg",
+                        "minecraft:blue_egg", "minecraft:snowball", "minecraft:ice_ball").contains(heldItemId)
                 || !attacker.getTags().contains("skull_kill")) return;
         int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 101);
         SacredSkullCalculator.OffensiveOutcome outcome = SacredSkullCalculator.offensive(true, roll);
