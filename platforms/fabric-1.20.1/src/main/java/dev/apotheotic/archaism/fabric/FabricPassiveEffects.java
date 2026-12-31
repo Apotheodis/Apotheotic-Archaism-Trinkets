@@ -1,4 +1,5 @@
 package dev.apotheotic.archaism.fabric;
+import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -60,7 +61,8 @@ final class FabricPassiveEffects {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (amount > 0 && !APPLYING_SPIKES.get()) {
                 if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof LivingEntity attacker) {
-                    applyReflectiveSpikes(victim, attacker);
+                    applyReflectiveSpikes(victim, attacker, amount,
+                            source.getSource() == attacker || source.getSource() instanceof ProjectileEntity);
                     applyRetaliatoryHitEffects(victim, attacker);
                 }
             if (source.getAttacker() instanceof ServerPlayerEntity attacker) {
@@ -255,14 +257,20 @@ final class FabricPassiveEffects {
                     Math.max(0, active.amplifierLevel() - 1), false, false, true));
         }
     }
-    private static void applyReflectiveSpikes(ServerPlayerEntity victim, net.minecraft.entity.LivingEntity attacker) {
+    private static void applyReflectiveSpikes(ServerPlayerEntity victim, LivingEntity attacker,
+            double incomingDamage, boolean entityAttackOrProjectile) {
         if (attacker == victim) return;
-        int spikesDamage = SourceCounterService.onPlayerDamaged(
-                dynamicStore(victim), activeOwnerKeys(victim), true);
-        if (spikesDamage <= 0) return;
+        Set<String> owners = activeOwnerKeys(victim);
+        int counterDamage = SourceCounterService.onPlayerDamaged(dynamicStore(victim), owners, true);
+        String mainHandId = Registries.ITEM.getId(victim.getMainHandStack().getItem()).toString();
+        String feetItemId = Registries.ITEM.getId(victim.getEquippedStack(EquipmentSlot.FEET).getItem()).toString();
+        RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
+                incomingDamage, owners, mainHandId, feetItemId, victim.isSneaking(), entityAttackOrProjectile);
+        double reflectedDamage = entityAttackOrProjectile ? outcome.totalDamage() + counterDamage : 0.0;
+        if (reflectedDamage <= 0.0) return;
         APPLYING_SPIKES.set(true);
         try {
-            attacker.damage(victim.getDamageSources().playerAttack(victim), (float) spikesDamage);
+            attacker.damage(victim.getDamageSources().playerAttack(victim), (float) reflectedDamage);
         } finally {
             APPLYING_SPIKES.set(false);
         }
