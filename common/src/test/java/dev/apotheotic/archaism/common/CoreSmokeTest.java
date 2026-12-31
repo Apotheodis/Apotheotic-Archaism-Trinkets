@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
+import dev.apotheotic.archaism.common.effects.SourceValueResolver;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import dev.apotheotic.archaism.common.state.SourceCounterService;
