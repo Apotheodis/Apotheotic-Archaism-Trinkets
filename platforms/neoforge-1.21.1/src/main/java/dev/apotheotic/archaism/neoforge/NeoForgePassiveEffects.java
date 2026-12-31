@@ -1,4 +1,5 @@
 package dev.apotheotic.archaism.neoforge;
+import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -60,7 +61,9 @@ final class NeoForgePassiveEffects {
         if (event.getNewDamage() <= 0 || APPLYING_SPIKES.get()) return;
         if (event.getEntity() instanceof ServerPlayer victim
                 && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
-            applyReflectiveSpikes(victim, attacker);
+            applyReflectiveSpikes(victim, attacker, event.getNewDamage(),
+                    event.getSource().getDirectEntity() == attacker
+                            || event.getSource().getDirectEntity() instanceof Projectile);
             applyRetaliatoryHitEffects(victim, attacker);
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
@@ -162,14 +165,20 @@ final class NeoForgePassiveEffects {
                     Math.max(0, active.amplifierLevel() - 1), false, true, true));
         }
     }
-    private static void applyReflectiveSpikes(ServerPlayer victim, net.minecraft.world.entity.LivingEntity attacker) {
+    private static void applyReflectiveSpikes(ServerPlayer victim, LivingEntity attacker,
+            double incomingDamage, boolean entityAttackOrProjectile) {
         if (attacker == victim) return;
-        int spikesDamage = SourceCounterService.onPlayerDamaged(
-                dynamicStore(victim), activeOwnerKeys(victim), true);
-        if (spikesDamage <= 0) return;
+        Set<String> owners = activeOwnerKeys(victim);
+        int counterDamage = SourceCounterService.onPlayerDamaged(dynamicStore(victim), owners, true);
+        String mainHandId = BuiltInRegistries.ITEM.getKey(victim.getMainHandItem().getItem()).toString();
+        String feetItemId = BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString();
+        RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
+                incomingDamage, owners, mainHandId, feetItemId, victim.isCrouching(), entityAttackOrProjectile);
+        double reflectedDamage = entityAttackOrProjectile ? outcome.totalDamage() + counterDamage : 0.0;
+        if (reflectedDamage <= 0.0) return;
         APPLYING_SPIKES.set(true);
         try {
-            attacker.hurt(victim.damageSources().playerAttack(victim), spikesDamage);
+            attacker.hurt(victim.damageSources().playerAttack(victim), (float) reflectedDamage);
         } finally {
             APPLYING_SPIKES.set(false);
         }
