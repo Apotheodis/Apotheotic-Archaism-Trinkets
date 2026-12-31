@@ -4,31 +4,34 @@ A Java Edition port of the Archaism Trinkets Bedrock add-on.
 
 ## Initial target matrix
 
-| Minecraft | Loader | Accessory API | Java |
+| Minecraft | Loader | Accessory API | Java bytecode |
 |---|---|---|---|
 | 1.20.1 | Forge | Curios | 17 |
 | 1.20.1 | Fabric | Trinkets | 17 |
 | 1.21.1 | NeoForge | Curios | 21 |
 | 1.21.1 | Fabric | Trinkets | 21 |
 
-The implementation is split into one loader-independent gameplay core and four isolated platform builds. Curios and Trinkets are native, loader-appropriate integrations; they are not expected to be installed together.
+One loader-independent gameplay core backs four isolated platform builds. Curios and Trinkets are native loader-specific integrations and are not expected to be installed together.
 
-## Current source coverage
+## Source-derived coverage
 
-The four supplied Bedrock packs contain **857 unique accessory IDs** in 1,766 registry entries across **21 logical slots**. The archive scan found local Bedrock item definitions and texture assets for **621 items**. The remaining **236 IDs** are retained as optional references because their item definitions are not present in the supplied packs; they are not fabricated into local Java items.
+The four supplied Bedrock archives contain **857 unique accessory identifiers** in 1,766 registry entries across **21 logical slots**. The source scan found local item definitions and original icon textures for **621 items**. Another **236 identifiers** are retained as optional references because no local item definition was present in the supplied archives; those entries are not fabricated into Java items.
 
-The current branch establishes generated item registration, source icon/model conversion, Curios and Trinkets slot data, and the shared static-stat model. Active abilities, conditional effects, item recipes, loot, and supporting content are still being ported.
+The source passive-effects script contains **449 rules across 284 owner keys**. The base and Hydra hotfix copies have identical SHA-256 hashes; the generator verifies that they remain semantically identical before creating the common catalog. Original Bedrock condition expressions are preserved verbatim and are not evaluated as JavaScript.
+
+## Implemented foundation
+
+- Generated common registry for all 857 source accessory records and 621 local Java item mappings.
+- 21 native Curios slots and 21 native Trinkets slots, assigned to player entities.
+- Original item textures, English names, flat item models, and source empty-slot glyphs.
+- Common source-compatible static-stat aggregation.
+- Common passive-effect rule catalog and effect stacking/conflict/immunity calculator.
+- Four Gradle platform projects and a CI matrix that builds each loader independently.
+
+Items are currently generic one-stack placeholders. Conditional-expression evaluation, Minecraft attribute/damage application, active abilities, recipes, loot, supporting blocks/entities, and in-game runtime verification are still in progress.
 
 ## Build
 
-Each target has a separate Gradle build under `platforms/`. Run a build from its directory with JDK 21 installed (the 1.20.1 jars target Java 17 bytecode). Python 3.10+ is required to generate Java resources from the four source archives.
+Python 3.10+ and JDK 21 are used by CI. The 1.20.1 artifacts target Java 17 bytecode. Each target has a separate Gradle build under `platforms/`; generated resources come from the four bundled MCADDON archives.
 
-For the dependency-free common core:
-
-```sh
-python3 tools/generate_full_catalog.py
-javac --release 17 -d build/classes $(find common/src/main/java common/src/test/java -name '*.java')
-java -cp build/classes dev.apotheotic.archaism.common.CoreSmokeTest
-```
-
-See [source analysis](docs/SOURCE_ANALYSIS.md) and [development plan](docs/DEVELOPMENT_PLAN.md) for scope and known gaps.
+See [source analysis](docs/SOURCE_ANALYSIS.md) and [development plan](docs/DEVELOPMENT_PLAN.md).
