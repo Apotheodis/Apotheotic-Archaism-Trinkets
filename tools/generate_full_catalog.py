@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Merge all supplied Archaism MCADDON registries and generate Java mod data."""
 from __future__ import annotations
-import json, re, shutil, sys, zipfile
+import hashlib, json, re, shutil, sys, zipfile
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import generate_accessory_catalog as base
+import passive_effect_parser as passive_parser
 
 ARCHIVES = [
     "ArchaismTrinketsV1.4.2-AddOn.mcaddon",
@@ -17,6 +18,7 @@ ARCHIVES = [
 ]
 RES = ROOT / "common/src/main/resources"
 JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryIds.java"
+PASSIVE_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveEffectCatalog.java"
 CATALOG_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryCatalog.java"
 ICONS = {
     "head":"empty_head.png","body":"empty_body.png","feet":"empty_feet.png",
@@ -110,6 +112,44 @@ def main() -> int:
                 scripts.append((pack_name+"::"+normalized,zf.read(name).decode("utf-8-sig")))
         items, raw_count = base.parse_registry(scripts)
         if len(items) < 800: raise RuntimeError(f"Accessory registry unexpectedly small: {len(items)}")
+        passive_variants = []
+        canonical_passive_rules = None
+        canonical_signature = None
+        for pack_name, zf in archives:
+            for name in zf.namelist():
+                normalized = name.replace("\\", "/")
+                if not normalized.endswith("/scripts/trinkets/passiveEffects.js"):
+                    continue
+                source_bytes = zf.read(name)
+                source_text = source_bytes.decode("utf-8-sig")
+                script_id = pack_name + "::" + normalized
+                extracted = passive_parser.extract_passive_effects(source_text, script_id)
+                signature = [
+                    (rule["owner_key"], rule["effect_id"], rule["amplifier_level"],
+                     rule["duration_ticks"], rule["condition_expression"])
+                    for rule in extracted
+                ]
+                if canonical_signature is None:
+                    canonical_signature = signature
+                    canonical_passive_rules = extracted
+                elif signature != canonical_signature:
+                    raise RuntimeError("Passive-effect scripts differ between supplied packs; refusing to merge variants silently")
+                passive_variants.append({
+                    "source_archive": pack_name,
+                    "source_script": normalized,
+                    "sha256": hashlib.sha256(source_bytes).hexdigest(),
+                })
+        if not canonical_passive_rules:
+            raise RuntimeError("No passiveEffects.js script was found in the supplied add-ons")
+        passive_catalog = {
+            "schema_version": 1,
+            "rule_count": len(canonical_passive_rules),
+            "owner_key_count": len({rule["owner_key"] for rule in canonical_passive_rules}),
+            "source_variants": passive_variants,
+            "rules": canonical_passive_rules,
+        }
+        json_write(RES / "data/archaism_trinkets/passive_effects.json", passive_catalog)
+
         definitions, texture_sources, language = collect_definitions(archives)
         for item in items:
             source_id = item["source_identifier"]
@@ -178,6 +218,30 @@ def main() -> int:
         catalog_lines.extend(["        return builder.build();", "    }", "}", ""])
         CATALOG_JAVA.parent.mkdir(parents=True, exist_ok=True)
         CATALOG_JAVA.write_text("\n".join(catalog_lines), encoding="utf-8")
+
+        passive_lines = [
+            "package dev.apotheotic.archaism.common.generated;", "",
+            "import dev.apotheotic.archaism.common.effects.PassiveEffectRule;",
+            "import java.util.List;", "",
+            "/** Generated from the Bedrock passiveEffects.js source. */",
+            "public final class GeneratedPassiveEffectCatalog {",
+            "    private GeneratedPassiveEffectCatalog() {}",
+            "    public static final List<PassiveEffectRule> RULES = List.of("
+        ]
+        for index, rule in enumerate(canonical_passive_rules):
+            values = [
+                json.dumps(rule["owner_key"]),
+                json.dumps(rule["effect_id"]),
+                str(rule["amplifier_level"]),
+                str(rule["duration_ticks"]),
+                json.dumps(rule["condition_expression"]),
+                json.dumps(rule["source_script"]),
+            ]
+            passive_lines.append("        new PassiveEffectRule(" + ", ".join(values) + ")" + ("," if index < len(canonical_passive_rules) - 1 else ""))
+        passive_lines.extend(["    );", "}", ""])
+        PASSIVE_JAVA.parent.mkdir(parents=True, exist_ok=True)
+        PASSIVE_JAVA.write_text("\n".join(passive_lines), encoding="utf-8")
+
         json_write(RES / "data/archaism_trinkets/curios/entities/player.json", {
             "entities": ["player"],
             "slots": ["archaism_" + slot for slot in slots],
