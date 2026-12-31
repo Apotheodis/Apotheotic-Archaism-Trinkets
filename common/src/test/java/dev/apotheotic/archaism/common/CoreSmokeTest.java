@@ -126,8 +126,36 @@ public final class CoreSmokeTest {
             throw new AssertionError("Source Blaze Skull Mask/Regeneration Necklace victim-hit abilities were not mapped");
         }
         VictimHitAbilityCalculator.Outcome noVictimAbilities = VictimHitAbilityCalculator.calculate(Set.of());
-        if (noVictimAbilities.igniteAttacker() || noVictimAbilities.grantSpeedToVictim()) {
+        if (noVictimAbilities.igniteAttacker() || noVictimAbilities.grantSpeedToVictim()
+                || noVictimAbilities.igniteNearbyEntities()
+                || noVictimAbilities.applyFrozenShieldSlow()
+                || noVictimAbilities.applyEndOfTimeSlow()) {
             throw new AssertionError("Unequipped victim-hit abilities were incorrectly enabled");
+        }
+        VictimHitAbilityCalculator.Outcome areaAuras = VictimHitAbilityCalculator.calculate(Set.of(
+                "arena:skull_rose_head",
+                "arena:frozen_shield_charm",
+                "arena:end_of_the_time_charm"
+        ), true);
+        if (!areaAuras.igniteNearbyEntities()
+                || !areaAuras.applyFrozenShieldSlow()
+                || !areaAuras.applyEndOfTimeSlow()) {
+            throw new AssertionError("Source nearby fire/frozen/time-dilation victim auras were not mapped");
+        }
+        VictimHitAbilityCalculator.Outcome noAttackerAuras = VictimHitAbilityCalculator.calculate(Set.of(
+                "arena:skull_rose_head",
+                "arena:frozen_shield_charm",
+                "arena:end_of_the_time_charm"
+        ), false);
+        if (noAttackerAuras.igniteNearbyEntities()
+                || noAttackerAuras.applyFrozenShieldSlow()
+                || noAttackerAuras.applyEndOfTimeSlow()) {
+            throw new AssertionError("Attacker-gated victim auras triggered without an attacker");
+        }
+        VictimHitAbilityCalculator.Outcome unconditionalRose = VictimHitAbilityCalculator.calculate(
+                Set.of("arena:molten_skull_rose_head"), false);
+        if (!unconditionalRose.igniteNearbyEntities()) {
+            throw new AssertionError("Source unconditional rose-fire aura behavior was lost");
         }
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
         if (GeneratedActiveEffectCatalog.RULES.size() != 96
