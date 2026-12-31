@@ -56,9 +56,60 @@ public final class SourceCounterService {
             if (!activeOwnerKeys.contains(entry.getKey())) continue;
             HitCounterRule rule = entry.getValue();
             int count = store.increment(rule.property());
-            updates.add(new HitCounterUpdate(entry.getKey(), rule.property(), count, count > rule.limit()));
+            updates.add(new HitCounterUpdate(entry.getKey(), rule.property(), count, rule.limit(), count > rule.limit()));
         }
         return List.copyOf(updates);
+    }
+
+    /**
+     * Applies the state transitions executed immediately after the source hit-counter update.
+     * The returned flags describe the bonus to apply in the loader damage adapter.
+     */
+    public static OffensiveHitOutcome resolvePlayerHit(
+            SourceDynamicPropertyStore store,
+            Set<String> activeOwnerKeys,
+            Set<String> runtimeTags,
+            ConsumerTagAccess tags
+    ) {
+        List<HitCounterUpdate> updates = onPlayerHit(store, activeOwnerKeys);
+        boolean edgedSword = false;
+        boolean complexion = false;
+        boolean doubleEdged = false;
+        boolean tripleEdged = false;
+        boolean cherrySword = false;
+        boolean consciousStar = false;
+        boolean demonMask = false;
+
+        for (HitCounterUpdate update : updates) {
+            if (update.ownerKey().equals("arena:demon_mask_face")) {
+                if (runtimeTags.contains("mask9_ready")) {
+                    demonMask = true;
+                    store.setInt(update.property(), 0);
+                    tags.remove("mask9_ready");
+                } else if (update.newCount() >= update.limit()) {
+                    tags.add("mask9_ready");
+                }
+                continue;
+            }
+            if (!update.thresholdExceeded()) continue;
+            store.setInt(update.property(), 0);
+            switch (update.ownerKey()) {
+                case "arena:nefrite_edged_sword_talisman" -> edgedSword = true;
+                case "arena:complexion_afinity_bracelet_charm" -> complexion = true;
+                case "arena:doble_edged_charm" -> doubleEdged = true;
+                case "arena:archaic_triple_edged_sword_archaiccharm" -> tripleEdged = true;
+                case "arena:cherry_sword_charm" -> cherrySword = true;
+                case "arena:conscious_star_archaiccharm" -> consciousStar = true;
+                default -> { }
+            }
+        }
+
+        boolean tattersKing = activeOwnerKeys.contains("arena:dream_tatters_of_the_king_body")
+                && store.getInt(TATTERS_KING_KILLS, 0) >= 3;
+        if (tattersKing) store.setInt(TATTERS_KING_KILLS, 0);
+
+        return new OffensiveHitOutcome(edgedSword, complexion, doubleEdged, tripleEdged,
+                cherrySword, consciousStar, demonMask, tattersKing);
     }
 
     /**
@@ -224,7 +275,22 @@ public final class SourceCounterService {
     }
 
     public record HitCounterRule(String property, int limit) {}
-    public record HitCounterUpdate(String ownerKey, String property, int newCount, boolean thresholdExceeded) {}
+    public record HitCounterUpdate(String ownerKey, String property, int newCount, int limit, boolean thresholdExceeded) {}
+    public record OffensiveHitOutcome(
+            boolean edgedSword,
+            boolean complexion,
+            boolean doubleEdged,
+            boolean tripleEdged,
+            boolean cherrySword,
+            boolean consciousStar,
+            boolean demonMask,
+            boolean tattersKing
+    ) {
+        public boolean hasAnyBonus() {
+            return edgedSword || complexion || doubleEdged || tripleEdged
+                    || cherrySword || consciousStar || demonMask || tattersKing;
+        }
+    }
     public record KillCounterUpdate(int tattersKing, int cherryBlossom, int sculk, int fallenScythe) {}
 
     /** Avoids a loader dependency for the two player-tag operations needed by night counting. */
