@@ -21,6 +21,7 @@ JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/Gen
 PASSIVE_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveEffectCatalog.java"
 IMMUNITY_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveImmunityCatalog.java"
 CATALOG_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryCatalog.java"
+ITEM_PROFILES_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedItemProfiles.java"
 ICONS = {
     "head":"empty_head.png","body":"empty_body.png","feet":"empty_feet.png",
     "necklace":"empty_necklace.png","ring":"empty_ring.png","charm":"empty_charm.png",
@@ -77,7 +78,7 @@ def collect_definitions(archives):
                     if icon in tmap:
                         target = tmap[icon].removesuffix(".png") + ".png"
                         texture_file = next((n for n in names if n == target or n.endswith("/" + target)), None)
-                    definitions.setdefault(identifier, {"source_archive":archive_name,"source_item_json":name,"icon_key":icon,"texture_file":texture_file})
+                    definitions.setdefault(identifier, {"source_archive":archive_name,"source_item_json":name,"icon_key":icon,"texture_file":texture_file,"components":components})
                     if texture_file: textures.setdefault(identifier, (zf, texture_file))
                 except Exception: continue
             if name.endswith("texts/en_US.lang"):
@@ -254,6 +255,64 @@ def main() -> int:
         catalog_lines.extend(["        return builder.build();", "    }", "}", ""])
         CATALOG_JAVA.parent.mkdir(parents=True, exist_ok=True)
         CATALOG_JAVA.write_text("\n".join(catalog_lines), encoding="utf-8")
+
+        # Preserve the portable Java-facing subset of each Bedrock item component set.
+        def unwrap_component(value, default=None):
+            if isinstance(value, dict) and "value" in value:
+                return value["value"]
+            return value if value is not None else default
+
+        profile_lines = [
+            "package dev.apotheotic.archaism.common.generated;", "",
+            "import dev.apotheotic.archaism.common.accessory.ItemProfile;",
+            "import java.util.List;", "",
+            "/** Generated from local Bedrock item component definitions. */",
+            "public final class GeneratedItemProfiles {",
+            "    private GeneratedItemProfiles() {}",
+            "    public static final List<ItemProfile> PROFILES = List.of("
+        ]
+        local_items = [item for item in items if item["definition_status"] == "local_item_definition"]
+        profile_strings = []
+        for item in local_items:
+            source_id = item["source_identifier"]
+            components = definitions[source_id].get("components", {})
+            stack_size = int(unwrap_component(components.get("minecraft:max_stack_size"), 64))
+            durability = components.get("minecraft:durability", {})
+            max_damage = int(durability.get("max_durability", 0)) if isinstance(durability, dict) else 0
+            damage = int(unwrap_component(components.get("minecraft:damage"), 0))
+            fire_resistant = bool(unwrap_component(components.get("minecraft:fire_resistant"), False))
+            rarity = components.get("minecraft:rarity", "common")
+            if rarity not in {"common", "uncommon", "rare", "epic"}:
+                rarity = "common"
+            glint = bool(unwrap_component(components.get("minecraft:glint"), False))
+            hand_equipped = bool(unwrap_component(components.get("minecraft:hand_equipped"), False))
+            allow_off_hand = bool(unwrap_component(components.get("minecraft:allow_off_hand"), True))
+            wearable = components.get("minecraft:wearable", {})
+            wearable_slot = wearable.get("slot") if isinstance(wearable, dict) else None
+            wearable_protection = int(wearable.get("protection", 0)) if isinstance(wearable, dict) else 0
+            if max_damage > 0:
+                stack_size = 1
+            path = item["java_identifier"].split(":", 1)[1]
+            profile_strings.append(
+                "        new ItemProfile(" + ", ".join([
+                    json.dumps(path),
+                    str(max(1, min(99, stack_size))),
+                    str(max(0, max_damage)),
+                    str(max(0, damage)),
+                    str(fire_resistant).lower(),
+                    json.dumps(rarity),
+                    str(glint).lower(),
+                    str(hand_equipped).lower(),
+                    str(allow_off_hand).lower(),
+                    "null" if wearable_slot is None else json.dumps(wearable_slot),
+                    str(max(0, wearable_protection))
+                ]) + ")"
+            )
+        for index, profile in enumerate(profile_strings):
+            profile_lines.append(profile + ("," if index < len(profile_strings) - 1 else ""))
+        profile_lines.extend(["    );", "}", ""])
+        ITEM_PROFILES_JAVA.parent.mkdir(parents=True, exist_ok=True)
+        ITEM_PROFILES_JAVA.write_text("\n".join(profile_lines), encoding="utf-8")
 
         passive_lines = [
             "package dev.apotheotic.archaism.common.generated;", "",
