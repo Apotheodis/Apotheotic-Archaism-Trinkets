@@ -17,31 +17,28 @@ One loader-independent gameplay core backs four isolated platform builds. Curios
 
 The four supplied Bedrock archives contain **857 unique accessory identifiers** in 1,766 registry entries across **21 logical slots**. The source scan found local item definitions for **621 items**. Another **236 identifiers** have no local item definition in the supplied archives.
 
-All 857 IDs remain in the common runtime registry. The 621 local definitions are registered as Java items; the 236 unresolved IDs retain their original namespaced IDs and use standard optional item-tag entries. If an installed companion mod provides one of those original IDs, the native Curios/Trinkets reader recognizes it without adding a hard dependency or fabricating a replacement item.
+All 857 IDs remain in the common runtime registry. The 621 local definitions are registered as Java items; the 236 unresolved IDs retain their original namespaced IDs and use standard optional item-tag entries. If an installed companion mod provides one of those original IDs, the native Curios/Trinkets reader recognizes it without a hard dependency or a fabricated replacement.
 
-The passive-effects map contains **449 rules across 284 owner keys**, including four runtime-state tags that are not fixed item/slot pairs. The passive immunity map contains **137 owner keys and 292 effect-immunity assignments**. Base and Hydra hotfix script copies are compared during generation.
+The passive-effects map contains **449 rules across 284 owner keys**, including runtime-state tags that are not fixed item/slot pairs. The passive immunity map contains **137 owner keys and 292 effect-immunity assignments**.
 
 ## Implemented
 
-- Generated common registry for all 857 source accessory records, with 621 local item IDs and 236 optional external IDs.
-- 21 Curios slot definitions, player assignment data and standard item tags.
-- 21 Trinkets slot definitions, a dedicated group ID, player assignment data and standard item tags.
-- Original item textures, English names, flat item models and source empty-slot glyphs.
+- Generated common accessory registry and item profiles for all local Bedrock item definitions.
+- 21 native Curios slots and 21 native Trinkets slots, with player assignments and item tags.
+- Original item textures, English names, flat/handheld item models and source empty-slot glyphs.
+- Java item stack limits, durability, rarity and fire resistance from the source item components.
 - Common source-compatible static-stat aggregation.
-- Common passive-effect and immunity catalogs.
-- Common stacking, duration, opposing-effect, immunity and amplifier-cap rules.
-- A restricted source-condition evaluator for literals, item/block/world/player paths, includes, comparisons, boolean operators and parentheses.
-- Fabric adapters that read native Trinkets inventories and run passive effects server-side.
-- Forge and NeoForge adapters that read native Curios inventories and run the same common effect service server-side.
+- Common passive-effect and immunity catalogs and a restricted source-condition evaluator.
+- Native Curios/Trinkets inventory readers and server-side passive-effect calculation on all four loaders.
 - Persistent source counters for hit, kill, mining, momentum and nights-without-sleep state.
-- Server-side damage, kill, block-break and player-death event hooks for counter updates.
-- CI validation for generated API resources and independent builds for all four loaders; successful builds upload JAR artifacts.
+- Server-side damage, kill, block-break and player-death event hooks, plus defensive third-hit retaliation.
+- CI validation for generated resources and independent builds for all four loaders; successful builds upload JAR artifacts.
 
 ## Current limitations
 
-The registered local item objects are generic one-stack placeholders. Passive conditions for blocks, dimension, health, armor/equipment, player tags, sneaking/sleeping/falling, velocity, XP level and time-of-day are mapped from Java player/world snapshots. Dynamic counters persist in entity tags, but not every item-specific active ability, timer, effect payload, visual or particle action has been ported.
+The 621 local items are still generic Java item instances; their source names, stacks, durability, rarity, fire resistance and hand-held rendering metadata are preserved, but all bespoke use actions, attack attributes, glint overrides, wearable behavior, and item-specific active abilities are not yet implemented. The remaining 236 IDs are optional references to companion items, not local replacements.
 
-Some source items depend on other add-ons or companion mods not included in the supplied archives. Their IDs are optional; their missing behavior is not fabricated. Static attribute/damage integration, complete recipes/loot/supporting blocks/entities, slot UI runtime validation and in-game client/server regression tests remain in progress. CI build success proves compile/package compatibility only, not full gameplay parity.
+Dynamic counters now persist in entity tags, and several source timer/counter transitions are ported. Some counter-triggered offensive damage/status bonuses remain queued for the next runtime pass. Recipes, loot, crafting stations, supporting blocks/entities, static attribute/damage integration, complete client UI validation and in-game client/server regression tests are still outstanding. Successful CI builds prove compile/package compatibility only; they do not establish full gameplay parity.
 
 ## Build
 
