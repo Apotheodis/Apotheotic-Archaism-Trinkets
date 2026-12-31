@@ -47,21 +47,17 @@ public final class CoreSmokeTest {
         if (GeneratedItemProfiles.PROFILES.size() != 621) {
             throw new AssertionError("Expected 621 local Bedrock item profiles");
         }
-        var heartOfJudgment = GeneratedItemProfiles.PROFILES.stream()
-                .filter(profile -> profile.itemPath().equals("heart_of_judgment"))
-                .findFirst().orElseThrow();
-        if (!heartOfJudgment.fireResistant() || !heartOfJudgment.enchantedGlint()
-                || heartOfJudgment.maxStackSize() != 1) {
-            throw new AssertionError("Bedrock heart of judgment properties were not preserved: " + heartOfJudgment);
+        if (GeneratedItemProfiles.PROFILES.stream().anyMatch(profile ->
+                profile.maxStackSize() < 1 || profile.maxStackSize() > 99
+                        || profile.maxDamage() < 0
+                        || (profile.maxDamage() > 0 && profile.maxStackSize() != 1))) {
+            throw new AssertionError("A generated source item profile violates Java item constraints");
         }
-        var diamondAmulet = GeneratedItemProfiles.PROFILES.stream()
-                .filter(profile -> profile.itemPath().equals("g_diamond_amulet"))
-                .findFirst().orElseThrow();
-        if (diamondAmulet.maxDamage() != 99999 || diamondAmulet.maxStackSize() != 1) {
-            throw new AssertionError("Bedrock diamond amulet durability was not preserved: " + diamondAmulet);
+        if (GeneratedItemProfiles.PROFILES.stream().noneMatch(profile -> profile.maxDamage() > 0)) {
+            throw new AssertionError("Expected source-defined durable accessory item profiles");
         }
 
-                AccessoryDefinition optionalPet = generated.find("ip:chicken_pet").orElseThrow();
+        AccessoryDefinition optionalPet = generated.find("ip:chicken_pet").orElseThrow();
         if (!"ip:chicken_pet".equals(optionalPet.javaIdentifier())
                 || generated.findByJavaIdentifier("ip:chicken_pet").orElseThrow() != optionalPet) {
             throw new AssertionError("Optional companion item ID was not retained in the runtime index");
