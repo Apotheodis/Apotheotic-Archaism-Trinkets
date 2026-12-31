@@ -198,6 +198,21 @@ public final class CoreSmokeTest {
         SourceCounterService.onPlayerDeath(dynamic);
         if (dynamic.getInt(SourceCounterService.FALLEN_SCYTHE_KILLS, -1) != 0) throw new AssertionError("Fallen scythe death reset failed");
 
+        Set<String> defensiveOwners = Set.of("arena:flesh_fnuckles_gauntlet", "arena:hero_shield_charm");
+        if (SourceCounterService.onPlayerDamaged(dynamic, defensiveOwners, false) != 0) {
+            throw new AssertionError("Environmental damage must not trigger defensive hit counters");
+        }
+        if (SourceCounterService.onPlayerDamaged(dynamic, defensiveOwners, true) != 0
+                || SourceCounterService.onPlayerDamaged(dynamic, defensiveOwners, true) != 0) {
+            throw new AssertionError("Defensive spikes triggered before the third incoming hit");
+        }
+        int reflectedDamage = SourceCounterService.onPlayerDamaged(dynamic, defensiveOwners, true);
+        if (reflectedDamage != 11
+                || dynamic.getInt("knuckles_reflect", -1) != 0
+                || dynamic.getInt("heroshield", -1) != 0) {
+            throw new AssertionError("Flesh Knuckles/Hero Shield third-hit retaliation failed: " + reflectedDamage);
+        }
+
         SourceCounterService.onMomentumBlockBroken(dynamic, Set.of(SourceCounterService.MOMENTUM_AMULET), 8000);
         if (dynamic.getInt(SourceCounterService.MOMENTUM_AMULET, 0) != 1) throw new AssertionError("Momentum counter did not increment");
         if (SourceCounterService.expireMomentumCounter(dynamic, 8079)) throw new AssertionError("Momentum counter expired too early");
