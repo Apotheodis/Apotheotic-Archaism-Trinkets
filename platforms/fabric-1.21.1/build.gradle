@@ -9,6 +9,7 @@ base { archivesName = 'archaism-trinkets-fabric-1.21.1' }
 repositories {
     mavenCentral()
     maven { url = 'https://api.modrinth.com/maven' }
+    maven { url = 'https://maven.ladysnake.org/releases' }
 }
 
 dependencies {
@@ -17,6 +18,10 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.16.14'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.17+1.21.1'
     modImplementation 'maven.modrinth:5aaWibi9:JagCscwi'
+
+    // Trinkets 3.10 exposes CCA 6.1 types in public API signatures.
+    modImplementation 'org.ladysnake.cardinal-components-api:cardinal-components-base:6.1.0'
+    modImplementation 'org.ladysnake.cardinal-components-api:cardinal-components-entity:6.1.0'
 }
 
 loom {
