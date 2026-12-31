@@ -45,7 +45,7 @@ final class NeoForgePassiveEffects {
     static void onLivingDamage(LivingDamageEvent.Post event) {
         if (event.getHealthDamage() <= 0) return;
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-            SourceCounterService.onPlayerHit(dynamicStore(attacker), activeOwnerKeys(attacker));
+            recordPlayerHit(attacker);
         }
     }
 
@@ -61,6 +61,18 @@ final class NeoForgePassiveEffects {
     static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.isCanceled()) return;
         if (event.getPlayer() instanceof ServerPlayer player) recordBlockBreak(player);
+    }
+
+    private static SourceCounterService.OffensiveHitOutcome recordPlayerHit(ServerPlayer player) {
+        return SourceCounterService.resolvePlayerHit(
+                dynamicStore(player),
+                activeOwnerKeys(player),
+                player.getTags(),
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { player.addTag(tag); }
+                    @Override public void remove(String tag) { player.removeTag(tag); }
+                }
+        );
     }
 
     private static void recordPlayerKill(ServerPlayer player) {
