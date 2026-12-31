@@ -20,6 +20,8 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
@@ -52,7 +54,10 @@ final class FabricPassiveEffects {
                 if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof LivingEntity attacker) {
                     applyReflectiveSpikes(victim, attacker);
                 }
-                if (source.getAttacker() instanceof ServerPlayerEntity attacker) recordPlayerHit(attacker);
+            if (source.getAttacker() instanceof ServerPlayerEntity attacker && entity instanceof LivingEntity target) {
+                SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
+                applyOffensiveStatusEffects(attacker, target, outcome);
+            }
             }
             return true;
         });
@@ -157,6 +162,20 @@ final class FabricPassiveEffects {
         TrinketsApi.getTrinketComponent(player).ifPresent(component -> collectEquipped(component, equipped));
         Set<String> runtime = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
         return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
+    }
+
+    private static void applyOffensiveStatusEffects(ServerPlayerEntity attacker, LivingEntity target,
+                                                        SourceCounterService.OffensiveHitOutcome outcome) {
+        if (attacker == target) return;
+        if (outcome.demonMask()) target.setOnFireFor(10.0F);
+        if (outcome.tripleEdged()) target.setOnFireFor(4.0F);
+        else if (outcome.doubleEdged()) target.setOnFireFor(2.0F);
+        if (outcome.cherrySword()) {
+            for (TameableEntity ally : attacker.getWorld().getEntitiesByClass(
+                    TameableEntity.class, attacker.getBoundingBox().expand(4.0), TameableEntity::isTamed)) {
+                ally.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 180, 0));
+            }
+        }
     }
 
     private static SourceCounterService.OffensiveHitOutcome recordPlayerHit(ServerPlayerEntity player) {
