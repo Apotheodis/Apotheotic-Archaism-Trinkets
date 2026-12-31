@@ -4,6 +4,9 @@ import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.SourceConditionContext;
+import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
+import dev.apotheotic.archaism.common.state.SourceDynamicPropertyStore;
+import dev.apotheotic.archaism.common.state.SourceCounterService;
 import dev.emi.trinkets.api.SlotReference;
 import dev.emi.trinkets.api.TrinketComponent;
 import dev.emi.trinkets.api.TrinketsApi;
@@ -48,6 +51,12 @@ final class FabricPassiveEffects {
         List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
         TrinketsApi.getTrinketComponent(player).ifPresent(component -> collectEquipped(component, equipped));
         Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
+        SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getCommandTags, player::addCommandTag, player::removeCommandTag);
+        long currentGameTick = player.getWorld().getTime();
+        SourceCounterService.expireTimedCounters(dynamic, currentGameTick);
+        Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
+                AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
+        SourceCounterService.resetUnequippedCounters(dynamic, activeOwnerKeys);
         SourceConditionContext context = createContext(player);
         Map<String, PassiveEffectCalculator.ActiveEffect> effects =
                 AccessoryEffectService.calculatePassiveEffects(
@@ -56,7 +65,7 @@ final class FabricPassiveEffects {
                         runtimeOwnerKeys,
                         AccessoryRuntimeData.PASSIVE_RULES,
                         AccessoryRuntimeData.IMMUNITIES,
-                        path -> resolveSourcePath(path, context, player)
+                        path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
     }
@@ -112,14 +121,15 @@ final class FabricPassiveEffects {
                 .build();
     }
 
-    private static Object resolveSourcePath(String path, SourceConditionContext context, ServerPlayerEntity player) {
+    private static Object resolveSourcePath(String path, SourceConditionContext context, ServerPlayerEntity player, SourceDynamicPropertyStore dynamic) {
         if (path.startsWith("player.hasTag(")) {
             String tag = quotedArgument(path);
             return tag != null && player.getCommandTags().contains(tag);
         }
-        // Bedrock dynamic properties are migrated by the active-ability/state port.
-        // An unset property behaves like JavaScript undefined: numeric comparisons are false.
-        if (path.startsWith("player.getDynamicProperty(")) return null;
+        if (path.startsWith("player.getDynamicProperty(")) {
+            String property = quotedArgument(path);
+            return property == null ? null : dynamic.getNumberOrNull(property);
+        }
         return context.resolve(path);
     }
 
