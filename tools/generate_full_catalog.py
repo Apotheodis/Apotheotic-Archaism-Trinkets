@@ -137,7 +137,10 @@ def main() -> int:
             lines.append('        "'+path.replace("\\","\\\\").replace('"','\\"')+'"'+("," if index<len(local_paths)-1 else ""))
         lines += ["    );","}",""]
         JAVA.write_text("\n".join(lines),encoding="utf-8")
-        stale_curios_tags = RES / "data/curios/tags/items"\n        if stale_curios_tags.exists(): shutil.rmtree(stale_curios_tags)\n        for slot_index,slot in enumerate(slots):
+        stale_curios_tags = RES / "data/curios/tags/items"
+        if stale_curios_tags.exists():
+            shutil.rmtree(stale_curios_tags)
+        for slot_index,slot in enumerate(slots):
             values=sorted({item["java_identifier"] if item["definition_status"]=="local_item_definition" else "?"+item["java_identifier"] for item in items if slot in item["slots"]})
             json_write(RES/f"data/archaism_trinkets/curios/slots/archaism_{slot}.json",{"size":1,"order":100+slot_index,"icon":"curios:slot/empty_curios_slot","use_native_gui":True,"validators":["curios:tag"]})
             json_write(RES/f"data/curios/tags/item/archaism_{slot}.json",{"replace":False,"values":values})
@@ -166,7 +169,11 @@ def main() -> int:
                 target=texture_dir/f"{path}.png"; target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(zf.read(source_path)); copied+=1
             json_write(model_dir/f"{path}.json",{"parent":"minecraft:item/generated","textures":{"layer0":f"archaism_trinkets:item/{path}"}})
-        for slot in slots:\n            display=slot.replace("_"," ").replace("down"," down").title()\n            lang[f"curios.identifier.archaism_{slot}"]=f"Archaism {display}"\n            lang[f"trinkets.slot.archaism.{slot}"]=f"Archaism {display}"\n        json_write(assets/"lang/en_us.json",lang)
+        for slot in slots:
+            display=slot.replace("_"," ").replace("down"," down").title()
+            lang[f"curios.identifier.archaism_{slot}"]=f"Archaism {display}"
+            lang[f"trinkets.slot.archaism.{slot}"]=f"Archaism {display}"
+        json_write(assets/"lang/en_us.json",lang)
         print(f"Registry: {len(items)} unique accessories / {raw_count} raw entries from four packages.")
         print(f"Registered local items: {len(local_paths)}; optional/unresolved references: {len(items)-len(local_paths)}.")
         print(f"Native slot definitions: {len(slots)}; original item textures copied: {copied}.")
