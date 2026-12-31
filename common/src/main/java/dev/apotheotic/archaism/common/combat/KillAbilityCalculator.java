@@ -9,6 +9,10 @@ public final class KillAbilityCalculator {
     private KillAbilityCalculator() {}
 
     public static Outcome calculate(Set<String> activeOwnerKeys, boolean killedMonster) {
+        return calculate(activeOwnerKeys, killedMonster, false);
+    }
+
+    public static Outcome calculate(Set<String> activeOwnerKeys, boolean killedMonster, boolean killedIllager) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         List<EffectGrant> effects = new ArrayList<>();
 
@@ -27,12 +31,16 @@ public final class KillAbilityCalculator {
         if (owners.contains("arena:archaic_sacret_skull_archaiccharm")) {
             effects.add(new EffectGrant("minecraft:darkness", 200, 0));
         }
+        if (killedIllager && owners.contains("eu:hero_ring_ring")) {
+            effects.add(new EffectGrant("minecraft:hero_of_the_village", 200, 0));
+        }
 
         return new Outcome(
                 List.copyOf(effects),
                 owners.contains("twm:bloodbound_emblem_body"),
                 owners.contains("arena:blossom_crown_head"),
-                owners.contains("arena:marble_skull_charm"));
+                owners.contains("arena:marble_skull_charm"),
+                owners.contains("arena:archaic_sacret_skull_archaiccharm"));
     }
 
     public record EffectGrant(String effectId, int durationTicks, int amplifier) {
@@ -43,7 +51,8 @@ public final class KillAbilityCalculator {
     }
 
     public record Outcome(List<EffectGrant> effects, boolean activateBloodEmblem,
-                          boolean regenerateNearbyNonMonsters, boolean buryNearbyMonsters) {
+                          boolean regenerateNearbyNonMonsters, boolean buryNearbyMonsters,
+                          boolean activateSkullKill) {
         public Outcome {
             effects = List.copyOf(effects);
         }
