@@ -30,7 +30,7 @@ import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.entity.SpawnGroup;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -109,6 +109,7 @@ final class FabricPassiveEffects {
             @Override public void add(String tag) { player.addCommandTag(tag); }
             @Override public void remove(String tag) { player.removeCommandTag(tag); }
         });
+
 
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
@@ -248,7 +249,7 @@ final class FabricPassiveEffects {
 
     private static void applyKillAbilities(ServerPlayerEntity attacker, LivingEntity killedEntity) {
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
-                activeOwnerKeys(attacker), killedEntity.getType().isIn(EntityTypeTags.MONSTERS));
+                activeOwnerKeys(attacker), killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER);
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             Identifier id = parseEffectId(grant.effectId());
             if (id == null) continue;
