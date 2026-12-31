@@ -137,7 +137,7 @@ def main() -> int:
         for index,path in enumerate(local_paths):
             lines.append('        "'+path.replace("\\","\\\\").replace('"','\\"')+'"'+("," if index<len(local_paths)-1 else ""))
         lines += ["    );","}",""]
-        JAVA.write_text("\\n".join(lines),encoding="utf-8")
+        JAVA.write_text("\n".join(lines),encoding="utf-8")
 
         # Emit all source registry records as a compile-time Java catalog.
         catalog_lines = [
@@ -177,7 +177,7 @@ def main() -> int:
             ])
         catalog_lines.extend(["        return builder.build();", "    }", "}", ""])
         CATALOG_JAVA.parent.mkdir(parents=True, exist_ok=True)
-        CATALOG_JAVA.write_text("\\n".join(catalog_lines), encoding="utf-8")
+        CATALOG_JAVA.write_text("\n".join(catalog_lines), encoding="utf-8")
         stale_curios_tags = RES / "data/curios/tags/items"
         if stale_curios_tags.exists():
             shutil.rmtree(stale_curios_tags)
