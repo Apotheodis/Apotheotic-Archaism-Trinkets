@@ -29,7 +29,8 @@ public final class VictimHitAbilityCalculator {
                 owners.contains(REGENERATION_NECKLACE),
                 igniteNearby,
                 attackerPresent && owners.contains("arena:frozen_shield_charm"),
-                attackerPresent && owners.contains("arena:end_of_the_time_charm")
+                attackerPresent && owners.contains("arena:end_of_the_time_charm"),
+                attackerPresent && owners.contains("arena:sculk_belt_body")
         );
     }
 
@@ -38,6 +39,7 @@ public final class VictimHitAbilityCalculator {
             boolean grantSpeedToVictim,
             boolean igniteNearbyEntities,
             boolean applyFrozenShieldSlow,
-            boolean applyEndOfTimeSlow
+            boolean applyEndOfTimeSlow,
+            boolean applySculkBeltAura
     ) {}
 }
