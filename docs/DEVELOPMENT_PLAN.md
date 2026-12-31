@@ -14,25 +14,26 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 ## Implemented foundation and runtime slice
 
 - 857 unique source accessory IDs from 1,766 registry entries across all four Bedrock archives.
-- 621 local item definitions registered in Java; 236 unresolved IDs remain optional references and are indexed by their original namespaced IDs for companion-mod recognition.
+- 621 local item definitions registered as Java items; 236 unresolved IDs remain optional references indexed by their original IDs for companion-mod recognition.
 - 21 native Curios slots and 21 native Trinkets slots with player assignments and matching item tags.
-- Correct upstream resource layout: Curios slots under `curios/slots`, Trinkets slot groups/types under `trinkets/slots`, and standard optional tag-entry objects for unresolved companion items.
-- Original item textures, language names, generated flat item models and source slot glyphs.
-- Common slot/definition registry indexed by Bedrock source ID and Java item ID, including externally supplied IDs.
+- Original item textures, language names, generated flat/handheld models and source slot glyphs.
+- Item profile extraction for source stack size, durability, base damage, fire resistance, rarity, glint, hand-equipped flag, offhand allowance and wearable metadata.
+- Loader registration applies stack size, durability, rarity and fire resistance; hand-equipped items receive handheld models. Item-specific damage, glint, offhand and wearable semantics still need platform implementations.
+- Common slot/definition registry indexed by Bedrock source ID and Java item ID, including external optional IDs.
 - Static-stat aggregation with source rounding, minimum clamps and `rush_of_fear_on` base speed condition.
 - 449 passive-effect rules and 137 immunity owner keys / 292 effect immunity assignments generated into the common runtime catalog.
 - Common passive condition evaluator and effect calculator for source stacking, minimum duration, immunity filtering, opposing-effect subtraction and amplifier caps.
-- Native equipment readers in all four platform modules; each maps Curios/Trinkets slot identifiers back to the same source owner keys.
-- Persistent source counters for hit/kill/mining/momentum/night state and server-side event hooks on Fabric, Forge and NeoForge.
-- CI checks for generated data layout, common invariants and independent loader builds.
+- Native Curios/Trinkets inventory readers on all four platforms, mapping native slot IDs to the same source owner keys.
+- Persistent player counters for hit/kill/mining/momentum/night state, source timeout handling and defensive third-hit retaliation.
+- CI checks for generated resources, common invariants and independent loader builds.
 
 ## Remaining development sequence
 
-1. Finish CI validation of the latest event-driven runtime changes and publish the four JAR artifacts.
-2. Complete source-specific active abilities, including exact counter-triggered damage changes, status effects, cooldowns, temporary tags and dynamic-property timers.
-3. Convert generic item registrations into source-appropriate item classes with names, tooltips, rarity, use actions, durability and item behavior.
-4. Apply static stats as Minecraft attributes and damage/resistance hooks without duplicate application.
-5. Port all remaining event abilities, death/drop rules, kills, movement, sleep and player-use behavior.
+1. Finish CI validation of the generated item profile changes and all four loaders; publish the four JAR artifacts.
+2. Apply counter-triggered offensive hit bonuses and finish the source damage formula, fire/status effects and nearby-entity effects.
+3. Implement source-specific item classes and use actions, attack attributes, glint, offhand and wearable behavior.
+4. Apply static accessory stats as Minecraft attributes and damage/resistance hooks without duplicate application.
+5. Port remaining event abilities, cooldowns, death/drop, kill, movement, sleep and player-use behavior.
 6. Port recipes, loot, crafting stations, supporting blocks/entities and projectiles required by accessories.
 7. Add optional companion-mod mappings with graceful degradation and a cross-mod compatibility matrix.
 8. Test client UI, slot equip/unequip, multiplayer synchronization, dedicated servers, death/drop rules, item transfer/shift-click, save/reload and data parity across all four loader targets.
