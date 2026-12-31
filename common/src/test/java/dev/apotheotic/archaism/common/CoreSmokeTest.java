@@ -190,6 +190,41 @@ public final class CoreSmokeTest {
         SourceCounterService.onPlayerDeath(dynamic);
         if (dynamic.getInt(SourceCounterService.FALLEN_SCYTHE_KILLS, -1) != 0) throw new AssertionError("Fallen scythe death reset failed");
 
+        SourceCounterService.onMomentumBlockBroken(dynamic, Set.of(SourceCounterService.MOMENTUM_AMULET), 8000);
+        if (dynamic.getInt(SourceCounterService.MOMENTUM_AMULET, 0) != 1) throw new AssertionError("Momentum counter did not increment");
+        if (SourceCounterService.expireMomentumCounter(dynamic, 8079)) throw new AssertionError("Momentum counter expired too early");
+        if (!SourceCounterService.expireMomentumCounter(dynamic, 8080)
+                || dynamic.getInt(SourceCounterService.MOMENTUM_AMULET, -1) != 0) {
+            throw new AssertionError("Momentum counter did not expire at 80 ticks");
+        }
+
+        SourceCounterService.onBlockBroken(dynamic, 9000);
+        if (SourceCounterService.expireBeltBreakerCounter(dynamic, 9239)) throw new AssertionError("Belt counter expired before 240 ticks");
+        if (!SourceCounterService.expireBeltBreakerCounter(dynamic, 9240)
+                || dynamic.getInt(SourceCounterService.BELT_BREAKER, -1) != 0) {
+            throw new AssertionError("Belt counter did not expire at 240 ticks");
+        }
+
+        Set<String> nightTags = new HashSet<>();
+        SourceCounterService.ConsumerTagAccess nightTagAccess = new SourceCounterService.ConsumerTagAccess() {
+            @Override public void add(String tag) { nightTags.add(tag); }
+            @Override public void remove(String tag) { nightTags.remove(tag); }
+        };
+        int nightCount = SourceCounterService.updateNightCounter(dynamic, nightTags, true, false, true, false, nightTagAccess);
+        if (nightCount != 0) throw new AssertionError("Night counter updated before the 1,200-tick cadence");
+        nightCount = SourceCounterService.updateNightCounter(dynamic, nightTags, true, false, true, true, nightTagAccess);
+        if (nightCount != 1 || !nightTags.contains("arena:night_counted")) throw new AssertionError("Night counter/tag update failed");
+        nightCount = SourceCounterService.updateNightCounter(dynamic, nightTags, true, false, true, true, nightTagAccess);
+        if (nightCount != 1) throw new AssertionError("Night counter incremented more than once per night");
+        SourceCounterService.updateNightCounter(dynamic, nightTags, true, false, false, false, nightTagAccess);
+        if (nightTags.contains("arena:night_counted")) throw new AssertionError("Daytime did not clear the night-counted tag");
+        nightCount = SourceCounterService.updateNightCounter(dynamic, nightTags, true, false, true, true, nightTagAccess);
+        if (nightCount != 2) throw new AssertionError("Night counter failed to increment on a later night");
+        if (SourceCounterService.updateNightCounter(dynamic, nightTags, true, true, true, true, nightTagAccess) != 0) {
+            throw new AssertionError("Sleeping did not reset the nights-without-sleep counter");
+        }
+        if (nightTags.contains("arena:night_counted")) throw new AssertionError("Sleeping did not clear the night-counted tag");
+
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
         catch (IllegalStateException expected) { rejected = true; }
