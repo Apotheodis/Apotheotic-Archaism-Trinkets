@@ -25,6 +25,9 @@ public final class ArchaismTrinketsNeoForge {
     public ArchaismTrinketsNeoForge(IEventBus modEventBus) {
         ITEMS.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onLivingDamage);
+        NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onLivingDeath);
+        NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onBlockBreak);
         LOGGER.info("Registered {} Archaism item entries.", GeneratedAccessoryIds.LOCAL_ITEM_PATHS.size());
     }
 }
