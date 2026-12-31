@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.neoforge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
@@ -54,14 +55,36 @@ import java.util.Set;
 /** Server-authoritative adapter from Curios 9.6 to the common source effect engine. */
 final class NeoForgePassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
+    private static final String DASH_USES_KEY = "archaism:dash_uses";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         long gameTime = player.serverLevel().getGameTime();
+        SourceDynamicPropertyStore movementState = dynamicStore(player);
+        if (player.onGround() && movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
         updatePersistentTimers(player, gameTime);
         reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
+    }
+
+
+    /** Server-authoritative dash validation and impulse application. */
+    public static void performDash(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3 velocity = player.getDeltaMovement();
+        Vec3 look = player.getLookAngle();
+        SourceDynamicPropertyStore movementState = dynamicStore(player);
+        int usedDashes = Math.max(0, movementState.getInt(DASH_USES_KEY, 0));
+        boolean falling = !player.onGround() && velocity.y < -0.08D;
+        boolean cursed = player.getTags().contains("arena:cursed_active");
+        DashImpulseCalculator.Result dash = DashImpulseCalculator.resolve(
+                activeOwnerKeys(player), usedDashes, falling, cursed,
+                velocity.x, velocity.z, look.x, look.z);
+        if (!dash.allowed()) return;
+        player.setDeltaMovement(velocity.add(dash.impulseX(), dash.impulseY(), dash.impulseZ()));
+        player.hurtMarked = true;
+        movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
     }
 
     static void onLivingDamage(LivingDamageEvent.Post event) {
