@@ -86,7 +86,7 @@ final class FabricPassiveEffects {
         List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
         TrinketsApi.getTrinketComponent(player).ifPresent(component -> collectEquipped(component, equipped));
         Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
-        SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getCommandTags, player::addCommandTag, player::removeCommandTag);
+        SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getCommandTags, player::addCommandTag, player::removeScoreboardTag);
         long currentGameTick = player.getWorld().getTime();
         Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
                 AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
@@ -101,14 +101,14 @@ final class FabricPassiveEffects {
                 Math.floorMod(currentGameTick, 1200L) == 0,
                 new SourceCounterService.ConsumerTagAccess() {
                     @Override public void add(String tag) { player.addCommandTag(tag); }
-                    @Override public void remove(String tag) { player.removeCommandTag(tag); }
+                    @Override public void remove(String tag) { player.removeScoreboardTag(tag); }
                 }
         );
         SourceCounterService.resetUnequippedCounters(
                 dynamic, activeOwnerKeys, player.getCommandTags(),
                 new SourceCounterService.ConsumerTagAccess() {
                     @Override public void add(String tag) { player.addCommandTag(tag); }
-                    @Override public void remove(String tag) { player.removeCommandTag(tag); }
+                    @Override public void remove(String tag) { player.removeScoreboardTag(tag); }
                 });
         if (activeOwnerKeys.contains("twm:mender_pendant_necklace")) repairEquippedEquipment(player);
         SourceConditionContext context = createContext(player);
@@ -126,7 +126,7 @@ final class FabricPassiveEffects {
 
     private static TaggedSourceDynamicPropertyStore dynamicStore(ServerPlayerEntity player) {
         return new TaggedSourceDynamicPropertyStore(
-                player::getCommandTags, player::addCommandTag, player::removeCommandTag);
+                player::getCommandTags, player::addCommandTag, player::removeScoreboardTag);
     }
 
     private static Set<String> activeOwnerKeys(ServerPlayerEntity player) {
@@ -143,7 +143,7 @@ final class FabricPassiveEffects {
                 player.getCommandTags(),
                 new SourceCounterService.ConsumerTagAccess() {
                     @Override public void add(String tag) { player.addCommandTag(tag); }
-                    @Override public void remove(String tag) { player.removeCommandTag(tag); }
+                    @Override public void remove(String tag) { player.removeScoreboardTag(tag); }
                 }
         );
     }
