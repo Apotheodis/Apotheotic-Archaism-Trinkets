@@ -33,7 +33,7 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 ## Remaining development sequence
 
 1. Finish CI validation of the generated item profile changes and all four loaders; publish the four JAR artifacts.
-2. Connect the tested movement calculator to client jump input and server-authoritative packet/tick handling on all four loaders; validate multiplayer behavior, then finish the source damage formula and counter-triggered bonuses.
+2. Connect the tested movement calculator and common dash-impulse resolver to a dedicated unbound-by-default client key mapping, C2S packet and server-authoritative execution on all four loaders; keep extra jumps on the normal jump input and keep dash/jump counters independent. Validate multiplayer behavior before marking the feature complete.
 3. Implement source-specific item classes and use actions, attack attributes, glint, offhand and wearable behavior.
 4. Apply static accessory stats as Minecraft attributes and damage/resistance hooks without duplicate application.
 5. Port remaining event abilities, cooldowns, death/drop, kill, movement, sleep and player-use behavior.
