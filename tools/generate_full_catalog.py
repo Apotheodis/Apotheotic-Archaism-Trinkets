@@ -308,12 +308,26 @@ def main() -> int:
         stale_curios_tags = RES / "data/curios/tags/items"
         if stale_curios_tags.exists():
             shutil.rmtree(stale_curios_tags)
+        stale_trinkets_tags = RES / "data/trinkets/tags/item/archaism"
+        if stale_trinkets_tags.exists():
+            shutil.rmtree(stale_trinkets_tags)
+        json_write(RES / "data/trinkets/slots/archaism/group.json", {"slot_id": 100})
         for slot_index,slot in enumerate(slots):
-            values=sorted({item["java_identifier"] if item["definition_status"]=="local_item_definition" else "?"+item["java_identifier"] for item in items if slot in item["slots"]})
+            tag_values = {}
+            for item in items:
+                if slot not in item["slots"]:
+                    continue
+                if item["definition_status"] == "local_item_definition":
+                    item_id = item["java_identifier"]
+                    tag_values[item_id] = item_id
+                else:
+                    source_id = item["source_identifier"]
+                    tag_values[source_id] = {"id": source_id, "required": False}
+            values = [tag_values[key] for key in sorted(tag_values)]
             json_write(RES/f"data/archaism_trinkets/curios/slots/archaism_{slot}.json",{"size":1,"order":100+slot_index,"icon":f"archaism_trinkets:gui/slots/archaism/{slot}","use_native_gui":True,"validators":["curios:tag"]})
             json_write(RES/f"data/curios/tags/items/archaism_{slot}.json",{"replace":False,"values":values})
-            json_write(RES/f"data/trinkets/slots/archaism/{slot}.json",{"amount":1,"order":slot_index,"icon":f"archaism_trinkets:gui/slots/archaism/{slot}","drop_rule":"default","validator_predicates":["trinkets:tag"]})
-            json_write(RES/f"data/trinkets/tags/items/archaism/{slot}.json",{"replace":False,"values":values})
+            json_write(RES/f"data/trinkets/slots/archaism/{slot}.json",{"order":slot_index,"icon":f"archaism_trinkets:gui/slots/archaism/{slot}","validator_predicates":["trinkets:tag"]})
+            json_write(RES/f"data/trinkets/tags/item/archaism/{slot}.json",{"replace":False,"values":values})
         for slot,icon_name in ICONS.items():
             found=None
             for _,zf in archives:
