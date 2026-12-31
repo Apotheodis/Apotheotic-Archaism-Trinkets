@@ -1,6 +1,4 @@
-plugins {
-    id 'java-library'
-}
+plugins { id 'java-library' }
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -12,11 +10,12 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-processResources.dependsOn(rootProject.tasks.named('generateAccessoryCatalog'))
+tasks.named('compileJava').configure { dependsOn rootProject.tasks.named('generateAccessoryCatalog') }
+tasks.named('processResources').configure { dependsOn rootProject.tasks.named('generateAccessoryCatalog') }
 
 tasks.register('smokeTest', JavaExec) {
     group = 'verification'
-    description = 'Runs dependency-free invariants for the shared accessory model.'
+    description = 'Runs dependency-free invariant checks for the shared accessory model.'
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.apotheotic.archaism.common.CoreSmokeTest'
