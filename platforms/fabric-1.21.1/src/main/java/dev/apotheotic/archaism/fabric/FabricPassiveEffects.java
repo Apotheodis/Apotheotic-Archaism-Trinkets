@@ -379,7 +379,11 @@ final class FabricPassiveEffects {
         }
     }
     private static void applySacredSkullCritical(ServerPlayerEntity attacker, LivingEntity target, double baseDamage) {
+        String heldItemId = Registries.ITEM.getId(attacker.getMainHandStack().getItem()).toString();
         if (attacker == target || baseDamage <= 0.0D
+                || attacker.getCommandTags().contains("arena:cursed_active")
+                || java.util.Set.of("minecraft:wind_charge", "minecraft:egg", "minecraft:brown_egg",
+                        "minecraft:blue_egg", "minecraft:snowball", "minecraft:ice_ball").contains(heldItemId)
                 || !attacker.getCommandTags().contains("skull_kill")) return;
         int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 101);
         SacredSkullCalculator.OffensiveOutcome outcome = SacredSkullCalculator.offensive(true, roll);
