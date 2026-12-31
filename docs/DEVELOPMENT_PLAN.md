@@ -2,47 +2,51 @@
 
 ## Target matrix
 
-| Target | Minecraft | Loader | Accessory API | Java runtime |
-|---|---|---|---|---|
-| A | 1.20.1 | Forge | Curios | 17 |
-| B | 1.20.1 | Fabric | Trinkets | 17 |
-| C | 1.21.1 | NeoForge | Curios | 21 |
-| D | 1.21.1 | Fabric | Trinkets | 21 |
+| Minecraft | Loader | Accessory API | Java bytecode |
+|---|---|---|---|
+| 1.20.1 | Forge | Curios | 17 |
+| 1.20.1 | Fabric | Trinkets | 17 |
+| 1.21.1 | NeoForge | Curios | 21 |
+| 1.21.1 | Fabric | Trinkets | 21 |
 
-The four builds must share item IDs, item behavior, recipes, tags, slot assignments, and gameplay calculations. Loader adapters must not fork gameplay rules.
+Each target is an isolated Gradle build under `platforms/`, sharing the `common` code and generated resources.
 
-## Initial implementation order
+## Implemented foundation
 
-1. Preserve and parse the source registry; validate all IDs and slot assignments.
-2. Register the 21 custom slots through Curios or Trinkets, and attach them to players.
-3. Register item definitions and port icons, models, textures, names, recipes, and loot.
-4. Port static stats and passive effects with server-authoritative evaluation.
-5. Port active abilities, cooldowns, counters, event hooks, and conditional behavior.
-6. Port supporting content required by accessory behavior (entities, blocks, projectiles, items, and recipes).
-7. Add optional integrations for companion namespaces and popular mod ecosystems.
-8. Build and test all four targets, then add multiplayer save/reload, death, drop, inventory-transfer, and compatibility regression tests.
+- Combined source catalog: 857 unique IDs from 1,766 registry entries across the four packs.
+- 621 local Bedrock item definitions registered as Java items by all four entrypoints.
+- 236 unresolved IDs retained as optional tag references, not represented by fabricated items.
+- 21 logical accessory slots with Curios and Trinkets data files.
+- Original item icon textures, language names, flat item models, and source empty-slot glyphs generated from the add-on archives.
+- Common Java slot/definition/registry model and a static stat calculator with source rounding, minimum clamps, and the `rush_of_fear_on` base speed condition.
+- CI workflow matrix for common checks and all four independent loader builds.
+
+## Remaining development sequence
+
+1. Confirm all four Gradle platform builds and validate the generated Curios/Trinkets resource formats in actual modded clients.
+2. Replace generic placeholder item instances with source-appropriate item classes and complete metadata.
+3. Port recipes, loot, crafting stations, and supporting blocks/entities required by accessories.
+4. Port static stats into Minecraft attributes and damage/resistance hooks without duplicate application.
+5. Port conditional passive effects and event abilities using server-authoritative loader events.
+6. Port cooldowns, counters, dynamic properties, subpack variants, and client presentation.
+7. Add optional companion-mod mappings and broader ecosystem compatibility.
+8. Test single-player, dedicated server, multiplayer sync, death/drop rules, inventory transfer, shift-click, save/reload, and cross-loader data parity.
 
 ## Compatibility rules
 
-- Use native Curios on Forge/NeoForge and native Trinkets on Fabric.
-- Do not require both accessory APIs in one instance.
-- Keep optional integrations optional; if a companion mod is absent, no classloading failure or hard dependency should occur.
-- Prefer loader-native events and APIs over mixins. Use mixins only when no stable API can express the behavior.
-- Keep gameplay calculations in the common module. Platform code should adapt inventory access and events.
-- Do not duplicate stat or passive-effect application when an item is transferred, moved, or equipped through shift-click.
-- Preserve server authority and synchronize only the state required by clients.
+- Curios for Forge/NeoForge; Trinkets for Fabric. Do not require both APIs in one instance.
+- Companion mods remain optional; absent integrations must not cause classloading failures.
+- Prefer loader APIs and events over mixins.
+- Put gameplay calculations in `common`; platform modules adapt the inventory and event lifecycle.
+- Ensure each equipped item contributes once even during transfer, shift-click, or API-driven slot changes.
+- Keep authoritative state on the logical server and synchronize only what the client needs.
 
-## API versions selected for the first implementation pass
+## Toolchain baselines
 
-These are version-compatible baselines verified during initial research on 2026-12-31. Pin the actual dependency coordinates in each loader build when those modules are added.
+- Gradle 8.14.3 / JDK 21 for CI runtime.
+- ForgeGradle 6.x; 1.20.1 bytecode release 17.
+- Fabric Loom 1.11.8.
+- NeoGradle 7.1.38 / NeoForge 21.1.235.
+- Python 3.10+ for deterministic catalog and asset generation.
 
-| Target | API baseline |
-|---|---|
-| Forge 1.20.1 | Curios 5.14.1+1.20.1 |
-| Fabric 1.20.1 | Trinkets 3.7.2 |
-| NeoForge 1.21.1 | Curios 9.6.1+1.21.1 |
-| Fabric 1.21.1 | Trinkets 3.10.0 |
-
-## Current slice
-
-The first branch contains the common model, registry generator, generated Curios/Trinkets data definitions, build workflow, and smoke tests. It does not yet contain registered Minecraft items, loader entrypoints, client rendering, recipes, or a playable JAR.
+The foundation is not yet a complete playable content port. Actual slot equip behavior, item-specific effects, recipes, loot, abilities, optional integrations, and in-game tests remain outstanding.
