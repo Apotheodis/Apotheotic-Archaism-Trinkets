@@ -15,9 +15,12 @@ public final class SourceCounterService {
     public static final String NIGHT_COUNTER = "arena:nights_without_sleep";
     public static final String SCULK_KILLS = "arena_sculkilling";
     public static final String FALLEN_SCYTHE_KILLS = "fallen_scythe";
+    public static final String MOMENTUM_AMULET = "g:momentum_amulet_amulet";
+    public static final String MOMENTUM_RESET_AT = "archaism:momentum_reset_at";
 
     private static final int BELT_RESET_DELAY_TICKS = 240;
     private static final int CHERRY_RESET_DELAY_TICKS = 1800;
+    private static final int MOMENTUM_RESET_DELAY_TICKS = 80;
 
     private static final Map<String, HitCounterRule> HIT_COUNTERS = Map.ofEntries(
             Map.entry("arena:complexion_afinity_bracelet_charm", new HitCounterRule("complexion_hits", 6)),
@@ -102,6 +105,23 @@ public final class SourceCounterService {
         store.setInt(CHERRY_BLOSSOM_KILLS, 0);
         store.remove(CHERRY_BLOSSOM_RESET_AT);
         return true;
+    }
+
+    /** Expires the source momentum counter after 80 ticks without a block break. */
+    public static boolean expireMomentumCounter(SourceDynamicPropertyStore store, long gameTime) {
+        double resetAt = store.getNumber(MOMENTUM_RESET_AT, -1);
+        if (resetAt < 0 || gameTime < resetAt) return false;
+        store.setInt(MOMENTUM_AMULET, 0);
+        store.remove(MOMENTUM_RESET_AT);
+        return true;
+    }
+
+    /** Increment the V1.4 expansion's momentum amulet; it decays 80 ticks after the latest block break. */
+    public static int onMomentumBlockBroken(SourceDynamicPropertyStore store, Set<String> activeOwnerKeys, long gameTime) {
+        if (!activeOwnerKeys.contains(MOMENTUM_AMULET)) return store.getInt(MOMENTUM_AMULET, 0);
+        int count = store.increment(MOMENTUM_AMULET);
+        store.setNumber(MOMENTUM_RESET_AT, gameTime + MOMENTUM_RESET_DELAY_TICKS);
+        return count;
     }
 
     /** Consecutive block-break counter from mining.js; returns true at the repair threshold. */
