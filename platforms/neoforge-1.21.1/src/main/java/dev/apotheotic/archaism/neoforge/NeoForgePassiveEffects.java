@@ -90,10 +90,13 @@ final class NeoForgePassiveEffects {
     }
 
     private static void repairEquippedEquipment(ServerPlayer player) {
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack stack = player.getEquippedStack(slot);
-            if (!stack.isEmpty() && stack.isDamageable() && stack.getDamage() > 0) {
-                stack.setDamage(stack.getDamage() - 1);
+        for (EquipmentSlot slot : new EquipmentSlot[]{
+                EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND
+        }) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (!stack.isEmpty() && stack.isDamageableItem() && stack.getDamageValue() > 0) {
+                stack.setDamageValue(stack.getDamageValue() - 1);
             }
         }
     }
