@@ -2,6 +2,7 @@ package dev.apotheotic.archaism.common;
 
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
@@ -117,6 +118,15 @@ public final class CoreSmokeTest {
                 true, true);
         if (weaponOutcome.totalDamage() != 7.0 || weaponOutcome.flatDamage() != 7.0) {
             throw new AssertionError("Source weapon/boot retaliation values changed: " + weaponOutcome);
+        }
+        VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
+                "arena:blaze_skull_mask_face", "arena:regeneration_necklace_necklace"));
+        if (!victimAbilities.igniteAttacker() || !victimAbilities.grantSpeedToVictim()) {
+            throw new AssertionError("Source Blaze Skull Mask/Regeneration Necklace victim-hit abilities were not mapped");
+        }
+        VictimHitAbilityCalculator.Outcome noVictimAbilities = VictimHitAbilityCalculator.calculate(Set.of());
+        if (noVictimAbilities.igniteAttacker() || noVictimAbilities.grantSpeedToVictim()) {
+            throw new AssertionError("Unequipped victim-hit abilities were incorrectly enabled");
         }
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
         if (GeneratedActiveEffectCatalog.RULES.size() != 96
