@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 public final class NeoForgeDashKeyMapping {
     public static final KeyMapping DASH = new KeyMapping(
             "key.archaism_trinkets.dash", InputConstants.Type.KEYSYM,
-            InputConstants.UNKNOWN.getValue(), "category.archaism_trinkets");
+            InputConstants.UNKNOWN.getValue(), "key.categories.archaism_trinkets");
 
     private NeoForgeDashKeyMapping() {}
 
