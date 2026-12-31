@@ -5,6 +5,8 @@ import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 
 import java.util.Collection;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +41,20 @@ public final class AccessoryEffectService {
             if (runtimeKey != null && !runtimeKey.isBlank()) ownerKeys.add(runtimeKey);
         }
         return Set.copyOf(ownerKeys);
+    }
+
+    /** Resolves equipped Java item IDs to source definitions, rejecting invalid slot mappings. */
+    public static List<AccessoryDefinition> resolveEquippedDefinitions(
+            AccessoryRegistry registry,
+            Collection<EquippedAccessory> equipped
+    ) {
+        List<AccessoryDefinition> definitions = new ArrayList<>();
+        for (EquippedAccessory entry : equipped) {
+            AccessoryDefinition definition = registry.findByJavaIdentifier(entry.javaItemIdentifier()).orElse(null);
+            AccessorySlot slot = AccessorySlot.fromNativeSlotId(entry.sourceSlotId()).orElse(null);
+            if (definition != null && slot != null && definition.slots().contains(slot)) definitions.add(definition);
+        }
+        return List.copyOf(definitions);
     }
 
     /** Combines immunity effects granted by every active equipped owner key. */

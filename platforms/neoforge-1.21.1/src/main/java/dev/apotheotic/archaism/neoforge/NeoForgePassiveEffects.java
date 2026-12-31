@@ -33,6 +33,11 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
+import dev.apotheotic.archaism.common.stats.AccessoryAttributeProjection;
+import dev.apotheotic.archaism.common.stats.AccessoryStats;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -236,6 +241,7 @@ final class NeoForgePassiveEffects {
                         path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
+        applyAccessoryAttributes(player, equipped);
     }
 
     private static void updatePlayer(ServerPlayer player) {
@@ -291,6 +297,31 @@ final class NeoForgePassiveEffects {
                         path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
+    }
+
+
+    /** Applies source static stats as transient vanilla attribute modifiers. */
+    private static void applyAccessoryAttributes(ServerPlayer player,
+            List<AccessoryEffectService.EquippedAccessory> equipped) {
+        var definitions = AccessoryEffectService.resolveEquippedDefinitions(AccessoryRuntimeData.ACCESSORIES, equipped);
+        var stats = AccessoryStats.calculate(definitions, player.getTags().contains("rush_of_fear_on"));
+        var deltas = AccessoryAttributeProjection.from(stats);
+        applyAttributeModifier(player.getAttribute(Attributes.MAX_HEALTH),
+                ResourceLocation.fromNamespaceAndPath("archaism_trinkets", "accessory_max_health"), deltas.maxHealth());
+        applyAttributeModifier(player.getAttribute(Attributes.ATTACK_DAMAGE),
+                ResourceLocation.fromNamespaceAndPath("archaism_trinkets", "accessory_attack_damage"), deltas.attackDamage());
+        applyAttributeModifier(player.getAttribute(Attributes.MOVEMENT_SPEED),
+                ResourceLocation.fromNamespaceAndPath("archaism_trinkets", "accessory_movement_speed"), deltas.movementSpeed());
+    }
+
+    private static void applyAttributeModifier(AttributeInstance instance, ResourceLocation id, double amount) {
+        if (instance == null) return;
+        AttributeModifier current = instance.getModifier(id);
+        if (current != null && Math.abs(current.amount() - amount) < 1.0e-9) return;
+        instance.removeModifier(id);
+        if (Math.abs(amount) > 1.0e-9) {
+            instance.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
+        }
     }
 
     private static void repairEquippedEquipment(ServerPlayer player, boolean includeArmorAndOffhand) {

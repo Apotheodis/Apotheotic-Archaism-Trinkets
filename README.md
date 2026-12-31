@@ -27,7 +27,8 @@ The passive-effects map contains **449 rules across 284 owner keys**, including 
 - 21 native Curios slots and 21 native Trinkets slots, with player assignments and item tags.
 - Original item textures, English names, flat/handheld item models and source empty-slot glyphs.
 - Java item stack limits, durability, rarity and fire resistance from the source item components.
-- Common source-compatible static-stat aggregation.
+- Common source-compatible static-stat aggregation, applied as transient max-health, attack-damage and movement-speed attribute modifiers.
+- Optional Apothic Attributes compatibility metadata on Forge 1.20.1 (`attributeslib`) and NeoForge 1.21.1 (`apothic_attributes`); the supplied JARs are not Fabric builds, so Fabric remains vanilla-attribute compatible.
 - Common passive-effect and immunity catalogs and a restricted source-condition evaluator.
 - Native Curios/Trinkets inventory readers and server-side passive-effect calculation on all four loaders.
 - Persistent source counters for hit, kill, mining, momentum and nights-without-sleep state.

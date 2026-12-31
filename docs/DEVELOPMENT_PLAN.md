@@ -20,7 +20,8 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 - Item profile extraction for source stack size, durability, base damage, fire resistance, rarity, glint, hand-equipped flag, offhand allowance and wearable metadata.
 - Loader registration applies stack size, durability, rarity and fire resistance; hand-equipped items receive handheld models. Item-specific damage, glint, offhand and wearable semantics still need platform implementations.
 - Common slot/definition registry indexed by Bedrock source ID and Java item ID, including external optional IDs.
-- Static-stat aggregation with source rounding, minimum clamps and `rush_of_fear_on` base speed condition.
+- Static-stat aggregation with source rounding, minimum clamps and `rush_of_fear_on` base speed condition; health, attack and speed are projected onto transient vanilla attribute modifiers and reconciled on equipment changes.
+- Optional Apothic Attributes metadata for Forge 1.20.1 and NeoForge 1.21.1; Fabric targets remain vanilla-attribute compatible because the supplied JARs are Forge/NeoForge-only.
 - 449 passive-effect rules and 137 immunity owner keys / 292 effect immunity assignments generated into the common runtime catalog.
 - Common passive condition evaluator and effect calculator for source stacking, minimum duration, immunity filtering, opposing-effect subtraction and amplifier caps.
 - Native Curios/Trinkets inventory readers on all four platforms, mapping native slot IDs to the same source owner keys.

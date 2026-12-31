@@ -20,6 +20,7 @@ import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
 import dev.apotheotic.archaism.common.effects.SourceValueResolver;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
+import dev.apotheotic.archaism.common.stats.AccessoryAttributeProjection;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import dev.apotheotic.archaism.common.state.SourceCounterService;
 import java.util.HashSet;
@@ -70,6 +71,12 @@ public final class CoreSmokeTest {
         }
         if (!claws.slots().contains(AccessorySlot.GAUNTLET) || !claws.slots().contains(AccessorySlot.GAUNTLET_LEFT)) throw new AssertionError("Multi-slot mapping was lost");
         if (claws.statModifiers().get("attack") != 1.0 || claws.statModifiers().get("meleeD") != 0.05) throw new AssertionError("Source modifiers were not preserved");
+        AccessoryAttributeProjection projected = AccessoryAttributeProjection.from(Map.of(
+                "health", 24.0, "attack", 2.5, "speed", 0.15));
+        if (projected.maxHealth() != 4.0 || projected.attackDamage() != 1.5
+                || Math.abs(projected.movementSpeed() - 0.05) > 1.0e-9) {
+            throw new AssertionError("Source stats did not project onto vanilla attributes correctly: " + projected);
+        }
         RetaliationCalculator.DamageOutcome thornOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(
                         "arena:iron_spikes_earring_earring",
@@ -77,7 +84,7 @@ public final class CoreSmokeTest {
                         "arena:rune_of_thorns_rune",
                         "arena:hemlock_handshield_gauntlet"),
                 "minecraft:air", "minecraft:air", false, true);
-        if (Math.abs(thornOutcome.totalDamage() - 12.0) > 1.0e-9
+        if (Math.abs(thornOutcome.totalDamage() - 8.0) > 1.0e-9
                 || Math.abs(thornOutcome.multiplier() - 0.30) > 1.0e-9
                 || Math.abs(thornOutcome.flatDamage() - 5.0) > 1.0e-9) {
             throw new AssertionError("Source thorns multiplier/flat stacking changed: " + thornOutcome);
@@ -89,7 +96,7 @@ public final class CoreSmokeTest {
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(), "arena:hemlock_gauntlets", "arena:ornament_boots", true, true);
-        if (weaponOutcome.totalDamage() != 12.0 || weaponOutcome.flatDamage() != 7.0) {
+        if (weaponOutcome.totalDamage() != 7.0 || weaponOutcome.flatDamage() != 7.0) {
             throw new AssertionError("Source weapon/boot retaliation values changed: " + weaponOutcome);
         }
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");

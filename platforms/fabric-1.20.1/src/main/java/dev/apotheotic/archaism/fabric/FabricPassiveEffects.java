@@ -34,6 +34,12 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import dev.apotheotic.archaism.common.stats.AccessoryAttributeProjection;
+import dev.apotheotic.archaism.common.stats.AccessoryStats;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
+import java.util.UUID;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +117,7 @@ final class FabricPassiveEffects {
                         path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
+        applyAccessoryAttributes(player, equipped);
     }
 
     private static void updatePlayer(ServerPlayerEntity player) {
@@ -282,6 +289,31 @@ final class FabricPassiveEffects {
             String slot = reference.inventory().getSlotType().getName();
             String itemId = Registries.ITEM.getId(pair.getRight().getItem()).toString();
             equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, group + "/" + slot));
+        }
+    }
+
+
+    /** Applies source static stats as transient vanilla attribute modifiers. */
+    private static void applyAccessoryAttributes(ServerPlayerEntity player,
+            List<AccessoryEffectService.EquippedAccessory> equipped) {
+        var definitions = AccessoryEffectService.resolveEquippedDefinitions(AccessoryRuntimeData.ACCESSORIES, equipped);
+        var stats = AccessoryStats.calculate(definitions, player.getCommandTags().contains("rush_of_fear_on"));
+        var deltas = AccessoryAttributeProjection.from(stats);
+        applyAttributeModifier(player.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH),
+                UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000001"), "archaism_trinkets_max_health", deltas.maxHealth());
+        applyAttributeModifier(player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE),
+                UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000002"), "archaism_trinkets_attack_damage", deltas.attackDamage());
+        applyAttributeModifier(player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED),
+                UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000003"), "archaism_trinkets_movement_speed", deltas.movementSpeed());
+    }
+
+    private static void applyAttributeModifier(EntityAttributeInstance instance, UUID id, String name, double amount) {
+        if (instance == null) return;
+        EntityAttributeModifier current = instance.getModifier(id);
+        if (current != null && Math.abs(current.getValue() - amount) < 1.0e-9) return;
+        instance.removeModifier(id);
+        if (Math.abs(amount) > 1.0e-9) {
+            instance.addTemporaryModifier(new EntityAttributeModifier(id, name, amount, EntityAttributeModifier.Operation.ADDITION));
         }
     }
 
