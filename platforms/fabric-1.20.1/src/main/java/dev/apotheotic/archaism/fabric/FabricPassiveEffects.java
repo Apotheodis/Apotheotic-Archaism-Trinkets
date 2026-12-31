@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -60,10 +61,14 @@ final class FabricPassiveEffects {
         // covered by AFTER_KILLED_OTHER_ENTITY.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (amount > 0 && !APPLYING_SPIKES.get()) {
-                if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof LivingEntity attacker) {
-                    applyReflectiveSpikes(victim, attacker, amount,
-                            source.getSource() == attacker || source.getSource() instanceof ProjectileEntity);
-                    applyRetaliatoryHitEffects(victim, attacker);
+                if (entity instanceof ServerPlayerEntity victim
+                        && !victim.getTags().contains("arena:cursed_active")) {
+                    applyVictimHitEffects(victim);
+                    if (source.getAttacker() instanceof LivingEntity attacker) {
+                        applyReflectiveSpikes(victim, attacker, amount,
+                                source.getSource() == attacker || source.getSource() instanceof ProjectileEntity);
+                        applyRetaliatoryHitEffects(victim, attacker);
+                    }
                 }
             if (source.getAttacker() instanceof ServerPlayerEntity attacker) {
                 SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
@@ -245,9 +250,19 @@ final class FabricPassiveEffects {
     }
 
     /** Source-backed retaliation effects granted by accessories on the victim. */
+    private static void applyVictimHitEffects(ServerPlayerEntity victim) {
+        VictimHitAbilityCalculator.Outcome abilities =
+                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim));
+        if (abilities.grantSpeedToVictim()) {
+            victim.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 120, 1, false, false, true));
+        }
+    }
+
     private static void applyRetaliatoryHitEffects(ServerPlayerEntity victim, LivingEntity attacker) {
+        Set<String> ownerKeys = activeOwnerKeys(victim);
+        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.setOnFireFor(5.0F);
         Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
-                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, activeOwnerKeys(victim), path -> null);
+                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, ownerKeys, path -> null);
         for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
             Identifier id = parseEffectId(active.effectId());
             if (id == null) continue;
