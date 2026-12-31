@@ -73,14 +73,13 @@ final class NeoForgePassiveEffects {
     public static void performDash(ServerPlayer player) {
         if (player.isRemoved() || !player.isAlive()) return;
         Vec3 velocity = player.getDeltaMovement();
-        Vec3 look = player.getLookAngle();
         SourceDynamicPropertyStore movementState = dynamicStore(player);
         int usedDashes = Math.max(0, movementState.getInt(DASH_USES_KEY, 0));
         boolean falling = !player.onGround() && velocity.y < -0.08D;
         boolean cursed = player.getTags().contains("arena:cursed_active");
         DashImpulseCalculator.Result dash = DashImpulseCalculator.resolve(
                 activeOwnerKeys(player), usedDashes, falling, cursed,
-                velocity.x, velocity.z, look.x, look.z);
+                velocity.x, velocity.z);
         if (!dash.allowed()) return;
         player.setDeltaMovement(velocity.add(dash.impulseX(), dash.impulseY(), dash.impulseZ()));
         player.hurtMarked = true;
