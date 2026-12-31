@@ -19,6 +19,7 @@ ARCHIVES = [
 RES = ROOT / "common/src/main/resources"
 JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryIds.java"
 PASSIVE_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveEffectCatalog.java"
+IMMUNITY_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveImmunityCatalog.java"
 CATALOG_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryCatalog.java"
 ICONS = {
     "head":"empty_head.png","body":"empty_body.png","feet":"empty_feet.png",
@@ -150,6 +151,40 @@ def main() -> int:
         }
         json_write(RES / "data/archaism_trinkets/passive_effects.json", passive_catalog)
 
+        immunity_variants = []
+        canonical_immunities = None
+        canonical_immunity_signature = None
+        for pack_name, zf in archives:
+            for name in zf.namelist():
+                normalized = name.replace("\\", "/")
+                if not normalized.endswith("/scripts/lib/tagImmunities.js"):
+                    continue
+                source_bytes = zf.read(name)
+                source_text = source_bytes.decode("utf-8-sig")
+                script_id = pack_name + "::" + normalized
+                extracted = passive_parser.extract_tag_immunities(source_text, script_id)
+                signature = tuple((key, tuple(values)) for key, values in sorted(extracted.items()))
+                if canonical_immunity_signature is None:
+                    canonical_immunity_signature = signature
+                    canonical_immunities = extracted
+                elif signature != canonical_immunity_signature:
+                    raise RuntimeError("tagImmunities.js scripts differ across supplied packs; refusing to merge silently")
+                immunity_variants.append({
+                    "source_archive": pack_name,
+                    "source_script": normalized,
+                    "sha256": hashlib.sha256(source_bytes).hexdigest(),
+                })
+        if not canonical_immunities:
+            raise RuntimeError("No tagImmunities.js source was found in supplied archives")
+        immunity_catalog = {
+            "schema_version": 1,
+            "owner_key_count": len(canonical_immunities),
+            "immunity_assignment_count": sum(len(values) for values in canonical_immunities.values()),
+            "source_variants": immunity_variants,
+            "immunities": canonical_immunities,
+        }
+        json_write(RES / "data/archaism_trinkets/passive_immunities.json", immunity_catalog)
+
         definitions, texture_sources, language = collect_definitions(archives)
         for item in items:
             source_id = item["source_identifier"]
@@ -241,6 +276,25 @@ def main() -> int:
         passive_lines.extend(["    );", "}", ""])
         PASSIVE_JAVA.parent.mkdir(parents=True, exist_ok=True)
         PASSIVE_JAVA.write_text("\n".join(passive_lines), encoding="utf-8")
+
+        immunity_lines = [
+            "package dev.apotheotic.archaism.common.generated;", "",
+            "import java.util.Map;", "import java.util.Set;", "",
+            "/** Generated from the Bedrock tagImmunities.js source. */",
+            "public final class GeneratedPassiveImmunityCatalog {",
+            "    private GeneratedPassiveImmunityCatalog() {}",
+            "    public static final Map<String, Set<String>> IMMUNITIES = Map.ofEntries("
+        ]
+        immunity_entries = sorted(canonical_immunities.items())
+        for index, (owner_key, effects) in enumerate(immunity_entries):
+            effect_values = ", ".join(json.dumps(effect) for effect in effects)
+            immunity_lines.append(
+                "        Map.entry(" + json.dumps(owner_key) + ", Set.of(" + effect_values + "))"
+                + ("," if index < len(immunity_entries) - 1 else "")
+            )
+        immunity_lines.extend(["    );", "}", ""])
+        IMMUNITY_JAVA.parent.mkdir(parents=True, exist_ok=True)
+        IMMUNITY_JAVA.write_text("\n".join(immunity_lines), encoding="utf-8")
 
         json_write(RES / "data/archaism_trinkets/curios/entities/player.json", {
             "entities": ["player"],
