@@ -61,7 +61,7 @@ final class FabricPassiveEffects {
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (damageTaken <= 0 || APPLYING_SPIKES.get()) return;
             if (entity instanceof ServerPlayerEntity victim
-                    && !victim.getTags().contains("arena:cursed_active")) {
+                    && !victim.getCommandTags().contains("arena:cursed_active")) {
                 applyVictimHitEffects(victim);
                 if (source.getAttacker() instanceof LivingEntity attacker) {
                     applyReflectiveSpikes(victim, attacker, damageTaken,
