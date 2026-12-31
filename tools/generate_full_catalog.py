@@ -229,8 +229,8 @@ def main() -> int:
         ]
         for item in items:
             source_id = item["source_identifier"]
-            java_identifier = item["java_identifier"] if item["definition_status"] == "local_item_definition" else None
-            java_literal = "null" if java_identifier is None else json.dumps(java_identifier)
+            # Unresolved Bedrock IDs stay mapped to their original namespaced ID so a companion mod can provide them optionally.\n            java_identifier = item["java_identifier"]
+            java_literal = json.dumps(java_identifier)
             slot_values = ", ".join(
                 "AccessorySlot.fromSourceId(" + json.dumps(slot) + ").orElseThrow()"
                 for slot in item["slots"]
