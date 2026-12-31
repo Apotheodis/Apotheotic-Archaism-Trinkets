@@ -61,6 +61,7 @@ final class ForgePassiveEffects {
         Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
                 AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
         SourceCounterService.expireMomentumCounter(dynamic, currentGameTick);
+        SourceCounterService.expireBeltBreakerCounter(dynamic, currentGameTick);
         long timeOfDay = Math.floorMod(player.level().getDayTime(), 24000L);
         boolean isNight = timeOfDay >= 13000 && timeOfDay <= 23000;
         SourceCounterService.updateNightCounter(
@@ -76,6 +77,7 @@ final class ForgePassiveEffects {
                 }
         );
         SourceCounterService.resetUnequippedCounters(dynamic, activeOwnerKeys);
+        if (activeOwnerKeys.contains("twm:mender_pendant_necklace")) repairEquippedEquipment(player);
         SourceConditionContext context = createContext(player);
         Map<String, PassiveEffectCalculator.ActiveEffect> effects =
                 AccessoryEffectService.calculatePassiveEffects(
@@ -87,6 +89,15 @@ final class ForgePassiveEffects {
                         path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
+    }
+
+    private static void repairEquippedEquipment(ServerPlayer player) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = player.getEquippedStack(slot);
+            if (!stack.isEmpty() && stack.isDamageable() && stack.getDamage() > 0) {
+                stack.setDamage(stack.getDamage() - 1);
+            }
+        }
     }
 
     private static SourceConditionContext createContext(ServerPlayer player) {
