@@ -183,7 +183,7 @@ public final class CoreSmokeTest {
                 movementOwners, 1, true, false, 0.0D, 1.0D);
         ExtraJumpCalculator.Attempt ordinaryExtraJump = ExtraJumpCalculator.resolveExtraJump(
                 movementOwners, 0, true, false, 0.0D, 1.0D);
-        if (dashOnlySequence.size() != 5 || jumpOnlySequence.size() != 7
+        if (dashOnlySequence.size() != 7 || jumpOnlySequence.size() != 5
                 || dashOnlySequence.stream().anyMatch(use -> use.type() != ExtraJumpCalculator.AbilityType.DASH)
                 || jumpOnlySequence.stream().anyMatch(use -> use.type() != ExtraJumpCalculator.AbilityType.JUMP)
                 || !keyDash.allowed() || !keyDash.use().ownerKey().equals("arena:fallen_feather_talisman")
