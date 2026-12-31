@@ -262,8 +262,10 @@ final class FabricPassiveEffects {
         if (attacker == victim) return;
         Set<String> owners = activeOwnerKeys(victim);
         int counterDamage = SourceCounterService.onPlayerDamaged(dynamicStore(victim), owners, true);
-        String mainHandId = Registries.ITEM.getId(victim.getMainHandStack().getItem()).toString();
-        String feetItemId = Registries.ITEM.getId(victim.getEquippedStack(EquipmentSlot.FEET).getItem()).toString();
+        String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                Registries.ITEM.getId(victim.getMainHandStack().getItem()).toString());
+        String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                Registries.ITEM.getId(victim.getEquippedStack(EquipmentSlot.FEET).getItem()).toString());
         RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
                 incomingDamage, owners, mainHandId, feetItemId, victim.isSneaking(), entityAttackOrProjectile);
         double reflectedDamage = entityAttackOrProjectile ? outcome.totalDamage() + counterDamage : 0.0;
