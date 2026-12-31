@@ -29,6 +29,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
       - name: Generate full multi-pack catalog
         run: python tools/generate_full_catalog.py
       - name: Validate generated Curios and Trinkets resources
@@ -76,6 +77,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
       - name: Build platform jar
         working-directory: ${{ matrix.platform }}
         run: gradle --no-daemon build
