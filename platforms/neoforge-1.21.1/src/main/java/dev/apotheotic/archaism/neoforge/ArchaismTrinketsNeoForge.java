@@ -25,7 +25,7 @@ public final class ArchaismTrinketsNeoForge {
                 if (profile.maxDamage() > 0) properties.durability(profile.maxDamage());
                 if (profile.fireResistant()) properties.fireResistant();
                 properties.rarity(toRarity(profile.rarity()));
-                return new Item(properties);
+                return new ProfiledItem(properties, profile.enchantedGlint());
             });
         }
     }
@@ -37,6 +37,20 @@ public final class ArchaismTrinketsNeoForge {
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onBlockBreak);
         LOGGER.info("Registered {} Archaism item profiles.", GeneratedItemProfiles.PROFILES.size());
+    }
+
+    private static final class ProfiledItem extends Item {
+        private final boolean alwaysGlint;
+
+        private ProfiledItem(Properties properties, boolean alwaysGlint) {
+            super(properties);
+            this.alwaysGlint = alwaysGlint;
+        }
+
+        @Override
+        public boolean isFoil(net.minecraft.world.item.ItemStack stack) {
+            return alwaysGlint || super.isFoil(stack);
+        }
     }
 
     private static Rarity toRarity(String rarity) {
