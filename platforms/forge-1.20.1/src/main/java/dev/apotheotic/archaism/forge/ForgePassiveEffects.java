@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.forge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -13,6 +14,7 @@ import dev.apotheotic.archaism.common.state.SourceDynamicPropertyStore;
 import dev.apotheotic.archaism.common.state.SourceCounterService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
@@ -90,6 +92,7 @@ final class ForgePassiveEffects {
             SourceCounterService.onPlayerDeath(dynamicStore(victim));
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            applyKillAbilities(attacker, event.getEntity());
             recordPlayerKill(attacker);
         }
     }
@@ -153,6 +156,27 @@ final class ForgePassiveEffects {
                     @Override public void remove(String tag) { player.removeTag(tag); }
                 }
         );
+    }
+
+    private static void applyKillAbilities(ServerPlayer attacker, LivingEntity killedEntity) {
+        KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
+                activeOwnerKeys(attacker), killedEntity.getType().is(EntityTypeTags.MONSTERS));
+        for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
+            ResourceLocation id = ResourceLocation.tryParse(grant.effectId());
+            if (id == null) continue;
+            MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
+            if (effect != null) {
+                attacker.addEffect(new MobEffectInstance(effect, grant.durationTicks(),
+                        grant.amplifier(), false, true, true));
+            }
+        }
+        if (outcome.activateBloodEmblem()) {
+            SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.level().getGameTime(),
+                    new SourceCounterService.ConsumerTagAccess() {
+                        @Override public void add(String tag) { attacker.addTag(tag); }
+                        @Override public void remove(String tag) { attacker.removeTag(tag); }
+                    });
+        }
     }
 
     private static void recordPlayerKill(ServerPlayer player) {
@@ -243,6 +267,11 @@ final class ForgePassiveEffects {
     }
 
     private static void updatePersistentTimers(ServerPlayer player, long gameTime) {
+        SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
+            @Override public void add(String tag) { player.addTag(tag); }
+            @Override public void remove(String tag) { player.removeTag(tag); }
+        });
+
         SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
