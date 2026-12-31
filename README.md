@@ -13,6 +13,12 @@ A Java Edition port of the Archaism Trinkets Bedrock add-on.
 
 One loader-independent gameplay core backs four isolated platform builds. Curios and Trinkets are native loader-specific integrations and are not expected to be installed together.
 
+## Movement controls
+
+- **Dash:** dedicated `Dash` key mapping, unbound by default on all four loader targets. Assign it under Options → Controls → Key Binds → Apotheotic Archaism Trinkets.
+- Dash requests are validated and executed by the logical server. Equipped dash accessories, falling state, curse state, available uses, impulse and per-tick request throttling are server-controlled.
+- **Extra jumps:** use an independent charge sequence in the common movement calculator. The loader-side ordinary-jump input adapter is still pending.
+
 ## Source-derived coverage
 
 The four supplied Bedrock archives contain **857 unique accessory identifiers** in 1,766 registry entries across **21 logical slots**. The source scan found local item definitions for **621 items**. Another **236 identifiers** have no local item definition in the supplied archives.
