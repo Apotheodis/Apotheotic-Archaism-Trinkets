@@ -31,7 +31,7 @@ public final class AccessoryEffectService {
             AccessoryDefinition definition = registry.findByJavaIdentifier(equippedAccessory.javaItemIdentifier())
                     .orElse(null);
             if (definition == null) continue;
-            AccessorySlot slot = AccessorySlot.fromSourceId(equippedAccessory.sourceSlotId()).orElse(null);
+            AccessorySlot slot = AccessorySlot.fromNativeSlotId(equippedAccessory.sourceSlotId()).orElse(null);
             if (slot == null || !definition.slots().contains(slot)) continue;
             ownerKeys.add(definition.sourceIdentifier() + "_" + slot.sourceId());
         }
