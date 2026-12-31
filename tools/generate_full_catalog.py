@@ -20,6 +20,7 @@ RES = ROOT / "common/src/main/resources"
 JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryIds.java"
 PASSIVE_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveEffectCatalog.java"
 ACTIVE_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedActiveEffectCatalog.java"
+RETALIATORY_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedRetaliatoryEffectCatalog.java"
 IMMUNITY_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveImmunityCatalog.java"
 CATALOG_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryCatalog.java"
 ITEM_PROFILES_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedItemProfiles.java"
@@ -196,6 +197,46 @@ def main() -> int:
         }
         json_write(RES / "data/archaism_trinkets/active_effects.json", active_catalog)
 
+
+        retaliatory_effect_variants = []
+        canonical_retaliatory_rules = None
+        canonical_retaliatory_signature = None
+        for pack_name, zf in archives:
+            for name in zf.namelist():
+                normalized = name.replace("\\", "/")
+                if not normalized.endswith("/scripts/lib/handlePlayerAsVictim.js"):
+                    continue
+                source_bytes = zf.read(name)
+                source_text = source_bytes.decode("utf-8-sig")
+                script_id = pack_name + "::" + normalized
+                extracted = passive_parser.extract_active_effects(source_text, script_id)
+                signature = [
+                    (rule["owner_key"], rule["effect_id"], rule["amplifier_level"],
+                     rule["duration_ticks"], rule["condition_expression"])
+                    for rule in extracted
+                ]
+                if canonical_retaliatory_signature is None:
+                    canonical_retaliatory_signature = signature
+                    canonical_retaliatory_rules = extracted
+                elif signature != canonical_retaliatory_signature:
+                    raise RuntimeError("handlePlayerAsVictim activeEffects scripts differ across supplied packs; refusing to merge silently")
+                retaliatory_effect_variants.append({
+                    "source_archive": pack_name,
+                    "source_script": normalized,
+                    "sha256": hashlib.sha256(source_bytes).hexdigest(),
+                })
+        if not canonical_retaliatory_rules:
+            raise RuntimeError("No handlePlayerAsVictim.js activeEffects source was found")
+        if len(canonical_retaliatory_rules) != 7:
+            raise RuntimeError(f"Expected 7 effective retaliatory-effect rules, found {len(canonical_retaliatory_rules)}")
+        retaliatory_catalog = {
+            "schema_version": 1,
+            "rule_count": len(canonical_retaliatory_rules),
+            "owner_key_count": len({rule["owner_key"] for rule in canonical_retaliatory_rules}),
+            "source_variants": retaliatory_effect_variants,
+            "rules": canonical_retaliatory_rules,
+        }
+        json_write(RES / "data/archaism_trinkets/retaliatory_effects.json", retaliatory_catalog)
 
         immunity_variants = []
         canonical_immunities = None
@@ -408,6 +449,32 @@ def main() -> int:
         ACTIVE_JAVA.parent.mkdir(parents=True, exist_ok=True)
         ACTIVE_JAVA.write_text("\n".join(active_lines), encoding="utf-8")
 
+
+        retaliatory_lines = [
+            "package dev.apotheotic.archaism.common.generated;", "",
+            "import dev.apotheotic.archaism.common.effects.ActiveEffectRule;",
+            "import java.util.List;", "",
+            "/** Generated from activeEffects in the original Bedrock victim script. */",
+            "public final class GeneratedRetaliatoryEffectCatalog {",
+            "    private GeneratedRetaliatoryEffectCatalog() {}",
+            "    public static final List<ActiveEffectRule> RULES = List.of("
+        ]
+        for index, rule in enumerate(canonical_retaliatory_rules):
+            values = [
+                json.dumps(rule["owner_key"]),
+                json.dumps(rule["effect_id"]),
+                str(rule["amplifier_level"]),
+                str(rule["duration_ticks"]),
+                json.dumps(rule["condition_expression"]),
+                json.dumps(rule["source_script"]),
+            ]
+            retaliatory_lines.append(
+                "        new ActiveEffectRule(" + ", ".join(values) + ")"
+                + ("," if index < len(canonical_retaliatory_rules) - 1 else "")
+            )
+        retaliatory_lines.extend(["    );", "}", ""])
+        RETALIATORY_JAVA.parent.mkdir(parents=True, exist_ok=True)
+        RETALIATORY_JAVA.write_text("\\n".join(retaliatory_lines), encoding="utf-8")
 
         immunity_lines = [
             "package dev.apotheotic.archaism.common.generated;", "",

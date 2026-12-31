@@ -228,19 +228,19 @@ def extract_passive_effects(source: str, source_script: str) -> list[dict[str, A
             })
     return rules
 
-def extract_active_effects(source: str, source_script: str) -> list[dict[str, Any]]:
+def extract_active_effects(source: str, source_script: str, variable_name: str = "activeEffects") -> list[dict[str, Any]]:
     """Extract handlePlayerAsAttacker.js activeEffects without executing JavaScript.
 
     Duplicate object keys intentionally use the last value, matching JavaScript
     object-literal semantics (several snow and ring entries are duplicated).
     """
     source = _strip_js_comments(source)
-    marker = re.search(r"\bconst\s+activeEffects\s*=", source)
+    marker = re.search(r"\bconst\s+" + re.escape(variable_name) + r"\s*=", source)
     if marker is None:
-        raise ValueError(f"activeEffects object not found in {source_script}")
+        raise ValueError(f"{variable_name} object not found in {source_script}")
     object_start = source.find("{", marker.end())
     if object_start < 0:
-        raise ValueError(f"activeEffects object body not found in {source_script}")
+        raise ValueError(f"{variable_name} object body not found in {source_script}")
     object_end = _matching(source, object_start, "{", "}")
     body = source[object_start + 1:object_end]
 

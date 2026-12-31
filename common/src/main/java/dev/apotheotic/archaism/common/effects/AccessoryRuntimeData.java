@@ -6,6 +6,7 @@ import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedActiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedRetaliatoryEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 
 import java.util.Collection;
@@ -19,6 +20,7 @@ public final class AccessoryRuntimeData {
     public static final AccessoryRegistry ACCESSORIES = GeneratedAccessoryCatalog.createRegistry();
     public static final List<PassiveEffectRule> PASSIVE_RULES = GeneratedPassiveEffectCatalog.RULES;
     public static final List<ActiveEffectRule> ACTIVE_EFFECT_RULES = GeneratedActiveEffectCatalog.RULES;
+    public static final List<ActiveEffectRule> RETALIATORY_EFFECT_RULES = GeneratedRetaliatoryEffectCatalog.RULES;
     public static final Map<String, Set<String>> IMMUNITIES = GeneratedPassiveImmunityCatalog.IMMUNITIES;
     private static final Set<String> ACCESSORY_OWNER_KEYS = buildAccessoryOwnerKeys();
     private static final Set<String> RUNTIME_OWNER_KEYS = buildRuntimeOwnerKeys();
@@ -52,6 +54,9 @@ public final class AccessoryRuntimeData {
             if (!ACCESSORY_OWNER_KEYS.contains(rule.ownerKey())) keys.add(rule.ownerKey());
         }
         for (ActiveEffectRule rule : ACTIVE_EFFECT_RULES) {
+            if (!ACCESSORY_OWNER_KEYS.contains(rule.ownerKey())) keys.add(rule.ownerKey());
+        }
+        for (ActiveEffectRule rule : RETALIATORY_EFFECT_RULES) {
             if (!ACCESSORY_OWNER_KEYS.contains(rule.ownerKey())) keys.add(rule.ownerKey());
         }
         for (String immunityOwnerKey : IMMUNITIES.keySet()) {
