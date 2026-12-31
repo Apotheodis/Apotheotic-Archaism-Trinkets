@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="archaism_trinkets"
+version="0.1.0-dev"
+displayName="Apotheotic Archaism Trinkets"
+description="Java port of the Archaism Trinkets Bedrock add-on with native Curios slots."
+
+[[dependencies.archaism_trinkets]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.archaism_trinkets]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.archaism_trinkets]]
+modId="curios"
+mandatory=true
+versionRange="[5.14.1,)"
+ordering="AFTER"
+side="BOTH"
