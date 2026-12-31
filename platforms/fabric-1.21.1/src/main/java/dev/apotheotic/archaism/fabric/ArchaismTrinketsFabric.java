@@ -19,5 +19,6 @@ public final class ArchaismTrinketsFabric implements ModInitializer {
             Registry.register(Registries.ITEM, Identifier.of(MOD_ID, path), new Item(new Item.Settings().maxCount(1)));
         }
         LOGGER.info("Registered {} Archaism item entries.", GeneratedAccessoryIds.LOCAL_ITEM_PATHS.size());
+        FabricPassiveEffects.register();
     }
 }
