@@ -259,6 +259,24 @@ final class FabricPassiveEffects {
                         grant.amplifier(), false, true, true));
             }
         }
+        if (outcome.regenerateNearbyNonMonsters()) {
+            for (LivingEntity nearby : attacker.getWorld().getEntitiesByClass(
+                    LivingEntity.class, attacker.getBoundingBox().expand(4.0D),
+                    target -> target.getType().getSpawnGroup() != SpawnGroup.MONSTER
+                            && target.squaredDistanceTo(attacker) <= 16.0D)) {
+                nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 140, 0,
+                        false, true, true));
+            }
+        }
+        if (outcome.buryNearbyMonsters()) {
+            for (LivingEntity nearby : killedEntity.getWorld().getEntitiesByClass(
+                    LivingEntity.class, killedEntity.getBoundingBox().expand(2.0D),
+                    target -> target != killedEntity
+                            && target.getType().getSpawnGroup() == SpawnGroup.MONSTER
+                            && target.squaredDistanceTo(killedEntity) <= 4.0D)) {
+                nearby.teleport(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ());
+            }
+        }
         if (outcome.activateBloodEmblem()) {
             SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.getWorld().getTime(),
                     new SourceCounterService.ConsumerTagAccess() {
