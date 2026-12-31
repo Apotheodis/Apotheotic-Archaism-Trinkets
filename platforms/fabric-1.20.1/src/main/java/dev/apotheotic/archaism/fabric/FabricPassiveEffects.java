@@ -131,8 +131,16 @@ final class FabricPassiveEffects {
         return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
     }
 
-    private static void recordPlayerHit(ServerPlayerEntity player) {
-        SourceCounterService.onPlayerHit(dynamicStore(player), activeOwnerKeys(player));
+    private static SourceCounterService.OffensiveHitOutcome recordPlayerHit(ServerPlayerEntity player) {
+        return SourceCounterService.resolvePlayerHit(
+                dynamicStore(player),
+                activeOwnerKeys(player),
+                player.getCommandTags(),
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { player.addCommandTag(tag); }
+                    @Override public void remove(String tag) { player.removeCommandTag(tag); }
+                }
+        );
     }
 
     private static void recordPlayerKill(ServerPlayerEntity player) {
