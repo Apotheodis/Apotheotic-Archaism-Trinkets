@@ -1,7 +1,9 @@
 package dev.apotheotic.archaism.forge;
 
-import dev.apotheotic.archaism.common.generated.GeneratedAccessoryIds;
+import dev.apotheotic.archaism.common.accessory.ItemProfile;
+import dev.apotheotic.archaism.common.generated.GeneratedItemProfiles;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
@@ -18,8 +20,14 @@ public final class ArchaismTrinketsForge {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
 
     static {
-        for (String path : GeneratedAccessoryIds.LOCAL_ITEM_PATHS) {
-            ITEMS.register(path, () -> new Item(new Item.Properties().stacksTo(1)));
+        for (ItemProfile profile : GeneratedItemProfiles.PROFILES) {
+            ITEMS.register(profile.itemPath(), () -> {
+                Item.Properties properties = new Item.Properties().stacksTo(profile.maxStackSize());
+                if (profile.maxDamage() > 0) properties.durability(profile.maxDamage());
+                if (profile.fireResistant()) properties.fireResistant();
+                properties.rarity(toRarity(profile.rarity()));
+                return new Item(properties);
+            });
         }
     }
 
@@ -27,6 +35,15 @@ public final class ArchaismTrinketsForge {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(modBus);
         MinecraftForge.EVENT_BUS.register(new ForgePassiveEffects());
-        LOGGER.info("Registered {} Archaism item entries.", GeneratedAccessoryIds.LOCAL_ITEM_PATHS.size());
+        LOGGER.info("Registered {} Archaism item profiles.", GeneratedItemProfiles.PROFILES.size());
+    }
+
+    private static Rarity toRarity(String rarity) {
+        return switch (rarity) {
+            case "uncommon" -> Rarity.UNCOMMON;
+            case "rare" -> Rarity.RARE;
+            case "epic" -> Rarity.EPIC;
+            default -> Rarity.COMMON;
+        };
     }
 }
