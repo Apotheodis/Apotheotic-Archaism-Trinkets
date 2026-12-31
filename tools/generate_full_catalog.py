@@ -543,7 +543,10 @@ def main() -> int:
                 out.parent.mkdir(parents=True,exist_ok=True); out.write_bytes(zf.read(name))
         assets=RES/"assets/archaism_trinkets"
         model_dir=assets/"models/item"; texture_dir=assets/"textures/item"
-        lang={}; copied=0
+        lang={
+            "key.archaism_trinkets.dash": "Dash",
+            "key.categories.archaism_trinkets": "Apotheotic Archaism Trinkets",
+        }; copied=0
         for item in items:
             if item["definition_status"]!="local_item_definition": continue
             source_id=item["source_identifier"]; path=item["java_identifier"].split(":",1)[1]
