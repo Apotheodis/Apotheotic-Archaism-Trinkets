@@ -211,7 +211,7 @@ final class ForgePassiveEffects {
         VictimHitAbilityCalculator.Outcome abilities =
                 VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim), attackerPresent);
         if (abilities.grantSpeedToVictim()) {
-            MobEffect speed = BuiltInRegistries.MOB_EFFECT.get(ResourceLocation.withDefaultNamespace("speed"));
+            MobEffect speed = BuiltInRegistries.MOB_EFFECT.get(ResourceLocation.tryParse("minecraft:speed"));
             if (speed != null) victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
         }
         if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
