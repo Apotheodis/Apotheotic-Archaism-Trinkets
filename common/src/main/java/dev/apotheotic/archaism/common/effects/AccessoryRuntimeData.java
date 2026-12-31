@@ -4,6 +4,7 @@ import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedActiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 
@@ -17,6 +18,7 @@ import java.util.Set;
 public final class AccessoryRuntimeData {
     public static final AccessoryRegistry ACCESSORIES = GeneratedAccessoryCatalog.createRegistry();
     public static final List<PassiveEffectRule> PASSIVE_RULES = GeneratedPassiveEffectCatalog.RULES;
+    public static final List<ActiveEffectRule> ACTIVE_EFFECT_RULES = GeneratedActiveEffectCatalog.RULES;
     public static final Map<String, Set<String>> IMMUNITIES = GeneratedPassiveImmunityCatalog.IMMUNITIES;
     private static final Set<String> ACCESSORY_OWNER_KEYS = buildAccessoryOwnerKeys();
     private static final Set<String> RUNTIME_OWNER_KEYS = buildRuntimeOwnerKeys();

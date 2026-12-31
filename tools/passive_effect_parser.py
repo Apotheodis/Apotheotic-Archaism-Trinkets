@@ -228,6 +228,53 @@ def extract_passive_effects(source: str, source_script: str) -> list[dict[str, A
             })
     return rules
 
+def extract_active_effects(source: str, source_script: str) -> list[dict[str, Any]]:
+    """Extract handlePlayerAsAttacker.js activeEffects without executing JavaScript.
+
+    Duplicate object keys intentionally use the last value, matching JavaScript
+    object-literal semantics (several snow and ring entries are duplicated).
+    """
+    source = _strip_js_comments(source)
+    marker = re.search(r"\bconst\s+activeEffects\s*=", source)
+    if marker is None:
+        raise ValueError(f"activeEffects object not found in {source_script}")
+    object_start = source.find("{", marker.end())
+    if object_start < 0:
+        raise ValueError(f"activeEffects object body not found in {source_script}")
+    object_end = _matching(source, object_start, "{", "}")
+    body = source[object_start + 1:object_end]
+
+    rules_by_owner: dict[str, list[dict[str, Any]]] = {}
+    for entry in _split_top_level(body):
+        pair = _split_top_level(entry, ":")
+        if len(pair) < 2:
+            continue
+        owner_key = _unquote(pair[0])
+        value = ":".join(pair[1:]).strip()
+        if not value.startswith("["):
+            continue
+        array_end = _matching(value, 0, "[", "]")
+        owner_rules: list[dict[str, Any]] = []
+        for effect_object in _split_top_level(value[1:array_end]):
+            effect_object = effect_object.strip()
+            if not effect_object.startswith("{"):
+                continue
+            props = _parse_properties(effect_object)
+            if "effect" not in props:
+                continue
+            owner_rules.append({
+                "owner_key": owner_key,
+                "effect_id": _unquote(props["effect"]),
+                "amplifier_level": _numeric_literal(props.get("level", "1"), "level"),
+                "duration_ticks": _numeric_literal(props.get("effectTime", "20"), "effectTime"),
+                "condition_expression": props.get("condition", "true").strip(),
+                "source_script": source_script,
+            })
+        rules_by_owner[owner_key] = owner_rules
+
+    return [rule for owner_rules in rules_by_owner.values() for rule in owner_rules]
+
+
 def extract_tag_immunities(source: str, source_script: str) -> dict[str, list[str]]:
     """Extract the source tagImmunities object as owner-key -> effect IDs."""
     source = _strip_js_comments(source)
