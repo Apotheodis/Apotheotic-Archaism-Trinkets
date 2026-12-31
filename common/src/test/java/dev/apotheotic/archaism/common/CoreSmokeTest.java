@@ -229,6 +229,58 @@ public final class CoreSmokeTest {
                 testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of(), "1"::equals);
         if (effects.get("strength").amplifierLevel() != 2 || effects.containsKey("weakness")) throw new AssertionError("Opposed passive effects were not subtracted correctly");
         if (effects.get("resistance").amplifierLevel() != 4) throw new AssertionError("Resistance cap failed");
+
+        List<PassiveEffectRule> allPassiveConflicts = List.of(
+                new PassiveEffectRule("p:poison_a", "poison", 1, 200, "1", "test.js"),
+                new PassiveEffectRule("p:poison_b", "poison", 2, 60, "1", "test.js"),
+                new PassiveEffectRule("p:regeneration", "regeneration", 1, 120, "1", "test.js"),
+                new PassiveEffectRule("p:weakness", "weakness", 2, 100, "1", "test.js"),
+                new PassiveEffectRule("p:strength", "strength", 1, 100, "1", "test.js"),
+                new PassiveEffectRule("p:mining_fatigue", "mining_fatigue", 2, 100, "1", "test.js"),
+                new PassiveEffectRule("p:haste", "haste", 2, 100, "1", "test.js"),
+                new PassiveEffectRule("p:slowness", "slowness", 1, 100, "1", "test.js"),
+                new PassiveEffectRule("p:speed", "speed", 3, 100, "1", "test.js"),
+                new PassiveEffectRule("p:freezing", "freezing", 2, 100, "1", "test.js"),
+                new PassiveEffectRule("p:fire_resistance", "fire_resistance", 1, 100, "1", "test.js"),
+                new PassiveEffectRule("p:hunger", "hunger", 1, 100, "1", "test.js"),
+                new PassiveEffectRule("p:resistance", "resistance", 6, 100, "1", "test.js"),
+                new PassiveEffectRule("p:blindness", "blindness", 2, 100, "1", "test.js"),
+                new PassiveEffectRule("p:night_vision", "night_vision", 3, 100, "1", "test.js")
+        );
+        Set<String> allPassiveOwners = Set.of(
+                "p:poison_a", "p:poison_b", "p:regeneration", "p:weakness", "p:strength",
+                "p:mining_fatigue", "p:haste", "p:slowness", "p:speed", "p:freezing",
+                "p:fire_resistance", "p:hunger", "p:resistance", "p:blindness", "p:night_vision");
+        Map<String, PassiveEffectCalculator.ActiveEffect> allConflicts = PassiveEffectCalculator.calculate(
+                allPassiveConflicts, allPassiveOwners, Set.of(), "1"::equals);
+        if (allConflicts.get("poison").amplifierLevel() != 2
+                || allConflicts.get("poison").durationTicks() != 60
+                || allConflicts.get("weakness").amplifierLevel() != 1
+                || allConflicts.containsKey("strength")
+                || allConflicts.containsKey("mining_fatigue")
+                || allConflicts.containsKey("haste")
+                || allConflicts.get("speed").amplifierLevel() != 2
+                || allConflicts.containsKey("slowness")
+                || allConflicts.get("freezing").amplifierLevel() != 1
+                || allConflicts.containsKey("fire_resistance")
+                || allConflicts.get("resistance").amplifierLevel() != 4
+                || allConflicts.containsKey("hunger")
+                || allConflicts.get("night_vision").amplifierLevel() != 1
+                || allConflicts.containsKey("blindness")) {
+            throw new AssertionError("Bedrock passive conflict/duration rules diverged: " + allConflicts);
+        }
+        List<PassiveEffectRule> passiveCaps = List.of(
+                new PassiveEffectRule("p:regen_a", "regeneration", 3, 180, "1", "test.js"),
+                new PassiveEffectRule("p:regen_b", "regeneration", 4, 120, "1", "test.js"),
+                new PassiveEffectRule("p:resist_a", "resistance", 6, 180, "1", "test.js")
+        );
+        Map<String, PassiveEffectCalculator.ActiveEffect> cappedPassive = PassiveEffectCalculator.calculate(
+                passiveCaps, Set.of("p:regen_a", "p:regen_b", "p:resist_a"), Set.of(), "1"::equals);
+        if (cappedPassive.get("regeneration").amplifierLevel() != 4
+                || cappedPassive.get("regeneration").durationTicks() != 120
+                || cappedPassive.get("resistance").amplifierLevel() != 4) {
+            throw new AssertionError("Bedrock passive Resistance/Regeneration caps or shortest duration changed");
+        }
         Map<String, PassiveEffectCalculator.ActiveEffect> immune = PassiveEffectCalculator.calculate(
                 testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of("strength"), "1"::equals);
         if (immune.containsKey("strength")) throw new AssertionError("Passive effect immunity failed");
