@@ -56,6 +56,8 @@ final class NeoForgePassiveEffects {
         SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getTags, player::addTag, player::removeTag);
         long currentGameTick = player.level().getGameTime();
         SourceCounterService.expireTimedCounters(dynamic, currentGameTick);
+        Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
+                AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
         SourceCounterService.expireMomentumCounter(dynamic, currentGameTick);
         long timeOfDay = Math.floorMod(player.level().getDayTime(), 24000L);
         boolean isNight = timeOfDay >= 13000 && timeOfDay <= 23000;
@@ -70,8 +72,6 @@ final class NeoForgePassiveEffects {
                     @Override public void remove(String tag) { player.removeTag(tag); }
                 }
         );
-        Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
-                AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
         SourceCounterService.resetUnequippedCounters(dynamic, activeOwnerKeys);
         SourceConditionContext context = createContext(player);
         Map<String, PassiveEffectCalculator.ActiveEffect> effects =
