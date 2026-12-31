@@ -9,7 +9,6 @@ base { archivesName = 'archaism-trinkets-fabric-1.20.1' }
 repositories {
     mavenCentral()
     maven { url = 'https://api.modrinth.com/maven' }
-    maven { url = 'https://maven.ladysnake.org/releases' }
 }
 
 dependencies {
@@ -18,10 +17,8 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.16.14'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.13+1.20.1'
     modImplementation 'maven.modrinth:5aaWibi9:AHxQGtuC'
-
-    // Trinkets exposes CCA component types in its API signatures.
-    modImplementation 'dev.onyxstudios.cardinal-components-api:cardinal-components-base:5.2.0'
-    modImplementation 'dev.onyxstudios.cardinal-components-api:cardinal-components-entity:5.2.0'
+    // CCA is part of Trinkets' public inventory API. Use the published 1.20.1 aggregate.
+    modApi 'maven.modrinth:K01OU20C:qW85eawp'
 }
 
 loom {
