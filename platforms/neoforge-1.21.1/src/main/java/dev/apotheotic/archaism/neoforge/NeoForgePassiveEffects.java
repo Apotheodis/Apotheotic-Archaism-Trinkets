@@ -34,6 +34,7 @@ import java.util.Set;
 /** Server-authoritative adapter from Curios 9.6 to the common source effect engine. */
 final class NeoForgePassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
+    private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
@@ -43,10 +44,12 @@ final class NeoForgePassiveEffects {
     }
 
     static void onLivingDamage(LivingDamageEvent.Post event) {
-        if (event.getHealthDamage() <= 0) return;
-        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-            recordPlayerHit(attacker);
+        if (event.getHealthDamage() <= 0 || APPLYING_SPIKES.get()) return;
+        if (event.getEntity() instanceof ServerPlayer victim
+                && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
+            applyReflectiveSpikes(victim, attacker);
         }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) recordPlayerHit(attacker);
     }
 
     static void onLivingDeath(LivingDeathEvent event) {
@@ -81,6 +84,19 @@ final class NeoForgePassiveEffects {
         SourceCounterService.onPlayerKill(
                 dynamicStore(player), owners, mainHandId.equals(SourceCounterService.FALLEN_SCYTHE_JAVA_ITEM_ID),
                 player.level().getGameTime());
+    }
+
+    private static void applyReflectiveSpikes(ServerPlayer victim, net.minecraft.world.entity.LivingEntity attacker) {
+        if (attacker == victim) return;
+        int spikesDamage = SourceCounterService.onPlayerDamaged(
+                dynamicStore(victim), activeOwnerKeys(victim), true);
+        if (spikesDamage <= 0) return;
+        APPLYING_SPIKES.set(true);
+        try {
+            attacker.hurt(victim.damageSources().playerAttack(victim), spikesDamage);
+        } finally {
+            APPLYING_SPIKES.set(false);
+        }
     }
 
     private static void recordBlockBreak(ServerPlayer player) {
