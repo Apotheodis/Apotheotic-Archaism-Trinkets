@@ -163,6 +163,24 @@ final class NeoForgePassiveEffects {
                         grant.amplifier(), false, true, true));
             }
         }
+        if (outcome.regenerateNearbyNonMonsters()) {
+            for (LivingEntity nearby : attacker.serverLevel().getEntitiesOfClass(
+                    LivingEntity.class, attacker.getBoundingBox().inflate(4.0D),
+                    target -> target.getType().getCategory() != MobCategory.MONSTER
+                            && target.distanceToSqr(attacker) <= 16.0D)) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 0,
+                        false, true, true));
+            }
+        }
+        if (outcome.buryNearbyMonsters()) {
+            for (LivingEntity nearby : killedEntity.level().getEntitiesOfClass(
+                    LivingEntity.class, killedEntity.getBoundingBox().inflate(2.0D),
+                    target -> target != killedEntity
+                            && target.getType().getCategory() == MobCategory.MONSTER
+                            && target.distanceToSqr(killedEntity) <= 4.0D)) {
+                nearby.teleportTo(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ());
+            }
+        }
         if (outcome.activateBloodEmblem()) {
             SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.level().getGameTime(),
                     new SourceCounterService.ConsumerTagAccess() {
