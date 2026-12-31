@@ -43,12 +43,16 @@ jobs:
       matrix:
         include:
           - platform: platforms/forge-1.20.1
+            artifact-name: forge-1.20.1
             java-version: '17'
           - platform: platforms/fabric-1.20.1
+            artifact-name: fabric-1.20.1
             java-version: '21'
           - platform: platforms/neoforge-1.21.1
+            artifact-name: neoforge-1.21.1
             java-version: '21'
           - platform: platforms/fabric-1.21.1
+            artifact-name: fabric-1.21.1
             java-version: '21'
     steps:
       - uses: actions/checkout@v4
@@ -65,3 +69,10 @@ jobs:
       - name: Build platform jar
         working-directory: ${{ matrix.platform }}
         run: gradle --no-daemon build
+      - name: Upload platform jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: archaism-trinkets-${{ matrix.artifact-name }}
+          path: ${{ matrix.platform }}/build/libs/*.jar
+          if-no-files-found: error
+          compression-level: 6
