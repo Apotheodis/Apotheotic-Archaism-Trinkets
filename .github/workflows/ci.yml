@@ -33,6 +33,15 @@ jobs:
         run: python tools/generate_full_catalog.py
       - name: Validate generated Curios and Trinkets resources
         run: python tools/validate_generated_catalog.py
+      - name: Export original Bedrock source scripts for ability audit
+        run: python tools/export_source_scripts.py --output build/bedrock-source-script-audit
+      - name: Upload original Bedrock source scripts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedrock-source-script-audit
+          path: build/bedrock-source-script-audit/
+          if-no-files-found: error
+          compression-level: 9
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
