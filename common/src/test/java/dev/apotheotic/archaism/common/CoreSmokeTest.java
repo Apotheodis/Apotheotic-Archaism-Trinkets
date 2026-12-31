@@ -6,6 +6,7 @@ import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
+import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
@@ -138,6 +139,66 @@ public final class CoreSmokeTest {
                 || SacredSkullCalculator.defensive(true, false, 1)
                 || SacredSkullCalculator.defensive(false, true, 1)) {
             throw new AssertionError("Sacred Skull defensive 30% direct-attacker semantics changed");
+        }
+
+        Set<String> movementOwners = Set.of(
+                "arena:fallen_feather_talisman",
+                "arena:fallen_angel_mask_face",
+                "arena:archaic_marble_wings_archaiccharm",
+                "arena:terraspark_boots_feet",
+                "twm:strong_celestial_ring_witherringdown"
+        );
+        List<ExtraJumpCalculator.AbilityUse> movementSequence =
+                ExtraJumpCalculator.buildSequence(movementOwners);
+        if (ExtraJumpCalculator.configuredOwnerCount() != 25
+                || ExtraJumpCalculator.totalUses(movementOwners) != 12
+                || movementSequence.size() != 12
+                || !movementSequence.get(0).ownerKey().equals("arena:fallen_feather_talisman")
+                || movementSequence.get(1).ownerKey().equals("arena:fallen_angel_mask_face") == false
+                || movementSequence.get(4).ownerKey().equals("arena:archaic_marble_wings_archaiccharm") == false
+                || movementSequence.get(7).ownerKey().equals("arena:terraspark_boots_feet") == false) {
+            throw new AssertionError("Bedrock movement owner order or stacked use counts changed");
+        }
+        ExtraJumpCalculator.Attempt firstDash = ExtraJumpCalculator.resolve(
+                movementOwners, 0, true, false, 0.6D, 0.8D);
+        ExtraJumpCalculator.Attempt secondDash = ExtraJumpCalculator.resolve(
+                movementOwners, 1, true, false, 0.0D, 1.0D);
+        if (!firstDash.allowed() || firstDash.use().type() != ExtraJumpCalculator.AbilityType.DASH
+                || Math.abs(firstDash.horizontalKnockback() - 4.3D) > 1.0e-9
+                || Math.abs(firstDash.verticalKnockback() - 0.35D) > 1.0e-9
+                || firstDash.nextUsedCount() != 1
+                || !secondDash.allowed()
+                || !secondDash.use().ownerKey().equals("arena:fallen_angel_mask_face")
+                || secondDash.nextUsedCount() != 2) {
+            throw new AssertionError("Bedrock dash/jump-list movement force or order changed");
+        }
+        ExtraJumpCalculator.Attempt cursedMovement = ExtraJumpCalculator.resolve(
+                movementOwners, 0, true, true, 1.0D, 0.0D);
+        ExtraJumpCalculator.Attempt groundedMovement = ExtraJumpCalculator.resolve(
+                movementOwners, 0, false, false, 1.0D, 0.0D);
+        ExtraJumpCalculator.Attempt exhaustedMovement = ExtraJumpCalculator.resolve(
+                movementOwners, movementSequence.size(), true, false, 1.0D, 0.0D);
+        if (cursedMovement.denial() != ExtraJumpCalculator.Denial.CURSED
+                || groundedMovement.denial() != ExtraJumpCalculator.Denial.NOT_FALLING
+                || exhaustedMovement.denial() != ExtraJumpCalculator.Denial.NO_USES_REMAINING
+                || ExtraJumpCalculator.resetIfGrounded(7, false) != 7
+                || ExtraJumpCalculator.resetIfGrounded(7, true) != 0) {
+            throw new AssertionError("Bedrock movement cursed/falling/exhaustion/ground-reset gates changed");
+        }
+        Set<String> allMovementOwners = Set.of(
+                "arena:fallen_feather_talisman", "arena:fallen_angel_mask_face", "arena:fox_mask_face",
+                "arena:archaic_marble_wings_archaiccharm", "arena:fallen_wings_archaiccharm",
+                "arena:archaic_hemlock_wings_archaiccharm", "arena:cat_mask_face", "arena:angelic_mask_face",
+                "arena:alylicia_doll_doll", "arena:sweet_dreams_pendant_necklace",
+                "arena:nights_devouring_mask_face", "eu:little_cloud_talisman", "ip:camel_pet_amulet",
+                "arena:terraspark_boots_feet", "arena:lightning_boots_feet", "arena:frostspark_boots_feet",
+                "arena:hermes_boots_t_feet", "arena:spectre_boots_feet", "arena:fairy_boots_feet",
+                "arena:rocket_boots_feet", "mnra_cata:astro_jelly_in_a_bottle_amulet",
+                "arena:cloud_in_a_bottle_talisman", "twm:cloud_steps_boots_feet",
+                "twm:strong_celestial_ring_witherring", "twm:strong_celestial_ring_witherringdown"
+        );
+        if (ExtraJumpCalculator.buildSequence(allMovementOwners).size() != 41) {
+            throw new AssertionError("All 25 Bedrock movement configs must provide 41 ordered uses");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
