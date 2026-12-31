@@ -43,6 +43,14 @@ public final class AccessoryEffectService {
         return Set.copyOf(ownerKeys);
     }
 
+    /** Resolves a Java item registry ID to its original Bedrock item ID when mapped. */
+    public static String resolveSourceIdentifier(AccessoryRegistry registry, String javaItemIdentifier) {
+        if (javaItemIdentifier == null || javaItemIdentifier.isBlank()) return javaItemIdentifier;
+        return registry.findByJavaIdentifier(javaItemIdentifier)
+                .map(AccessoryDefinition::sourceIdentifier)
+                .orElse(javaItemIdentifier);
+    }
+
     /** Resolves equipped Java item IDs to source definitions, rejecting invalid slot mappings. */
     public static List<AccessoryDefinition> resolveEquippedDefinitions(
             AccessoryRegistry registry,
