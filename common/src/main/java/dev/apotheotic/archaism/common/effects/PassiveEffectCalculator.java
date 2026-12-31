@@ -69,6 +69,17 @@ public final class PassiveEffectCalculator {
         return Map.copyOf(result);
     }
 
+    /** Evaluates preserved source expressions against a loader-provided world/player snapshot. */
+    public static Map<String, ActiveEffect> calculateWithContext(
+            Collection<PassiveEffectRule> rules,
+            Set<String> activeOwnerKeys,
+            Set<String> immuneEffectIds,
+            SourceValueResolver resolver
+    ) {
+        return calculate(rules, activeOwnerKeys, immuneEffectIds,
+                expression -> PassiveEffectConditionEvaluator.evaluate(expression, resolver));
+    }
+
     private static void cap(Map<String, MutableEffect> effects, String id, int maximumLevel) {
         MutableEffect effect = effects.get(id);
         if (effect != null) effect.level = Math.min(effect.level, maximumLevel);
