@@ -90,6 +90,9 @@ public final class PassiveEffectConditionEvaluator {
             String operator = consumeComparison();
             if (operator == null) return left;
             Object right = parseUnary();
+            // JavaScript relational comparisons with undefined/null are false.
+            // Dynamic Bedrock properties that have not been initialized must not crash the tick loop.
+            if (left == null || right == null) return false;
             return switch (operator) {
                 case "==", "===" -> equal(left, right);
                 case "!=", "!==" -> !equal(left, right);
