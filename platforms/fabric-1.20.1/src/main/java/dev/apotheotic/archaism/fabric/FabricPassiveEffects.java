@@ -62,7 +62,7 @@ final class FabricPassiveEffects {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (amount > 0 && !APPLYING_SPIKES.get()) {
                 if (entity instanceof ServerPlayerEntity victim
-                        && !victim.getTags().contains("arena:cursed_active")) {
+                        && !victim.getCommandTags().contains("arena:cursed_active")) {
                     applyVictimHitEffects(victim);
                     if (source.getAttacker() instanceof LivingEntity attacker) {
                         applyReflectiveSpikes(victim, attacker, amount,
@@ -260,7 +260,7 @@ final class FabricPassiveEffects {
 
     private static void applyRetaliatoryHitEffects(ServerPlayerEntity victim, LivingEntity attacker) {
         Set<String> ownerKeys = activeOwnerKeys(victim);
-        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.setOnFireFor(5.0F);
+        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.setOnFireFor(5);
         Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
                 AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, ownerKeys, path -> null);
         for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
