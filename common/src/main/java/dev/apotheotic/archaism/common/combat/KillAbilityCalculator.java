@@ -28,7 +28,11 @@ public final class KillAbilityCalculator {
             effects.add(new EffectGrant("minecraft:darkness", 200, 0));
         }
 
-        return new Outcome(List.copyOf(effects), owners.contains("twm:bloodbound_emblem_body"));
+        return new Outcome(
+                List.copyOf(effects),
+                owners.contains("twm:bloodbound_emblem_body"),
+                owners.contains("arena:blossom_crown_head"),
+                owners.contains("arena:marble_skull_charm"));
     }
 
     public record EffectGrant(String effectId, int durationTicks, int amplifier) {
@@ -38,7 +42,8 @@ public final class KillAbilityCalculator {
         }
     }
 
-    public record Outcome(List<EffectGrant> effects, boolean activateBloodEmblem) {
+    public record Outcome(List<EffectGrant> effects, boolean activateBloodEmblem,
+                          boolean regenerateNearbyNonMonsters, boolean buryNearbyMonsters) {
         public Outcome {
             effects = List.copyOf(effects);
         }
