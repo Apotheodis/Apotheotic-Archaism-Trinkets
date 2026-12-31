@@ -318,6 +318,10 @@ final class ForgePassiveEffects {
                 UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000002"), "archaism_trinkets_attack_damage", deltas.attackDamage());
         applyAttributeModifier(player.getAttribute(Attributes.MOVEMENT_SPEED),
                 UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000003"), "archaism_trinkets_movement_speed", deltas.movementSpeed());
+        // Removing a health bonus must not leave current health above the new maximum.
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
     }
 
     private static void applyAttributeModifier(AttributeInstance instance, UUID id, String name, double amount) {
