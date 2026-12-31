@@ -12,6 +12,9 @@ import dev.emi.trinkets.api.SlotReference;
 import dev.emi.trinkets.api.TrinketComponent;
 import dev.emi.trinkets.api.TrinketsApi;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.effect.StatusEffect;
@@ -39,6 +42,21 @@ final class FabricPassiveEffects {
 
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (damageTaken <= 0) return;
+            if (source.getAttacker() instanceof ServerPlayerEntity attacker) recordPlayerHit(attacker);
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof ServerPlayerEntity player) {
+                SourceCounterService.onPlayerDeath(dynamicStore(player));
+            }
+        });
+        ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((world, entity, killedEntity) -> {
+            if (entity instanceof ServerPlayerEntity attacker) recordPlayerKill(attacker);
+        });
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            if (player instanceof ServerPlayerEntity serverPlayer) recordBlockBreak(serverPlayer);
+        });
     }
 
     private static void onServerTick(MinecraftServer server) {
@@ -87,6 +105,43 @@ final class FabricPassiveEffects {
                         path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
+    }
+
+    private static TaggedSourceDynamicPropertyStore dynamicStore(ServerPlayerEntity player) {
+        return new TaggedSourceDynamicPropertyStore(
+                player::getCommandTags, player::addCommandTag, player::removeCommandTag);
+    }
+
+    private static Set<String> activeOwnerKeys(ServerPlayerEntity player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        TrinketsApi.getTrinketComponent(player).ifPresent(component -> collectEquipped(component, equipped));
+        Set<String> runtime = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
+        return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
+    }
+
+    private static void recordPlayerHit(ServerPlayerEntity player) {
+        SourceCounterService.onPlayerHit(dynamicStore(player), activeOwnerKeys(player));
+    }
+
+    private static void recordPlayerKill(ServerPlayerEntity player) {
+        Set<String> owners = activeOwnerKeys(player);
+        String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
+        SourceCounterService.onPlayerHit(dynamicStore(player), owners);
+        SourceCounterService.onPlayerKill(
+                dynamicStore(player), owners,
+                mainHandId.equals("arena:fallen_scythe"),
+                player.getWorld().getTime()
+        );
+    }
+
+    private static void recordBlockBreak(ServerPlayerEntity player) {
+        Set<String> owners = activeOwnerKeys(player);
+        TaggedSourceDynamicPropertyStore store = dynamicStore(player);
+        long gameTime = player.getWorld().getTime();
+        if (owners.contains("arena:tool_belt_body") && SourceCounterService.onBlockBroken(store, gameTime)) {
+            repairEquippedEquipment(player);
+        }
+        SourceCounterService.onMomentumBlockBroken(store, owners, gameTime);
     }
 
     private static void collectEquipped(
