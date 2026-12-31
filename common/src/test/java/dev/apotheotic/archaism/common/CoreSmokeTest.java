@@ -129,7 +129,8 @@ public final class CoreSmokeTest {
         if (noVictimAbilities.igniteAttacker() || noVictimAbilities.grantSpeedToVictim()
                 || noVictimAbilities.igniteNearbyEntities()
                 || noVictimAbilities.applyFrozenShieldSlow()
-                || noVictimAbilities.applyEndOfTimeSlow()) {
+                || noVictimAbilities.applyEndOfTimeSlow()
+                || noVictimAbilities.applySculkBeltAura()) {
             throw new AssertionError("Unequipped victim-hit abilities were incorrectly enabled");
         }
         VictimHitAbilityCalculator.Outcome areaAuras = VictimHitAbilityCalculator.calculate(Set.of(
@@ -156,6 +157,16 @@ public final class CoreSmokeTest {
                 Set.of("arena:molten_skull_rose_head"), false);
         if (!unconditionalRose.igniteNearbyEntities()) {
             throw new AssertionError("Source unconditional rose-fire aura behavior was lost");
+        }
+        VictimHitAbilityCalculator.Outcome sculkBelt =
+                VictimHitAbilityCalculator.calculate(Set.of("arena:sculk_belt_body"), true);
+        if (!sculkBelt.applySculkBeltAura()) {
+            throw new AssertionError("Sculk Belt aura did not require and resolve an attacker hit");
+        }
+        VictimHitAbilityCalculator.Outcome sculkBeltWithoutAttacker =
+                VictimHitAbilityCalculator.calculate(Set.of("arena:sculk_belt_body"), false);
+        if (sculkBeltWithoutAttacker.applySculkBeltAura()) {
+            throw new AssertionError("Sculk Belt aura incorrectly activated without an attacker");
         }
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
         if (GeneratedActiveEffectCatalog.RULES.size() != 96
