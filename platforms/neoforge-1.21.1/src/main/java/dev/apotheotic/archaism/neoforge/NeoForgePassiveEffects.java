@@ -288,7 +288,7 @@ final class NeoForgePassiveEffects {
         attacker.removeTag("skull_kill");
         APPLYING_SPIKES.set(true);
         try {
-            target.hurt(attacker.damageSources().playerAttack(attacker), (float) damage);
+            target.hurt(attacker.damageSources().playerAttack(attacker), (float) baseDamage);
         } finally {
             APPLYING_SPIKES.set(false);
         }
@@ -305,7 +305,7 @@ final class NeoForgePassiveEffects {
             APPLYING_SPIKES.set(true);
             try {
                 victim.heal((float) incomingDamage);
-                attacker.hurt(victim.damageSources().magic(), (float) damage);
+                attacker.hurt(victim.damageSources().magic(), (float) incomingDamage);
             } finally {
                 APPLYING_SPIKES.set(false);
             }
