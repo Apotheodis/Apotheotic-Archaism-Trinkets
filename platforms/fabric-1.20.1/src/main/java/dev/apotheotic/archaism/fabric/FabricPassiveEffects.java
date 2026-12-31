@@ -29,7 +29,7 @@ import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.entity.SpawnGroup;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -110,8 +110,9 @@ final class FabricPassiveEffects {
         SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
             @Override public void add(String tag) { player.addCommandTag(tag); }
-            @Override public void remove(String tag) { player.removeCommandTag(tag); }
+            @Override public void remove(String tag) { player.removeScoreboardTag(tag); }
         });
+
 
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
@@ -251,7 +252,7 @@ final class FabricPassiveEffects {
 
     private static void applyKillAbilities(ServerPlayerEntity attacker, LivingEntity killedEntity) {
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
-                activeOwnerKeys(attacker), killedEntity.getType().isIn(EntityTypeTags.MONSTERS));
+                activeOwnerKeys(attacker), killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER);
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             Identifier id = parseEffectId(grant.effectId());
             if (id == null) continue;
@@ -265,7 +266,7 @@ final class FabricPassiveEffects {
             SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.getWorld().getTime(),
                     new SourceCounterService.ConsumerTagAccess() {
                         @Override public void add(String tag) { attacker.addCommandTag(tag); }
-                        @Override public void remove(String tag) { attacker.removeCommandTag(tag); }
+                        @Override public void remove(String tag) { attacker.removeScoreboardTag(tag); }
                     });
         }
     }
