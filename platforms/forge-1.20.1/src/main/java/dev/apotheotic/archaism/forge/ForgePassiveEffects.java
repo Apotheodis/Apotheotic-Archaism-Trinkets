@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.forge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -65,11 +66,14 @@ final class ForgePassiveEffects {
     public static void onLivingDamage(LivingDamageEvent event) {
         if (event.getAmount() <= 0 || APPLYING_SPIKES.get()) return;
         if (event.getEntity() instanceof ServerPlayer victim
-                && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
-            applyReflectiveSpikes(victim, attacker, event.getAmount(),
-                    event.getSource().getDirectEntity() == attacker
-                            || event.getSource().getDirectEntity() instanceof Projectile);
-            applyRetaliatoryHitEffects(victim, attacker);
+                && !victim.getTags().contains("arena:cursed_active")) {
+            applyVictimHitEffects(victim);
+            if (event.getSource().getEntity() instanceof LivingEntity attacker) {
+                applyReflectiveSpikes(victim, attacker, event.getAmount(),
+                        event.getSource().getDirectEntity() == attacker
+                                || event.getSource().getDirectEntity() instanceof Projectile);
+                applyRetaliatoryHitEffects(victim, attacker);
+            }
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
             LivingEntity target = event.getEntity();
@@ -160,9 +164,22 @@ final class ForgePassiveEffects {
     }
 
     /** Source-backed retaliation effects granted by accessories on the victim. */
+    private static void applyVictimHitEffects(ServerPlayer victim) {
+        VictimHitAbilityCalculator.Outcome abilities =
+                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim));
+        if (!abilities.grantSpeedToVictim()) return;
+        ResourceLocation id = ResourceLocation.tryParse("minecraft:speed");
+        MobEffect speed = id == null ? null : BuiltInRegistries.MOB_EFFECT.get(id);
+        if (speed != null) {
+            victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
+        }
+    }
+
     private static void applyRetaliatoryHitEffects(ServerPlayer victim, LivingEntity attacker) {
+        Set<String> ownerKeys = activeOwnerKeys(victim);
+        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.setSecondsOnFire(5);
         Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
-                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, activeOwnerKeys(victim), path -> null);
+                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, ownerKeys, path -> null);
         for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
             ResourceLocation id = ResourceLocation.tryParse(active.effectId().indexOf(':') >= 0 ? active.effectId() : "minecraft:" + active.effectId());
             if (id == null) continue;
