@@ -2,6 +2,7 @@ package dev.apotheotic.archaism.common;
 
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
@@ -475,6 +476,44 @@ public final class CoreSmokeTest {
             }
         }
         if (offensiveTags.contains("mask9_ready")) throw new AssertionError("Demon Mask ready tag was not consumed on activation");
+
+        KillAbilityCalculator.Outcome killAbilities = KillAbilityCalculator.calculate(Set.of(
+                "arena:rhetoric_skull_talisman",
+                "eu:bravery_ring_ring",
+                "eu:rage_stone_amulet",
+                "arena:marble_skull_charm",
+                "arena:archaic_sacret_skull_archaiccharm",
+                "twm:bloodbound_emblem_body"
+        ), true);
+        if (killAbilities.effects().size() != 5
+                || !killAbilities.activateBloodEmblem()
+                || killAbilities.effects().stream().noneMatch(effect ->
+                        effect.effectId().equals("minecraft:poison")
+                                && effect.durationTicks() == 80 && effect.amplifier() == 1)
+                || killAbilities.effects().stream().noneMatch(effect ->
+                        effect.effectId().equals("minecraft:strength")
+                                && effect.durationTicks() == 140 && effect.amplifier() == 0)
+                || killAbilities.effects().stream().noneMatch(effect ->
+                        effect.effectId().equals("minecraft:levitation")
+                                && effect.durationTicks() == 100 && effect.amplifier() == 0)
+                || killAbilities.effects().stream().noneMatch(effect ->
+                        effect.effectId().equals("minecraft:darkness")
+                                && effect.durationTicks() == 200 && effect.amplifier() == 0)) {
+            throw new AssertionError("Source kill-triggered accessory effects were not translated correctly");
+        }
+        KillAbilityCalculator.Outcome nonMonsterKill = KillAbilityCalculator.calculate(
+                Set.of("eu:bravery_ring_ring"), false);
+        if (!nonMonsterKill.effects().isEmpty()) {
+            throw new AssertionError("Bravery Ring must only activate for monster kills");
+        }
+        if (!KillAbilityCalculator.calculate(Set.of("eu:rage_stone_amulet"), false).effects().stream()
+                .anyMatch(effect -> effect.effectId().equals("minecraft:strength")
+                        && effect.durationTicks() == 60)) {
+            throw new AssertionError("Rage Stone kill ability was not preserved");
+        }
+        if (!KillAbilityCalculator.calculate(Set.of(), true).effects().isEmpty()) {
+            throw new AssertionError("Unequipped kill abilities were incorrectly enabled");
+        }
 
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
