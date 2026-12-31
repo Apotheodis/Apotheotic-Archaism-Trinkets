@@ -31,6 +31,20 @@ minecraft {
 
 repositories {
     mavenCentral()
+    // ForgeGradle adds its own repository for Minecraft artifacts. Keep Log4j
+    // on Maven Central so a transient Forge Maven timeout cannot block a
+    // standard transitive dependency required by Forge's toolchain.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Log4jMavenCentral'
+                url = uri('https://repo.maven.apache.org/maven2')
+            }
+        }
+        filter {
+            includeGroup('org.apache.logging.log4j')
+        }
+    }
     maven { url = 'https://www.cursemaven.com' }
 }
 
