@@ -58,6 +58,7 @@ import java.util.Set;
 final class ForgePassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
     private static final String DASH_USES_KEY = "archaism:dash_uses";
+    private static final String DASH_LAST_TICK_KEY = "archaism:dash_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     @SubscribeEvent
@@ -79,6 +80,8 @@ final class ForgePassiveEffects {
         Vec3 velocity = player.getDeltaMovement();
         SourceDynamicPropertyStore movementState = dynamicStore(player);
         int usedDashes = Math.max(0, movementState.getInt(DASH_USES_KEY, 0));
+        long currentTick = player.serverLevel().getGameTime();
+        if (currentTick <= (long) movementState.getNumber(DASH_LAST_TICK_KEY, -1.0D)) return;
         boolean falling = !player.onGround() && velocity.y < -0.08D;
         boolean cursed = player.getTags().contains("arena:cursed_active");
         DashImpulseCalculator.Result dash = DashImpulseCalculator.resolve(
@@ -88,6 +91,7 @@ final class ForgePassiveEffects {
         player.setDeltaMovement(velocity.add(dash.impulseX(), dash.impulseY(), dash.impulseZ()));
         player.hurtMarked = true;
         movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
+        movementState.setNumber(DASH_LAST_TICK_KEY, currentTick);
     }
 
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
