@@ -45,7 +45,7 @@ def _matching(text: str, start: int, opener: str, closer: str) -> int:
             block_comment = True
             index += 2
             continue
-        if char in "'\"":
+        if char in "'\"" + chr(96):
             quote = char
         elif char == opener:
             depth += 1
@@ -119,7 +119,7 @@ def _split_top_level(text: str, separator: str = ",") -> list[str]:
 
 def _unquote(value: str) -> str:
     value = value.strip()
-    if len(value) >= 2 and value[0] in "'\"" and value[-1] == value[0]:
+    if len(value) >= 2 and value[0] in "'\"" + chr(96) and value[-1] == value[0]:
         return value[1:-1]
     return value
 
@@ -145,7 +145,7 @@ def _numeric_literal(value: str, field: str) -> int:
 
 
 def _strip_js_comments(source: str) -> str:
-    """Remove JavaScript line/block comments while preserving quoted strings and line offsets."""
+    """Remove JavaScript line/block comments while preserving strings and newlines."""
     out: list[str] = []
     quote: str | None = None
     escaped = False
@@ -157,13 +157,13 @@ def _strip_js_comments(source: str) -> str:
             out.append(char)
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == quote:
                 quote = None
             index += 1
             continue
-        if char in "'\"":
+        if char in "'\"" + chr(96):
             quote = char
             out.append(char)
             index += 1
@@ -171,7 +171,7 @@ def _strip_js_comments(source: str) -> str:
         if char == "/" and next_char == "/":
             out.extend((" ", " "))
             index += 2
-            while index < len(source) and source[index] != "\\n":
+            while index < len(source) and source[index] != "\n":
                 out.append(" ")
                 index += 1
             continue
@@ -183,13 +183,12 @@ def _strip_js_comments(source: str) -> str:
                     out.extend((" ", " "))
                     index += 2
                     break
-                out.append("\\n" if source[index] == "\\n" else " ")
+                out.append("\n" if source[index] == "\n" else " ")
                 index += 1
             continue
         out.append(char)
         index += 1
     return "".join(out)
-
 
 def extract_passive_effects(source: str, source_script: str) -> list[dict[str, Any]]:
     source = _strip_js_comments(source)
