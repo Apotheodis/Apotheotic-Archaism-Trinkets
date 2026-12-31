@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
@@ -72,6 +73,7 @@ final class FabricPassiveEffects {
                     applyReflectiveSpikes(victim, attacker, damageTaken,
                             source.getSource() == attacker || source.getSource() instanceof ProjectileEntity);
                     applyRetaliatoryHitEffects(victim, attacker);
+                    applySacredSkullRetaliation(victim, attacker, damageTaken, source.getSource() == attacker, false);
                 }
             }
             if (source.getAttacker() instanceof ServerPlayerEntity attacker && entity instanceof LivingEntity target) {
@@ -79,6 +81,7 @@ final class FabricPassiveEffects {
                 applyOffensiveStatusEffects(attacker, target, outcome);
                 applySourceHitEffects(attacker, target,
                         source.getSource() instanceof ProjectileEntity ? "projectile" : "entityAttack");
+                applySacredSkullCritical(attacker, target, damageTaken);
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -375,6 +378,44 @@ final class FabricPassiveEffects {
                     Math.max(0, active.amplifierLevel() - 1), false, false, true));
         }
     }
+    private static void applySacredSkullCritical(ServerPlayerEntity attacker, LivingEntity target, double baseDamage) {
+        if (attacker == target || baseDamage <= 0.0D
+                || !attacker.getCommandTags().contains("skull_kill")) return;
+        int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 101);
+        SacredSkullCalculator.OffensiveOutcome outcome = SacredSkullCalculator.offensive(true, roll);
+        if (!outcome.consumeStoredCharge()) return;
+        attacker.removeCommandTag("skull_kill");
+        APPLYING_SPIKES.set(true);
+        try {
+            target.damage(attacker.getDamageSources().playerAttack(attacker), (float) damage);
+        } finally {
+            APPLYING_SPIKES.set(false);
+        }
+    }
+
+    private static void applySacredSkullRetaliation(ServerPlayerEntity victim, LivingEntity attacker,
+            double incomingDamage, boolean directAttacker, boolean deferUntilAfterDamage) {
+        if (attacker == victim || incomingDamage <= 0.0D
+                || !victim.getCommandTags().contains("skull_kill")) return;
+        int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 101);
+        if (!SacredSkullCalculator.defensive(true, directAttacker, roll)) return;
+        Runnable retaliation = () -> {
+            if (!victim.isAlive() || !attacker.isAlive()) return;
+            APPLYING_SPIKES.set(true);
+            try {
+                victim.heal((float) incomingDamage);
+                attacker.damage(victim.getDamageSources().magic(), (float) damage);
+            } finally {
+                APPLYING_SPIKES.set(false);
+            }
+        };
+        if (deferUntilAfterDamage && victim.getServer() != null) {
+            victim.getServer().execute(retaliation);
+        } else {
+            retaliation.run();
+        }
+    }
+
     private static void applyReflectiveSpikes(ServerPlayerEntity victim, LivingEntity attacker,
             double incomingDamage, boolean entityAttackOrProjectile) {
         if (attacker == victim) return;
