@@ -235,7 +235,7 @@ public final class CoreSmokeTest {
                 || !stationaryDash.allowed() || Math.abs(stationaryDash.impulseZ() + 0.0D) > 1.0e-9
                 || directionlessDash.allowed()
                 || directionlessDash.denial() != ExtraJumpCalculator.Denial.NO_DIRECTION) {
-            throw new AssertionError("Dash impulse must follow momentum, fall back to view direction, and reject zero direction");
+            throw new AssertionError("Dash impulse must preserve momentum scaling and reject a directionless request");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
