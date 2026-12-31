@@ -1,0 +1,156 @@
+package dev.apotheotic.archaism.forge;
+
+import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
+import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
+import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.SourceConditionContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.LogicalSide;
+import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Server-authoritative adapter from Curios 5.14 to the common source effect engine. */
+final class ForgePassiveEffects {
+    private static final int UPDATE_INTERVAL_TICKS = 50;
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.side != LogicalSide.SERVER) return;
+        if (!(event.player instanceof ServerPlayer player)) return;
+        if (Math.floorMod(player.serverLevel().getGameTime(), UPDATE_INTERVAL_TICKS) != 0) return;
+        updatePlayer(player);
+    }
+
+    private static void updatePlayer(ServerPlayer player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.getCurios().forEach((slotId, stacksHandler) -> {
+                    if (!slotId.startsWith("archaism_")) return;
+                    IDynamicStackHandler stacks = stacksHandler.getStacks();
+                    for (int index = 0; index < stacks.getSlots(); index++) {
+                        ItemStack stack = stacks.getStackInSlot(index);
+                        if (stack.isEmpty()) continue;
+                        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                        equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, slotId));
+                    }
+                })
+        );
+        Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
+        SourceConditionContext context = createContext(player);
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects =
+                AccessoryEffectService.calculatePassiveEffects(
+                        AccessoryRuntimeData.ACCESSORIES,
+                        equipped,
+                        runtimeOwnerKeys,
+                        AccessoryRuntimeData.PASSIVE_RULES,
+                        AccessoryRuntimeData.IMMUNITIES,
+                        path -> resolveSourcePath(path, context, player)
+                );
+        applyEffects(player, effects);
+    }
+
+    private static SourceConditionContext createContext(ServerPlayer player) {
+        BlockPos feet = player.blockPosition();
+        BlockPos below = feet.below();
+        BlockPos head = feet.above();
+        Vec3 velocity = player.getDeltaMovement();
+        ItemStack mainHand = player.getMainHandItem();
+        ItemStack offHand = player.getOffhandItem();
+        ItemStack headItem = player.getItemBySlot(EquipmentSlot.HEAD);
+        ItemStack chestItem = player.getItemBySlot(EquipmentSlot.CHEST);
+        ItemStack legsItem = player.getItemBySlot(EquipmentSlot.LEGS);
+        ItemStack feetItem = player.getItemBySlot(EquipmentSlot.FEET);
+
+        return SourceConditionContext.builder()
+                .put("player.dimension.id", player.level().dimension().location().toString())
+                .put("belowBlock?.typeId", blockId(player.level().getBlockState(below).getBlock()))
+                .put("feetBlock?.typeId", blockId(player.level().getBlockState(feet).getBlock()))
+                .put("headBlock.typeId", blockId(player.level().getBlockState(head).getBlock()))
+                .put("player.getComponent('minecraft:health').currentValue", (double) player.getHealth())
+                .put("player.getComponent('equippable').getEquipment('Head')?.typeId", itemId(headItem))
+                .put("player.getComponent('equippable').getEquipment('Offhand')?.typeId", itemId(offHand))
+                .put("mainhand?.typeId", itemId(mainHand))
+                .put("mainhand?.amount", (double) mainHand.getCount())
+                .put("headItem?.typeId", itemId(headItem))
+                .put("chestItem?.typeId", itemId(chestItem))
+                .put("legsItem?.typeId", itemId(legsItem))
+                .put("feetItem?.typeId", itemId(feetItem))
+                .put("player.isSleeping", player.isSleeping())
+                .put("player.isSneaking", player.isShiftKeyDown())
+                .put("player.isFalling", !player.onGround() && velocity.y < -0.08)
+                .put("player.level", (double) player.experienceLevel)
+                .put("world.getTimeOfDay()", (double) Math.floorMod(player.level().getDayTime(), 24000L))
+                .put("player.getVelocity().x", velocity.x)
+                .put("player.getVelocity().y", velocity.y)
+                .put("player.getVelocity().z", velocity.z)
+                .build();
+    }
+
+    private static Object resolveSourcePath(String path, SourceConditionContext context, ServerPlayer player) {
+        if (path.startsWith("player.hasTag(")) {
+            String tag = quotedArgument(path);
+            return tag != null && player.getTags().contains(tag);
+        }
+        // Bedrock dynamic properties are migrated by the active-ability/state port.
+        // An unset property behaves like JavaScript undefined: numeric comparisons are false.
+        if (path.startsWith("player.getDynamicProperty(")) return null;
+        return context.resolve(path);
+    }
+
+    private static String quotedArgument(String expression) {
+        int first = expression.indexOf('(');
+        int last = expression.lastIndexOf(')');
+        if (first < 0 || last <= first + 2) return null;
+        String value = expression.substring(first + 1, last).trim();
+        if (value.length() < 2) return null;
+        char quote = value.charAt(0);
+        if ((quote != '\'' && quote != '"') || value.charAt(value.length() - 1) != quote) return null;
+        return value.substring(1, value.length() - 1);
+    }
+
+    private static String blockId(Block block) {
+        return BuiltInRegistries.BLOCK.getKey(block).toString();
+    }
+
+    private static String itemId(ItemStack stack) {
+        return stack.isEmpty() ? "minecraft:air" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    private static void applyEffects(
+            ServerPlayer player,
+            Map<String, PassiveEffectCalculator.ActiveEffect> effects
+    ) {
+        for (PassiveEffectCalculator.ActiveEffect active : effects.values()) {
+            String namespaced = active.effectId().indexOf(':') >= 0
+                    ? active.effectId() : "minecraft:" + active.effectId();
+            ResourceLocation id = ResourceLocation.tryParse(namespaced);
+            if (id == null) continue;
+            MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
+            if (effect == null) continue;
+            player.addEffect(new MobEffectInstance(
+                    effect,
+                    active.durationTicks(),
+                    Math.max(0, active.amplifierLevel() - 1),
+                    false,
+                    false,
+                    false
+            ));
+        }
+    }
+}
