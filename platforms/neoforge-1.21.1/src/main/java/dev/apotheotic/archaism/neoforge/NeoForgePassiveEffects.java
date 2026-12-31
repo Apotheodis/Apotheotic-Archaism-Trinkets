@@ -170,8 +170,10 @@ final class NeoForgePassiveEffects {
         if (attacker == victim) return;
         Set<String> owners = activeOwnerKeys(victim);
         int counterDamage = SourceCounterService.onPlayerDamaged(dynamicStore(victim), owners, true);
-        String mainHandId = BuiltInRegistries.ITEM.getKey(victim.getMainHandItem().getItem()).toString();
-        String feetItemId = BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString();
+        String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                BuiltInRegistries.ITEM.getKey(victim.getMainHandItem().getItem()).toString());
+        String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString());
         RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
                 incomingDamage, owners, mainHandId, feetItemId, victim.isCrouching(), entityAttackOrProjectile);
         double reflectedDamage = entityAttackOrProjectile ? outcome.totalDamage() + counterDamage : 0.0;
