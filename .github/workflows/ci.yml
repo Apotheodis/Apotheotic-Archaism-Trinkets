@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - port/**
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: archaism-port-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: archaism-port-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
