@@ -175,7 +175,7 @@ final class FabricPassiveEffects {
         TaggedSourceDynamicPropertyStore store = dynamicStore(player);
         long gameTime = player.getWorld().getTime();
         if (owners.contains("arena:tool_belt_body") && SourceCounterService.onBlockBroken(store, gameTime)) {
-            repairEquippedEquipment(player);
+            repairEquippedEquipment(player, true);
         }
         SourceCounterService.onMomentumBlockBroken(store, owners, gameTime);
     }
