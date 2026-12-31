@@ -502,10 +502,13 @@ public final class CoreSmokeTest {
                 "eu:rage_stone_amulet",
                 "arena:marble_skull_charm",
                 "arena:archaic_sacret_skull_archaiccharm",
-                "twm:bloodbound_emblem_body"
+                "twm:bloodbound_emblem_body",
+                "arena:blossom_crown_head"
         ), true);
         if (killAbilities.effects().size() != 5
                 || !killAbilities.activateBloodEmblem()
+                || !killAbilities.regenerateNearbyNonMonsters()
+                || !KillAbilityCalculator.calculate(Set.of("arena:marble_skull_charm"), true).buryNearbyMonsters()
                 || killAbilities.effects().stream().noneMatch(effect ->
                         effect.effectId().equals("minecraft:poison")
                                 && effect.durationTicks() == 80 && effect.amplifier() == 1)
