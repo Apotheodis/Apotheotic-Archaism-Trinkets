@@ -172,6 +172,25 @@ public final class CoreSmokeTest {
                 || secondDash.nextUsedCount() != 2) {
             throw new AssertionError("Bedrock dash/jump-list movement force or order changed");
         }
+        List<ExtraJumpCalculator.AbilityUse> dashOnlySequence =
+                ExtraJumpCalculator.buildSequence(movementOwners, ExtraJumpCalculator.AbilityType.DASH);
+        List<ExtraJumpCalculator.AbilityUse> jumpOnlySequence =
+                ExtraJumpCalculator.buildSequence(movementOwners, ExtraJumpCalculator.AbilityType.JUMP);
+        ExtraJumpCalculator.Attempt keyDash = ExtraJumpCalculator.resolveDash(
+                movementOwners, 0, true, false, 0.6D, 0.8D);
+        ExtraJumpCalculator.Attempt keyDashSecond = ExtraJumpCalculator.resolveDash(
+                movementOwners, 1, true, false, 0.0D, 1.0D);
+        ExtraJumpCalculator.Attempt ordinaryExtraJump = ExtraJumpCalculator.resolveExtraJump(
+                movementOwners, 0, true, false, 0.0D, 1.0D);
+        if (dashOnlySequence.size() != 5 || jumpOnlySequence.size() != 7
+                || dashOnlySequence.stream().anyMatch(use -> use.type() != ExtraJumpCalculator.AbilityType.DASH)
+                || jumpOnlySequence.stream().anyMatch(use -> use.type() != ExtraJumpCalculator.AbilityType.JUMP)
+                || !keyDash.allowed() || !keyDash.use().ownerKey().equals("arena:fallen_feather_talisman")
+                || !keyDashSecond.allowed() || !keyDashSecond.use().ownerKey().equals("arena:fallen_angel_mask_face")
+                || !ordinaryExtraJump.allowed()
+                || !ordinaryExtraJump.use().ownerKey().equals("arena:archaic_marble_wings_archaiccharm")) {
+            throw new AssertionError("Dash key and ordinary jump must consume separate ability sequences");
+        }
         ExtraJumpCalculator.Attempt cursedMovement = ExtraJumpCalculator.resolve(
                 movementOwners, 0, true, true, 1.0D, 0.0D);
         ExtraJumpCalculator.Attempt groundedMovement = ExtraJumpCalculator.resolve(
