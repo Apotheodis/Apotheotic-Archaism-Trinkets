@@ -34,14 +34,15 @@ public final class SourceCounterService {
             Map.entry("arena:conscious_star_archaiccharm", new HitCounterRule("conscious_hits", 10))
     );
 
-    private static final Map<String, String> UNEQUIP_RESETS = createUnequipResetMap();
     private static final Map<String, Integer> SCULK_TIERS = Map.of(
             "arena:iron_sculk_ring_ring", 5,
             "arena:golden_sculk_ring_ring", 10,
             "arena:prismarine_sculk_ring_ring", 15,
             "arena:netherite_sculk_ring_ring", 20,
-            "arena:marble_sculk_ring_ring", 25
+            "arena:marble_sculk_ring_ring", 25,
+            "arena:fallen_sculk_ring_ring", 25
     );
+    private static final Map<String, String> UNEQUIP_RESETS = createUnequipResetMap();
 
     private SourceCounterService() {}
 
