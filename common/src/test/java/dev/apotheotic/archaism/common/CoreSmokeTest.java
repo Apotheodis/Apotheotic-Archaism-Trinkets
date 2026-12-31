@@ -12,6 +12,9 @@ import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
+import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
+import dev.apotheotic.archaism.common.state.SourceCounterService;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -141,6 +144,51 @@ public final class CoreSmokeTest {
                 return null;
             });
         }
+
+        Set<String> persistedTags = new HashSet<>();
+        TaggedSourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(
+                () -> Set.copyOf(persistedTags),
+                persistedTags::add,
+                persistedTags::remove);
+        dynamic.setNumber("arena:nights_without_sleep", 3);
+        if (dynamic.getInt("arena:nights_without_sleep", 0) != 3) throw new AssertionError("Persistent dynamic counter read/write failed");
+        if (persistedTags.stream().noneMatch(TaggedSourceDynamicPropertyStore::isManagedTag)) throw new AssertionError("Persistent counter tag prefix missing");
+
+        Set<String> hitOwners = Set.of("arena:archaic_triple_edged_sword_archaiccharm", "arena:complexion_afinity_bracelet_charm");
+        List<SourceCounterService.HitCounterUpdate> hitUpdates = List.of();
+        for (int i = 0; i < 10; i++) hitUpdates = SourceCounterService.onPlayerHit(dynamic, hitOwners);
+        if (hitUpdates.size() != 2 || !hitUpdates.stream().anyMatch(update -> update.property().equals("triple_edged_hits") && update.thresholdExceeded())) {
+            throw new AssertionError("Bedrock hit counter thresholds were not reproduced");
+        }
+
+        Set<String> killOwners = Set.of(
+                "arena:dream_tatters_of_the_king_body",
+                "arena:cherry_blossom_charm",
+                "arena:golden_blossom_ring_ring",
+                "arena:netherite_blossom_ring_ring",
+                "arena:iron_sculk_ring_ring"
+        );
+        SourceCounterService.KillCounterUpdate kill = SourceCounterService.onPlayerKill(dynamic, killOwners, true, 1000);
+        if (kill.tattersKing() != 1 || kill.cherryBlossom() != 1 || kill.sculk() != 1 || kill.fallenScythe() != 1) {
+            throw new AssertionError("Bedrock kill counters failed: " + kill);
+        }
+        if (dynamic.getInt(SourceCounterService.CHERRY_BLOSSOM_RESET_AT, 0) != 1000 + (1800 * (1 + 1 + 3))) {
+            throw new AssertionError("Blossom ring reset window was not applied");
+        }
+        if (!SourceCounterService.expireTimedCounters(dynamic, 1000 + (1800 * 6))) {
+            throw new AssertionError("Cherry blossom timed counter did not expire");
+        }
+        if (dynamic.getInt(SourceCounterService.CHERRY_BLOSSOM_KILLS, -1) != 0) throw new AssertionError("Cherry blossom count not reset");
+
+        boolean beltThreshold = false;
+        for (int i = 0; i < 63; i++) beltThreshold = SourceCounterService.onBlockBroken(dynamic, 5000 + i);
+        if (!beltThreshold || dynamic.getInt(SourceCounterService.BELT_BREAKER, 0) != 63) throw new AssertionError("Belt-breaker source threshold failed");
+        SourceCounterService.resetUnequippedCounters(dynamic, Set.of());
+        if (dynamic.getInt("triple_edged_hits", -1) != 0 || dynamic.getInt(SourceCounterService.SCULK_KILLS, -1) != 0) {
+            throw new AssertionError("Unequipped counters were not reset");
+        }
+        SourceCounterService.onPlayerDeath(dynamic);
+        if (dynamic.getInt(SourceCounterService.FALLEN_SCYTHE_KILLS, -1) != 0) throw new AssertionError("Fallen scythe death reset failed");
 
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
