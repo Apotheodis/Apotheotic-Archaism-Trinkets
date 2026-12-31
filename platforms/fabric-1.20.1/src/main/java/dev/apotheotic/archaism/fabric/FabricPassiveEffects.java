@@ -131,7 +131,7 @@ final class FabricPassiveEffects {
         String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
         SourceCounterService.onPlayerKill(
                 dynamicStore(player), owners,
-                mainHandId.equals("arena:fallen_scythe"),
+                mainHandId.equals(SourceCounterService.FALLEN_SCYTHE_JAVA_ITEM_ID),
                 player.getWorld().getTime()
         );
     }
