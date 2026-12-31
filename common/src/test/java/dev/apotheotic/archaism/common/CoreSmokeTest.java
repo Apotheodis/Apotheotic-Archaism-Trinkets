@@ -3,6 +3,7 @@ package dev.apotheotic.archaism.common;
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
@@ -626,6 +627,31 @@ public final class CoreSmokeTest {
         }
         if (!KillAbilityCalculator.calculate(Set.of(), true).effects().isEmpty()) {
             throw new AssertionError("Unequipped kill abilities were incorrectly enabled");
+        }
+
+        double passiveXp = KillExperienceCalculator.calculateBonus(
+                Set.of("arena:iron_emerald_earring_earring"), true, false, false, false, false);
+        double normalXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"), false, true, false, false, false);
+        double bossXp = KillExperienceCalculator.calculateBonus(
+                Set.of("arena:archaic_arnold_archaiccharm"), false, true, false, false, true);
+        double stackedXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet", "arena:agustin_doll_doll"),
+                true, false, false, false, false);
+        if (Math.abs(passiveXp - 0.4D) > 1.0e-9
+                || Math.abs(normalXp - 5.0D) > 1.0e-9
+                || Math.abs(bossXp - 500.0D) > 1.0e-9
+                || Math.abs(stackedXp - 4.0D) > 1.0e-9) {
+            throw new AssertionError("Source kill XP tiers or accessory stacking were not preserved");
+        }
+        Set<String> xpState = new HashSet<>();
+        TaggedSourceDynamicPropertyStore xpStore = new TaggedSourceDynamicPropertyStore(
+                () -> xpState, xpState::add, xpState::remove);
+        if (SourceCounterService.accrueExperienceBonus(xpStore, 0.4D) != 0
+                || SourceCounterService.accrueExperienceBonus(xpStore, 0.4D) != 0
+                || SourceCounterService.accrueExperienceBonus(xpStore, 0.4D) != 1
+                || Math.abs(xpStore.getNumber("archaism:xp_bonus_remainder", 0.0D) - 0.2D) > 1.0e-9) {
+            throw new AssertionError("Fractional source XP bonuses must accumulate without being discarded");
         }
 
         boolean rejected = false;
