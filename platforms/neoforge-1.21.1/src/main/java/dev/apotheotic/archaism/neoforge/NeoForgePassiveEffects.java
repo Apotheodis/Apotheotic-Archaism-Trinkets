@@ -177,7 +177,9 @@ final class NeoForgePassiveEffects {
                     @Override public void add(String tag) { player.addTag(tag); }
                     @Override public void remove(String tag) { player.removeTag(tag); }
                 });
-        if (activeOwnerKeys.contains("twm:mender_pendant_necklace")) repairEquippedEquipment(player);
+        boolean hasMenderPendant = activeOwnerKeys.contains("twm:mender_pendant_necklace");
+        boolean hasRepairTalisman = activeOwnerKeys.contains("twm:repair_talis_necklace");
+        if (hasMenderPendant || hasRepairTalisman) repairEquippedEquipment(player, hasMenderPendant);
         SourceConditionContext context = createContext(player);
         Map<String, PassiveEffectCalculator.ActiveEffect> effects =
                 AccessoryEffectService.calculatePassiveEffects(
@@ -191,15 +193,21 @@ final class NeoForgePassiveEffects {
         applyEffects(player, effects);
     }
 
-    private static void repairEquippedEquipment(ServerPlayer player) {
+    private static void repairEquippedEquipment(ServerPlayer player, boolean includeArmorAndOffhand) {
+        repairSlot(player, EquipmentSlot.MAINHAND);
+        if (!includeArmorAndOffhand) return;
         for (EquipmentSlot slot : new EquipmentSlot[]{
-                EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-                EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                EquipmentSlot.FEET, EquipmentSlot.OFFHAND
         }) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (!stack.isEmpty() && stack.isDamageableItem() && stack.getDamageValue() > 0) {
-                stack.setDamageValue(stack.getDamageValue() - 1);
-            }
+            repairSlot(player, slot);
+        }
+    }
+
+    private static void repairSlot(ServerPlayer player, EquipmentSlot slot) {
+        ItemStack stack = player.getItemBySlot(slot);
+        if (!stack.isEmpty() && stack.isDamageableItem() && stack.getDamageValue() > 0) {
+            stack.setDamageValue(stack.getDamageValue() - 1);
         }
     }
 
