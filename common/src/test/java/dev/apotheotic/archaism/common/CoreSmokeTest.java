@@ -111,7 +111,10 @@ public final class CoreSmokeTest {
             throw new AssertionError("Thorns must not trigger for non-entity damage");
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
-                10.0, Set.of(), "arena:hemlock_gauntlets", "arena:ornament_boots", true, true);
+                10.0, Set.of(),
+                AccessoryEffectService.resolveSourceIdentifier(generated, "archaism_trinkets:hemlock_gauntlets"),
+                AccessoryEffectService.resolveSourceIdentifier(generated, "archaism_trinkets:ornament_boots"),
+                true, true);
         if (weaponOutcome.totalDamage() != 7.0 || weaponOutcome.flatDamage() != 7.0) {
             throw new AssertionError("Source weapon/boot retaliation values changed: " + weaponOutcome);
         }
