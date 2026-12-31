@@ -297,7 +297,7 @@ def main() -> int:
         IMMUNITY_JAVA.write_text("\n".join(immunity_lines), encoding="utf-8")
 
         json_write(RES / "data/archaism_trinkets/curios/entities/player.json", {
-            "entities": ["player"],
+            "entities": ["minecraft:player"],
             "slots": ["archaism_" + slot for slot in slots],
         })
         json_write(RES / "data/trinkets/entities/archaism_trinkets.json", {
