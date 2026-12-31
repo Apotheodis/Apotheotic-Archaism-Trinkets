@@ -4,9 +4,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -26,7 +26,7 @@ public final class ArchaismTrinketsFabricClient implements ClientModInitializer 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (dashKey.wasPressed()) {
                 if (client.player != null && client.getNetworkHandler() != null) {
-                    ClientPlayNetworking.send(DASH_PACKET, new PacketByteBuf(io.netty.buffer.Unpooled.buffer(0)));
+                    ClientPlayNetworking.send(DASH_PACKET, PacketByteBufs.empty());
                 }
             }
         });
