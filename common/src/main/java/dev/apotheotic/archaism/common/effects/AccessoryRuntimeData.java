@@ -49,6 +49,9 @@ public final class AccessoryRuntimeData {
         for (PassiveEffectRule rule : PASSIVE_RULES) {
             if (!ACCESSORY_OWNER_KEYS.contains(rule.ownerKey())) keys.add(rule.ownerKey());
         }
+        for (String immunityOwnerKey : IMMUNITIES.keySet()) {
+            if (!ACCESSORY_OWNER_KEYS.contains(immunityOwnerKey)) keys.add(immunityOwnerKey);
+        }
         return Set.copyOf(keys);
     }
 }
