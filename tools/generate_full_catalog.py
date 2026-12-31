@@ -17,6 +17,7 @@ ARCHIVES = [
 ]
 RES = ROOT / "common/src/main/resources"
 JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryIds.java"
+CATALOG_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryCatalog.java"
 ICONS = {
     "head":"empty_head.png","body":"empty_body.png","feet":"empty_feet.png",
     "necklace":"empty_necklace.png","ring":"empty_ring.png","charm":"empty_charm.png",
@@ -136,7 +137,47 @@ def main() -> int:
         for index,path in enumerate(local_paths):
             lines.append('        "'+path.replace("\\","\\\\").replace('"','\\"')+'"'+("," if index<len(local_paths)-1 else ""))
         lines += ["    );","}",""]
-        JAVA.write_text("\n".join(lines),encoding="utf-8")
+        JAVA.write_text("\\n".join(lines),encoding="utf-8")
+
+        # Emit all source registry records as a compile-time Java catalog.
+        catalog_lines = [
+            "package dev.apotheotic.archaism.common.generated;", "",
+            "import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;",
+            "import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;",
+            "import dev.apotheotic.archaism.common.accessory.AccessorySlot;",
+            "import java.util.List;", "import java.util.Map;", "import java.util.Set;", "",
+            "/** Generated from the four original Bedrock accessory registries. */",
+            "public final class GeneratedAccessoryCatalog {",
+            "    private GeneratedAccessoryCatalog() {}",
+            "    public static AccessoryRegistry createRegistry() {",
+            "        AccessoryRegistry.Builder builder = AccessoryRegistry.builder();"
+        ]
+        for item in items:
+            source_id = item["source_identifier"]
+            java_identifier = item["java_identifier"] if item["definition_status"] == "local_item_definition" else None
+            java_literal = "null" if java_identifier is None else json.dumps(java_identifier)
+            slot_values = ", ".join(
+                "AccessorySlot.fromSourceId(" + json.dumps(slot) + ").orElseThrow()"
+                for slot in item["slots"]
+            )
+            stats = item.get("static_stats", {})
+            if stats:
+                stat_values = ", ".join(
+                    "Map.entry(" + json.dumps(key) + ", " + repr(float(value)) + "d)"
+                    for key, value in sorted(stats.items())
+                )
+                stat_map = "Map.ofEntries(" + stat_values + ")"
+            else:
+                stat_map = "Map.of()"
+            script_values = ", ".join(json.dumps(script) for script in item.get("source_scripts", []))
+            catalog_lines.extend([
+                "        builder.register(new AccessoryDefinition(",
+                "                " + json.dumps(source_id) + ", " + java_literal + ",",
+                "                List.of(" + slot_values + "), " + stat_map + ", Set.of(" + script_values + ")));"
+            ])
+        catalog_lines.extend(["        return builder.build();", "    }", "}", ""])
+        CATALOG_JAVA.parent.mkdir(parents=True, exist_ok=True)
+        CATALOG_JAVA.write_text("\\n".join(catalog_lines), encoding="utf-8")
         stale_curios_tags = RES / "data/curios/tags/items"
         if stale_curios_tags.exists():
             shutil.rmtree(stale_curios_tags)
