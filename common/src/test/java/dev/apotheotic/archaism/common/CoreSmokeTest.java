@@ -228,6 +228,7 @@ public final class CoreSmokeTest {
             throw new AssertionError("Belt counter did not expire at 240 ticks");
         }
 
+        dynamic.setInt(SourceCounterService.NIGHT_COUNTER, 0);
         Set<String> nightTags = new HashSet<>();
         SourceCounterService.ConsumerTagAccess nightTagAccess = new SourceCounterService.ConsumerTagAccess() {
             @Override public void add(String tag) { nightTags.add(tag); }
