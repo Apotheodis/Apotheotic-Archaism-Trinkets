@@ -4,6 +4,7 @@ import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedItemProfiles;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -43,7 +44,24 @@ public final class CoreSmokeTest {
         }
         AccessoryDefinition claws = generated.find("arena:a_feral_claws").orElseThrow();
         if (generated.findByJavaIdentifier("archaism_trinkets:a_feral_claws").orElseThrow() != claws) throw new AssertionError("Generated Java mapping failed");
-        AccessoryDefinition optionalPet = generated.find("ip:chicken_pet").orElseThrow();
+        if (GeneratedItemProfiles.PROFILES.size() != 621) {
+            throw new AssertionError("Expected 621 local Bedrock item profiles");
+        }
+        var heartOfJudgment = GeneratedItemProfiles.PROFILES.stream()
+                .filter(profile -> profile.itemPath().equals("heart_of_judgment"))
+                .findFirst().orElseThrow();
+        if (!heartOfJudgment.fireResistant() || !heartOfJudgment.enchantedGlint()
+                || heartOfJudgment.maxStackSize() != 1) {
+            throw new AssertionError("Bedrock heart of judgment properties were not preserved: " + heartOfJudgment);
+        }
+        var diamondAmulet = GeneratedItemProfiles.PROFILES.stream()
+                .filter(profile -> profile.itemPath().equals("g_diamond_amulet"))
+                .findFirst().orElseThrow();
+        if (diamondAmulet.maxDamage() != 99999 || diamondAmulet.maxStackSize() != 1) {
+            throw new AssertionError("Bedrock diamond amulet durability was not preserved: " + diamondAmulet);
+        }
+
+                AccessoryDefinition optionalPet = generated.find("ip:chicken_pet").orElseThrow();
         if (!"ip:chicken_pet".equals(optionalPet.javaIdentifier())
                 || generated.findByJavaIdentifier("ip:chicken_pet").orElseThrow() != optionalPet) {
             throw new AssertionError("Optional companion item ID was not retained in the runtime index");
