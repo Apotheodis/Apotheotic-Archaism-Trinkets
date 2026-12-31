@@ -22,10 +22,24 @@ public final class ArchaismTrinketsFabric implements ModInitializer {
             if (profile.maxDamage() > 0) settings.maxDamage(profile.maxDamage());
             if (profile.fireResistant()) settings.fireproof();
             settings.rarity(toRarity(profile.rarity()));
-            Registry.register(Registries.ITEM, new Identifier(MOD_ID, profile.itemPath()), new Item(settings));
+            Registry.register(Registries.ITEM, new Identifier(MOD_ID, profile.itemPath()), new ProfiledItem(settings, profile.enchantedGlint()));
         }
         LOGGER.info("Registered {} Archaism item profiles.", GeneratedItemProfiles.PROFILES.size());
         FabricPassiveEffects.register();
+    }
+
+    private static final class ProfiledItem extends Item {
+        private final boolean alwaysGlint;
+
+        private ProfiledItem(Settings settings, boolean alwaysGlint) {
+            super(settings);
+            this.alwaysGlint = alwaysGlint;
+        }
+
+        @Override
+        public boolean hasGlint(net.minecraft.item.ItemStack stack) {
+            return alwaysGlint || super.hasGlint(stack);
+        }
     }
 
     private static Rarity toRarity(String rarity) {
