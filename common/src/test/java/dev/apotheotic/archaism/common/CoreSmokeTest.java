@@ -8,6 +8,7 @@ import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
+import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
@@ -236,6 +237,20 @@ public final class CoreSmokeTest {
                 || Math.abs(stationaryDash.impulseY() - 0.35D) > 1.0e-9
                 || !directionlessDash.allowed() || directionlessDash.nextUsedCount() != 1) {
             throw new AssertionError("Dash impulse must scale existing momentum and preserve vertical impulse when horizontal speed is zero");
+        }
+        ExtraJumpImpulseCalculator.Result extraJump = ExtraJumpImpulseCalculator.resolve(
+                movementOwners, 0, true, false, 0.5D, -0.25D);
+        ExtraJumpImpulseCalculator.Result extraJumpExhausted = ExtraJumpImpulseCalculator.resolve(
+                movementOwners, 5, true, false, 0.5D, -0.25D);
+        if (!extraJump.allowed()
+                || !"arena:archaic_marble_wings_archaiccharm".equals(extraJump.ownerKey())
+                || Math.abs(extraJump.impulseX() - (0.5D * Math.sqrt(2.0D))) > 1.0e-9
+                || Math.abs(extraJump.impulseY() - 1.25D) > 1.0e-9
+                || Math.abs(extraJump.impulseZ() - (-0.25D * Math.sqrt(2.0D))) > 1.0e-9
+                || extraJump.nextUsedCount() != 1
+                || extraJumpExhausted.allowed()
+                || extraJumpExhausted.denial() != ExtraJumpCalculator.Denial.NO_USES_REMAINING) {
+            throw new AssertionError("Extra-jump impulse must use its own ordered charges and source force scaling");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
