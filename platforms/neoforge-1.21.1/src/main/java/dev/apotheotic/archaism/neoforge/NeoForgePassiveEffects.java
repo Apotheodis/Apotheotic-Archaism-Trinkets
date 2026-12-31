@@ -37,8 +37,9 @@ final class NeoForgePassiveEffects {
 
     static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (Math.floorMod(player.serverLevel().getGameTime(), UPDATE_INTERVAL_TICKS) != 0) return;
-        updatePlayer(player);
+        long gameTime = player.serverLevel().getGameTime();
+        updatePersistentTimers(player, gameTime);
+        if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
     }
 
     static void onLivingDamage(LivingDamageEvent.Post event) {
@@ -102,6 +103,13 @@ final class NeoForgePassiveEffects {
         return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
     }
 
+    private static void updatePersistentTimers(ServerPlayer player, long gameTime) {
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
+        SourceCounterService.expireTimedCounters(dynamic, gameTime);
+        SourceCounterService.expireMomentumCounter(dynamic, gameTime);
+        SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
+    }
+
     private static void updatePlayer(ServerPlayer player) {
         List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
         CuriosApi.getCuriosInventory(player).ifPresent(handler ->
@@ -119,11 +127,8 @@ final class NeoForgePassiveEffects {
         Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
         SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getTags, player::addTag, player::removeTag);
         long currentGameTick = player.level().getGameTime();
-        SourceCounterService.expireTimedCounters(dynamic, currentGameTick);
         Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
                 AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
-        SourceCounterService.expireMomentumCounter(dynamic, currentGameTick);
-        SourceCounterService.expireBeltBreakerCounter(dynamic, currentGameTick);
         long timeOfDay = Math.floorMod(player.level().getDayTime(), 24000L);
         boolean isNight = timeOfDay >= 13000 && timeOfDay <= 23000;
         SourceCounterService.updateNightCounter(
