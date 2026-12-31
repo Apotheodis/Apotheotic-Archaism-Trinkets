@@ -61,10 +61,17 @@ final class FabricPassiveEffects {
 
     private static void onServerTick(MinecraftServer server) {
         long tick = server.getOverworld().getTime();
-        if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) != 0) return;
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            updatePlayer(player);
+            updatePersistentTimers(player, tick);
+            if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
+    }
+
+    private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
+        SourceCounterService.expireTimedCounters(dynamic, gameTime);
+        SourceCounterService.expireMomentumCounter(dynamic, gameTime);
+        SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
     }
 
     private static void updatePlayer(ServerPlayerEntity player) {
@@ -73,11 +80,8 @@ final class FabricPassiveEffects {
         Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getCommandTags());
         SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getCommandTags, player::addCommandTag, player::removeCommandTag);
         long currentGameTick = player.getWorld().getTime();
-        SourceCounterService.expireTimedCounters(dynamic, currentGameTick);
         Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
                 AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
-        SourceCounterService.expireMomentumCounter(dynamic, currentGameTick);
-        SourceCounterService.expireBeltBreakerCounter(dynamic, currentGameTick);
         long timeOfDay = Math.floorMod(player.getWorld().getTimeOfDay(), 24000L);
         boolean isNight = timeOfDay >= 13000 && timeOfDay <= 23000;
         SourceCounterService.updateNightCounter(
