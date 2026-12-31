@@ -1,37 +1,34 @@
 # Apotheotic Archaism Trinkets
 
-A Java Edition port of the Apotheotic Archaism / Archaism Trinkets Bedrock add-on, targeting four loader builds:
+A Java Edition port of the Archaism Trinkets Bedrock add-on.
 
-| Minecraft | Loader | Accessory API |
-|---|---|---|
-| 1.20.1 | Forge | Curios |
-| 1.20.1 | Fabric | Trinkets |
-| 1.21.1 | NeoForge | Curios |
-| 1.21.1 | Fabric | Trinkets |
+## Initial target matrix
 
-The project uses a shared gameplay core and thin loader-specific adapters. The original Bedrock item identifiers, slot assignments, numerical modifiers, and behavior scripts are the source of truth.
+| Minecraft | Loader | Accessory API | Java |
+|---|---|---|---|
+| 1.20.1 | Forge | Curios | 17 |
+| 1.20.1 | Fabric | Trinkets | 17 |
+| 1.21.1 | NeoForge | Curios | 21 |
+| 1.21.1 | Fabric | Trinkets | 21 |
 
-## Current development state
+The implementation is split into one loader-independent gameplay core and four isolated platform builds. Curios and Trinkets are native, loader-appropriate integrations; they are not expected to be installed together.
 
-- Source archives: four uploaded MCADDON archives, already present in the repository.
-- Accessory registry: 794 unique IDs extracted from 801 source registry entries.
-- Slot model: 21 dedicated accessory slots represented in the shared Java core.
-- Curios/Trinkets data generation: implemented by `tools/generate_accessory_catalog.py`.
-- Shared Java core: slot model, immutable item definition, duplicate-safe registry, and static-stat calculator.
-- Loader entrypoints and actual item/gameplay implementations: not yet complete.
+## Current source coverage
+
+The four supplied Bedrock packs contain **857 unique accessory IDs** in 1,766 registry entries across **21 logical slots**. The archive scan found local Bedrock item definitions and texture assets for **621 items**. The remaining **236 IDs** are retained as optional references because their item definitions are not present in the supplied packs; they are not fabricated into local Java items.
+
+The current branch establishes generated item registration, source icon/model conversion, Curios and Trinkets slot data, and the shared static-stat model. Active abilities, conditional effects, item recipes, loot, and supporting content are still being ported.
 
 ## Build
 
-Requirements: Python 3.10+ and Gradle 8.10.2+; JDK 17 is used as the common bytecode target. The Minecraft 1.21.1 platform projects will use Java 21 toolchains.
+Each target has a separate Gradle build under `platforms/`. Run a build from its directory with JDK 21 installed (the 1.20.1 jars target Java 17 bytecode). Python 3.10+ is required to generate Java resources from the four source archives.
 
-Run:
+For the dependency-free common core:
 
 ```sh
-gradle build smokeTest
+python3 tools/generate_full_catalog.py
+javac --release 17 -d build/classes $(find common/src/main/java common/src/test/java -name '*.java')
+java -cp build/classes dev.apotheotic.archaism.common.CoreSmokeTest
 ```
 
-The build extracts the accessory registry from `ArchaismTrinketsV1.4.2-AddOn.mcaddon` and generates Curios and Trinkets slot definitions into the shared resources directory.
-
-## Source and behavior
-
-See [docs/SOURCE_ANALYSIS.md](docs/SOURCE_ANALYSIS.md) and [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md). The Bedrock scripts contain conditional effects and event-driven abilities; those are intentionally not approximated as static item modifiers.
+See [source analysis](docs/SOURCE_ANALYSIS.md) and [development plan](docs/DEVELOPMENT_PLAN.md) for scope and known gaps.
