@@ -44,7 +44,7 @@ final class NeoForgePassiveEffects {
     }
 
     static void onLivingDamage(LivingDamageEvent.Post event) {
-        if (event.getHealthDamage() <= 0 || APPLYING_SPIKES.get()) return;
+        if (event.getNewDamage() <= 0 || APPLYING_SPIKES.get()) return;
         if (event.getEntity() instanceof ServerPlayer victim
                 && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
             applyReflectiveSpikes(victim, attacker);
