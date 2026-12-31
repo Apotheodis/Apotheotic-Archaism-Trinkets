@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.forge;
 
+import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
 import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
@@ -16,6 +17,8 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -61,6 +64,8 @@ final class ForgePassiveEffects {
         if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
             SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
             applyOffensiveStatusEffects(attacker, target, outcome);
+            applySourceHitEffects(attacker, target,
+                    event.getSource().getDirectEntity() instanceof Projectile ? "projectile" : "entityAttack");
         }
     }
 
@@ -79,6 +84,36 @@ final class ForgePassiveEffects {
         if (event.getPlayer() instanceof ServerPlayer player) recordBlockBreak(player);
     }
 
+    /** Applies original Bedrock active hit effects with finite source durations. */
+    private static Map<String, ActiveEffectCalculator.ActiveEffect> calculateActiveHitEffects(ServerPlayer attacker, String damageCause) {
+        return ActiveEffectCalculator.calculate(
+                AccessoryRuntimeData.ACTIVE_EFFECT_RULES,
+                activeOwnerKeys(attacker),
+                path -> {
+                    if ("damageSource.cause".equals(path)) return damageCause;
+                    if ("attacker.getComponent('minecraft:health').currentValue".equals(path)) return attacker.getHealth();
+                    if ("attacker.dimension.id".equals(path)) return attacker.level().dimension().location().toString();
+                    throw new IllegalArgumentException("Unsupported source active-effect path: " + path);
+                });
+    }
+
+    private static void applySourceHitEffects(ServerPlayer attacker, LivingEntity target, String damageCause) {
+        if (attacker == target) return;
+        Map<String, ActiveEffectCalculator.ActiveEffect> effects = calculateActiveHitEffects(attacker, damageCause);
+        for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
+            int amplifier = Math.max(0, active.amplifierLevel() - 1);
+            int duration = active.durationTicks();
+            if ("freezing".equals(active.effectId())) {
+                target.setTicksFrozen(Math.min(140, Math.max(target.getTicksFrozen(), duration)));
+                continue;
+            }
+            ResourceLocation id = ResourceLocation.tryParse(active.effectId().indexOf(':') >= 0 ? active.effectId() : "minecraft:" + active.effectId());
+            if (id == null) continue;
+            MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
+            if (effect == null) continue;
+            target.addEffect(new MobEffectInstance(effect, duration, amplifier, false, true, true));
+        }
+    }
     private static void applyOffensiveStatusEffects(ServerPlayer attacker, LivingEntity target,
                                                         SourceCounterService.OffensiveHitOutcome outcome) {
         if (attacker == target) return;

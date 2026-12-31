@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.fabric;
 
+import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
 import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
@@ -22,6 +23,7 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.passive.TameableEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
@@ -57,6 +59,8 @@ final class FabricPassiveEffects {
             if (source.getAttacker() instanceof ServerPlayerEntity attacker) {
                 SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
                 applyOffensiveStatusEffects(attacker, entity, outcome);
+                applySourceHitEffects(attacker, entity,
+                        source.getSource() instanceof ProjectileEntity ? "projectile" : "entityAttack");
             }
             }
             return true;
@@ -164,6 +168,36 @@ final class FabricPassiveEffects {
         return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
     }
 
+    /** Applies original Bedrock active hit effects with finite source durations. */
+    private static Map<String, ActiveEffectCalculator.ActiveEffect> calculateActiveHitEffects(ServerPlayerEntity attacker, String damageCause) {
+        return ActiveEffectCalculator.calculate(
+                AccessoryRuntimeData.ACTIVE_EFFECT_RULES,
+                activeOwnerKeys(attacker),
+                path -> {
+                    if ("damageSource.cause".equals(path)) return damageCause;
+                    if ("attacker.getComponent('minecraft:health').currentValue".equals(path)) return attacker.getHealth();
+                    if ("attacker.dimension.id".equals(path)) return attacker.getWorld().getRegistryKey().getValue().toString();
+                    throw new IllegalArgumentException("Unsupported source active-effect path: " + path);
+                });
+    }
+
+    private static void applySourceHitEffects(ServerPlayerEntity attacker, LivingEntity target, String damageCause) {
+        if (attacker == target) return;
+        Map<String, ActiveEffectCalculator.ActiveEffect> effects = calculateActiveHitEffects(attacker, damageCause);
+        for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
+            int amplifier = Math.max(0, active.amplifierLevel() - 1);
+            int duration = active.durationTicks();
+            if ("freezing".equals(active.effectId())) {
+                target.setFrozenTicks(Math.min(140, Math.max(target.getFrozenTicks(), duration)));
+                continue;
+            }
+            Identifier id = parseEffectId(active.effectId());
+            if (id == null) continue;
+            StatusEffect effect = Registries.STATUS_EFFECT.get(id);
+            if (effect == null) continue;
+            target.addStatusEffect(new StatusEffectInstance(effect, duration, amplifier, false, true, true));
+        }
+    }
     private static void applyOffensiveStatusEffects(ServerPlayerEntity attacker, LivingEntity target,
                                                         SourceCounterService.OffensiveHitOutcome outcome) {
         if (attacker == target) return;
