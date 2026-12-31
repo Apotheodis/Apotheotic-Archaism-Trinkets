@@ -302,6 +302,10 @@ final class FabricPassiveEffects {
                 Identifier.of("archaism_trinkets", "accessory_attack_damage"), deltas.attackDamage());
         applyAttributeModifier(player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED),
                 Identifier.of("archaism_trinkets", "accessory_movement_speed"), deltas.movementSpeed());
+        // Removing a health bonus must not leave current health above the new maximum.
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
     }
 
     private static void applyAttributeModifier(EntityAttributeInstance instance, Identifier id, double amount) {
