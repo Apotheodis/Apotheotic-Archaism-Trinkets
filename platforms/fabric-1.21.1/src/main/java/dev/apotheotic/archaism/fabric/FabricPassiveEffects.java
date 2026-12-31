@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.Npc;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -64,7 +65,7 @@ final class FabricPassiveEffects {
             if (damageTaken <= 0 || APPLYING_SPIKES.get()) return;
             if (entity instanceof ServerPlayerEntity victim
                     && !victim.getCommandTags().contains("arena:cursed_active")) {
-                applyVictimHitEffects(victim);
+                applyVictimHitEffects(victim, source.getAttacker() != null);
                 if (source.getAttacker() instanceof LivingEntity attacker) {
                     applyReflectiveSpikes(victim, attacker, damageTaken,
                             source.getSource() == attacker || source.getSource() instanceof ProjectileEntity);
@@ -297,14 +298,28 @@ final class FabricPassiveEffects {
     }
 
     /** Source-backed retaliation effects granted by accessories on the victim. */
-    private static void applyVictimHitEffects(ServerPlayerEntity victim) {
+    private static void applyVictimHitEffects(ServerPlayerEntity victim, boolean attackerPresent) {
         VictimHitAbilityCalculator.Outcome abilities =
-                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim));
-        if (!abilities.grantSpeedToVictim()) return;
-        Identifier id = parseEffectId("speed");
-        RegistryEntry<StatusEffect> speed = id == null ? null : Registries.STATUS_EFFECT.getEntry(id).orElse(null);
-        if (speed != null) {
-            victim.addStatusEffect(new StatusEffectInstance(speed, 120, 1, false, false, true));
+                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim), attackerPresent);
+        if (abilities.grantSpeedToVictim()) {
+            Identifier speedId = parseEffectId("speed");
+            RegistryEntry<StatusEffect> speed = speedId == null ? null : Registries.STATUS_EFFECT.getEntry(speedId).orElse(null);
+            if (speed != null) victim.addStatusEffect(new StatusEffectInstance(speed, 120, 1, false, false, true));
+        }
+        if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
+                && !abilities.applyEndOfTimeSlow()) return;
+        for (LivingEntity nearby : victim.getWorld().getEntitiesByClass(
+                LivingEntity.class, victim.getBoundingBox().expand(5.0D),
+                target -> target != victim && !(target instanceof Npc)
+                            && target.squaredDistanceTo(victim) >= 1.0D
+                            && target.squaredDistanceTo(victim) <= 25.0D)) {
+            if (abilities.igniteNearbyEntities()) nearby.setOnFireFor(4.0F);
+            if (abilities.applyFrozenShieldSlow()) {
+                nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 180, 1, false, true, true));
+            }
+            if (abilities.applyEndOfTimeSlow()) {
+                nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 80, 1, false, true, true));
+            }
         }
     }
 
