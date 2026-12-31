@@ -56,6 +56,8 @@ final class FabricPassiveEffects {
         SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getCommandTags, player::addCommandTag, player::removeCommandTag);
         long currentGameTick = player.getWorld().getTime();
         SourceCounterService.expireTimedCounters(dynamic, currentGameTick);
+        Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
+                AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
         SourceCounterService.expireMomentumCounter(dynamic, currentGameTick);
         long timeOfDay = Math.floorMod(player.getWorld().getTimeOfDay(), 24000L);
         boolean isNight = timeOfDay >= 13000 && timeOfDay <= 23000;
@@ -70,8 +72,6 @@ final class FabricPassiveEffects {
                     @Override public void remove(String tag) { player.removeCommandTag(tag); }
                 }
         );
-        Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
-                AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
         SourceCounterService.resetUnequippedCounters(dynamic, activeOwnerKeys);
         SourceConditionContext context = createContext(player);
         Map<String, PassiveEffectCalculator.ActiveEffect> effects =
