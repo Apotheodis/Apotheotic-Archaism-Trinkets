@@ -51,4 +51,14 @@ public enum AccessorySlot {
     public static Optional<AccessorySlot> fromSourceId(String sourceId) {
         return Arrays.stream(values()).filter(slot -> slot.sourceId.equals(sourceId)).findFirst();
     }
+
+    public static Optional<AccessorySlot> fromCuriosSlotId(String curiosId) {
+        if (curiosId == null || !curiosId.startsWith("archaism_")) return Optional.empty();
+        return fromSourceId(curiosId.substring("archaism_".length()));
+    }
+
+    public static Optional<AccessorySlot> fromTrinketsSlotId(String group, String slotId) {
+        if (!TRINKETS_GROUP.equals(group)) return Optional.empty();
+        return fromSourceId(slotId);
+    }
 }
