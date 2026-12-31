@@ -170,7 +170,7 @@ final class NeoForgePassiveEffects {
 
     private static void applyRetaliatoryHitEffects(ServerPlayer victim, LivingEntity attacker) {
         Set<String> ownerKeys = activeOwnerKeys(victim);
-        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.setSecondsOnFire(5);
+        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.igniteForSeconds(5.0F);
         Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
                 AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, ownerKeys, path -> null);
         for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
