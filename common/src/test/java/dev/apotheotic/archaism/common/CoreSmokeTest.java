@@ -5,6 +5,8 @@ import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
+import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
@@ -52,6 +54,22 @@ public final class CoreSmokeTest {
         Map<String, PassiveEffectCalculator.ActiveEffect> immune = PassiveEffectCalculator.calculate(
                 testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of("strength"), "1"::equals);
         if (immune.containsKey("strength")) throw new AssertionError("Passive effect immunity failed");
+        if (GeneratedPassiveImmunityCatalog.IMMUNITIES.isEmpty()) throw new AssertionError("Source immunity catalog is empty");
+        Set<String> judgmentImmunities = AccessoryEffectService.collectImmuneEffectIds(
+                Set.of("arena:heart_of_judgment_heartycharm"), GeneratedPassiveImmunityCatalog.IMMUNITIES);
+        if (!judgmentImmunities.containsAll(Set.of("resistance", "strength", "speed", "absorption"))) {
+            throw new AssertionError("Source immunity mappings were not preserved: " + judgmentImmunities);
+        }
+        List<AccessoryEffectService.EquippedAccessory> clawsLoadout = List.of(
+                new AccessoryEffectService.EquippedAccessory("archaism_trinkets:a_feral_claws", "gauntletleft"));
+        Set<String> clawsOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(generated, clawsLoadout, Set.of("bloodemblem_active"));
+        if (!clawsOwnerKeys.contains("arena:a_feral_claws_gauntletleft") || !clawsOwnerKeys.contains("bloodemblem_active")) {
+            throw new AssertionError("Native equipped slot was not mapped to the source owner key");
+        }
+        if (AccessorySlot.fromCuriosSlotId("archaism_ring").orElseThrow() != AccessorySlot.RING
+                || AccessorySlot.fromTrinketsSlotId("archaism", "ring").orElseThrow() != AccessorySlot.RING) {
+            throw new AssertionError("Native slot ID mapping failed");
+        }
 
         Map<String, Object> sourceSnapshot = Map.ofEntries(
                 Map.entry("player.dimension.id", "minecraft:nether"),
