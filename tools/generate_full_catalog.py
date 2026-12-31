@@ -178,6 +178,15 @@ def main() -> int:
         catalog_lines.extend(["        return builder.build();", "    }", "}", ""])
         CATALOG_JAVA.parent.mkdir(parents=True, exist_ok=True)
         CATALOG_JAVA.write_text("\n".join(catalog_lines), encoding="utf-8")
+        json_write(RES / "data/archaism_trinkets/curios/entities/player.json", {
+            "entities": ["player"],
+            "slots": ["archaism_" + slot for slot in slots],
+        })
+        json_write(RES / "data/trinkets/entities/archaism_trinkets.json", {
+            "entities": ["player"],
+            "slots": ["archaism/" + slot for slot in slots],
+        })
+
         stale_curios_tags = RES / "data/curios/tags/items"
         if stale_curios_tags.exists():
             shutil.rmtree(stale_curios_tags)
