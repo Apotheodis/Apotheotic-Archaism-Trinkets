@@ -4,6 +4,7 @@ import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
+import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
@@ -121,6 +122,24 @@ public final class CoreSmokeTest {
         if (weaponOutcome.totalDamage() != 7.0 || weaponOutcome.flatDamage() != 7.0) {
             throw new AssertionError("Source weapon/boot retaliation values changed: " + weaponOutcome);
         }
+        SacredSkullCalculator.OffensiveOutcome skullCritical =
+                SacredSkullCalculator.offensive(true, 20);
+        SacredSkullCalculator.OffensiveOutcome skullCriticalMiss =
+                SacredSkullCalculator.offensive(true, 21);
+        SacredSkullCalculator.OffensiveOutcome noSkullCharge =
+                SacredSkullCalculator.offensive(false, 1);
+        if (skullCritical.criticalMultiplierBonus() != 1.0D || !skullCritical.consumeStoredCharge()
+                || skullCriticalMiss.criticalMultiplierBonus() != 0.0D || skullCriticalMiss.consumeStoredCharge()
+                || noSkullCharge.criticalMultiplierBonus() != 0.0D || noSkullCharge.consumeStoredCharge()) {
+            throw new AssertionError("Sacred Skull offensive 20% roll/charge-consumption semantics changed");
+        }
+        if (!SacredSkullCalculator.defensive(true, true, 30)
+                || SacredSkullCalculator.defensive(true, true, 31)
+                || SacredSkullCalculator.defensive(true, false, 1)
+                || SacredSkullCalculator.defensive(false, true, 1)) {
+            throw new AssertionError("Sacred Skull defensive 30% direct-attacker semantics changed");
+        }
+
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
                 "arena:blaze_skull_mask_face", "arena:regeneration_necklace_necklace"));
         if (!victimAbilities.igniteAttacker() || !victimAbilities.grantSpeedToVictim()) {
