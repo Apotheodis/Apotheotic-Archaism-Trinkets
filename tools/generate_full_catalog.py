@@ -311,7 +311,10 @@ def main() -> int:
         stale_trinkets_tags = RES / "data/trinkets/tags/item/archaism"
         if stale_trinkets_tags.exists():
             shutil.rmtree(stale_trinkets_tags)
-        json_write(RES / "data/trinkets/slots/archaism/group.json", {"slot_id": 100})
+        stale_legacy_trinkets_tags = RES / "data/trinkets/tags/items/archaism"
+        if stale_legacy_trinkets_tags.exists():
+            shutil.rmtree(stale_legacy_trinkets_tags)
+        json_write(RES / "data/trinkets/slots/archaism/group.json", {"slot_id": 100, "order": 100})
         for slot_index,slot in enumerate(slots):
             tag_values = {}
             for item in items:
