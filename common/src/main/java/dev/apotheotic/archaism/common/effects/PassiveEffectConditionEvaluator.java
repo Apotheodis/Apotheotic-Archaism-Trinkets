@@ -273,7 +273,9 @@ public final class PassiveEffectConditionEvaluator {
             if (argument.length() < 2) return null;
             char quote = argument.charAt(0);
             if ((quote != '\'' && quote != '"') || argument.charAt(argument.length() - 1) != quote) return null;
-            String path = token.substring(0, marker);\n            if (path.endsWith("?")) path = path.substring(0, path.length() - 1);\n            return new IncludesCall(path, argument.substring(1, argument.length() - 1));
+            String path = token.substring(0, marker);
+            if (path.endsWith("?")) path = path.substring(0, path.length() - 1);
+            return new IncludesCall(path, argument.substring(1, argument.length() - 1));
         }
     }
 }
