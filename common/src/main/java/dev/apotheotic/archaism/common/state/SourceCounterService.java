@@ -39,8 +39,7 @@ public final class SourceCounterService {
             "arena:golden_sculk_ring_ring", 10,
             "arena:prismarine_sculk_ring_ring", 15,
             "arena:netherite_sculk_ring_ring", 20,
-            "arena:marble_sculk_ring_ring", 25,
-            "arena:fallen_sculk_ring_ring", 25
+            "arena:marble_sculk_ring_ring", 25
     );
     private static final Map<String, String> UNEQUIP_RESETS = createUnequipResetMap();
 
@@ -300,6 +299,7 @@ public final class SourceCounterService {
         values.put("arena:flesh_fnuckles_gauntletleft", "knuckles_reflect");
         values.put("arena:hero_shield_charm", "heroshield");
         SCULK_TIERS.keySet().forEach(owner -> values.put(owner, SCULK_KILLS));
+        values.put("arena:fallen_sculk_ring_ring", SCULK_KILLS);
         return Map.copyOf(values);
     }
 
