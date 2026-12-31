@@ -413,7 +413,10 @@ def main() -> int:
                 zf,source_path=texture_sources[source_id]
                 target=texture_dir/f"{path}.png"; target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(zf.read(source_path)); copied+=1
-            json_write(model_dir/f"{path}.json",{"parent":"minecraft:item/generated","textures":{"layer0":f"archaism_trinkets:item/{path}"}})
+            components = item.get("item_definition", {}).get("components", {})
+            hand_equipped = bool(unwrap_component(components.get("minecraft:hand_equipped"), False))
+            parent = "minecraft:item/handheld" if hand_equipped else "minecraft:item/generated"
+            json_write(model_dir/f"{path}.json",{"parent":parent,"textures":{"layer0":f"archaism_trinkets:item/{path}"}})
         for slot in slots:
             display=slot.replace("_"," ").replace("down"," down").title()
             lang[f"curios.identifier.archaism_{slot}"]=f"Archaism {display}"
