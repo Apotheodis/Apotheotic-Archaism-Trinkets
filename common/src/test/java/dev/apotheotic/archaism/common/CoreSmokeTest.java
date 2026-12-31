@@ -167,11 +167,47 @@ public final class CoreSmokeTest {
                 activeRules, Set.of("test:gauntlet", "test:ring", "test:charm"),
                 pathName -> "damageSource.cause".equals(pathName) ? "entityAttack" : null);
         if (meleeDebuffs.get("slowness").amplifierLevel() != 3
-                || meleeDebuffs.get("slowness").durationTicks() != 180) {
+                || meleeDebuffs.get("slowness").durationTicks() != 120) {
             throw new AssertionError("Active hit-effect stacking/duration did not match Bedrock giveEffect()");
         }
         if (meleeDebuffs.get("poison").amplifierLevel() != 1 || meleeDebuffs.containsKey("regeneration")) {
             throw new AssertionError("Active poison/regeneration conflict resolution failed");
+        }
+
+        List<ActiveEffectRule> additionalConflicts = List.of(
+                new ActiveEffectRule("test:freezing", "freezing", 3, 100, "1", "test.js"),
+                new ActiveEffectRule("test:fire", "fire_resistance", 1, 120, "1", "test.js"),
+                new ActiveEffectRule("test:hunger", "hunger", 2, 100, "1", "test.js"),
+                new ActiveEffectRule("test:resistance", "resistance", 1, 120, "1", "test.js"),
+                new ActiveEffectRule("test:blind", "blindness", 4, 100, "1", "test.js"),
+                new ActiveEffectRule("test:vision", "night_vision", 1, 120, "1", "test.js")
+        );
+        Map<String, ActiveEffectCalculator.ActiveEffect> resolvedConflicts = ActiveEffectCalculator.calculate(
+                additionalConflicts,
+                Set.of("test:freezing", "test:fire", "test:hunger", "test:resistance", "test:blind", "test:vision"),
+                pathName -> null);
+        if (resolvedConflicts.get("freezing").amplifierLevel() != 2
+                || resolvedConflicts.containsKey("fire_resistance")
+                || resolvedConflicts.get("hunger").amplifierLevel() != 1
+                || resolvedConflicts.containsKey("resistance")
+                || resolvedConflicts.get("blindness").amplifierLevel() != 3
+                || resolvedConflicts.containsKey("night_vision")) {
+            throw new AssertionError("Additional Bedrock active-effect opposition pairs failed: " + resolvedConflicts);
+        }
+
+        List<ActiveEffectRule> cappedEffects = List.of(
+                new ActiveEffectRule("test:resistance_a", "resistance", 3, 100, "1", "test.js"),
+                new ActiveEffectRule("test:resistance_b", "resistance", 4, 120, "1", "test.js"),
+                new ActiveEffectRule("test:regeneration_a", "regeneration", 5, 80, "1", "test.js"),
+                new ActiveEffectRule("test:regeneration_b", "regeneration", 3, 90, "1", "test.js")
+        );
+        Map<String, ActiveEffectCalculator.ActiveEffect> capped = ActiveEffectCalculator.calculate(
+                cappedEffects,
+                Set.of("test:resistance_a", "test:resistance_b", "test:regeneration_a", "test:regeneration_b"),
+                pathName -> null);
+        if (capped.get("resistance").amplifierLevel() != 4
+                || capped.get("regeneration").amplifierLevel() != 4) {
+            throw new AssertionError("Bedrock Resistance/Regeneration active-effect caps failed: " + capped);
         }
         Map<String, ActiveEffectCalculator.ActiveEffect> projectileDebuffs = ActiveEffectCalculator.calculate(
                 activeRules, Set.of("test:gauntlet"),
