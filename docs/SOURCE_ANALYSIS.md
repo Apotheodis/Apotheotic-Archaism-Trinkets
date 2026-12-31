@@ -2,90 +2,69 @@
 
 ## Provenance
 
-Analysis performed from the four MCADDON archives stored in this repository and the user-provided ZIP archive, 2026-12-31. The primary accessory registry is in the base pack at:
+Analysis is based on all four user-provided MCADDON archives committed to the repository. Main registry scripts are under each pack's `scripts/trinkets/*.js`. In the base pack, the most relevant sources are `scripts/main.js`, `scripts/trinkets/trinkets.js`, `scripts/trinkets/trinketsInv.js`, `scripts/trinkets/passiveEffects.js`, and `scripts/trinkets/ornate_stats.js`.
 
-- `ArchaismTrinkets(BP)(normal)/scripts/trinkets/*.js`
-- Main entrypoint: `ArchaismTrinkets(BP)(normal)/scripts/main.js`
-- Accessory manager: `scripts/trinkets/trinketsInv.js`
-- Static registry composition: `scripts/trinkets/trinkets.js`
-- Static numeric stat aggregation: `getPlayerStats` in `scripts/trinkets/trinkets.js`
-- Conditional potion effects: `scripts/trinkets/passiveEffects.js`
+## Combined registry inventory
 
-The generated registry is reproducible using `tools/generate_accessory_catalog.py`.
-
-## Registry inventory
-
-| Measure | Observed |
+| Metric | Count |
 |---|---:|
-| Raw registry entries with a slot | 801 |
-| Unique accessory identifiers | 794 |
-| Duplicate registry IDs | 7 |
+| Raw registry entries across packs | 1,766 |
+| Unique accessory identifiers | 857 |
+| Base pack unique identifiers | 794 |
+| Additional V1.4 expansion identifiers | 63 |
+| Local item definitions found | 621 |
+| IDs without local item definition in supplied archives | 236 |
 | Logical accessory slots | 21 |
-| IDs with a matching item JSON in the archive scan | 621 |
-| IDs with no matching item JSON in the scan | 173 |
 
-The 173 unresolved IDs are retained in the catalog. Several belong to separate companion content namespaces; the scan result does not prove they are unused or absent from every source mechanism.
+The Hydra package repeats a subset of the base registry. The Tragedy package contains no separate trinket registry. The 236 unresolved references may be companion content, omitted subpack data, or stale records; the source scan cannot distinguish those causes conclusively.
 
 ### Namespace counts
 
 | Namespace | IDs |
 |---|---:|
-| arena | 565 |
+| arena | 590 |
 | eu | 72 |
 | magnumopus | 43 |
 | g | 40 |
+| rrs | 38 |
 | mnra_cata | 26 |
 | amarite | 20 |
 | twm | 16 |
 | ip | 11 |
 | item | 1 |
 
-### Slot assignment counts
+### Slot assignments
 
-| Source slot | Assignments |
-|---|---:|
-| ring | 97 |
-| earring | 85 |
-| earringdown | 85 |
-| necklace | 83 |
-| amulet | 82 |
-| talisman | 57 |
-| charm | 55 |
-| rune | 49 |
-| runedown | 49 |
-| head | 43 |
-| witherring | 42 |
-| witherringdown | 42 |
-| gauntlet | 38 |
-| gauntletleft | 38 |
-| archaiccharm | 33 |
-| feet | 32 |
-| doll | 28 |
-| face | 26 |
-| body | 19 |
-| heartycharm | 13 |
-| book | 12 |
+Multi-slot items are counted once in each applicable slot.
 
-Multi-slot entries are counted once for every slot they can occupy.
+| Slot | Assignments | Slot | Assignments |
+|---|---:|---|---:|
+| ring | 112 | amulet | 93 |
+| earring | 85 | earringdown | 85 |
+| necklace | 85 | talisman | 72 |
+| charm | 66 | head | 60 |
+| rune | 49 | runedown | 49 |
+| witherring | 42 | witherringdown | 42 |
+| gauntlet | 41 | feet | 36 |
+| archaiccharm | 33 | doll | 29 |
+| face | 26 | body | 21 |
+| gauntletleft | 38 | heartycharm | 13 |
+| book | 12 | | |
 
-## Important architectural finding
+## Equipment semantics
 
-The Bedrock pack does not equip accessories through ordinary armor slots. The custom manager declares 21 logical slots and mirrors equipped items through player tags and a dedicated inventory entity. The Java port should replace that emulation with native Curios or Trinkets inventories, while preserving slot identity and equip/unequip behavior.
+The source manager declares 21 custom accessory slots and uses a dedicated manager entity `twm:trinket_manager` plus player tags. These are independent accessory slots: in particular `head`, `body`, and `feet` must not be silently mapped to vanilla armor slots.
 
-Do not map source slots named `head`, `body`, or `feet` to vanilla armor equipment. They are separate accessory slots in the Bedrock accessory manager.
+The merged registry composes Archaism, Dorio, vanilla amulets, Euforia, Cataclysmical, crystalline, and companion-content references. All source IDs and assignments are preserved in the generated catalog. Where no local item JSON exists, a soft optional tag reference is generated instead of creating a fake Java item.
 
-## Scope boundaries
+## Static stats and contextual behavior
 
-The packs also contain armor, weapons, blocks, entities, recipes, loot, and unrelated scripts. They are not automatically accessories merely because they are wearable or appear in an expansion archive. The trinket registry is the first authoritative inclusion list.
+The Bedrock `getPlayerStats()` calculation starts from base values, adds numeric modifiers for equipped accessories and ornate items, rounds each running sum to three decimal places, and applies minimum clamps. Base movement speed is 0.1, or 0.2 while the `rush_of_fear_on` player tag exists.
 
-The accessory registry composes Archaism, Dorio, vanilla amulets, Euforia, Cataclysmical, crystalline, and optional companion items. Keep optional companion IDs distinguishable so the Java mod does not hard-depend on unrelated mods.
+The same packs include conditional effects and event-triggered abilities tied to dimension, blocks, movement, health, kills, damage, item use, sleep, and dynamic properties. Those behaviors are not accurately expressible as a fixed attribute modifier; they need server-side handlers and state synchronization.
 
-## Source behavior that must be preserved
+## Asset coverage
 
-- Static numeric modifiers are added across equipped accessories, rounded to three decimal places, then clamped to source minimum values.
-- Conditional passive effects depend on world state, dimension, player state, blocks, health, or other equipment.
-- Many abilities are event-driven (damage, death, use, kill, movement, sleep, inventory changes) and cannot be faithfully represented as flat attribute modifiers.
-- Some pieces use player dynamic properties/counters and paired-slot state.
-- The source includes subpack variants that change armor/death-loss behavior; those options need an explicit Java configuration equivalent rather than silent omission.
+The generator maps the 621 local item definitions to their original icon textures, names, and flat item models. The 21 Java accessory slots also use source empty-slot UI textures where available. Some slot icons are reused where the Bedrock resource pack reuses a glyph.
 
-The initial Java core implements only the static numeric aggregation contract. Dynamic effects and event abilities remain porting work.
+The archives also include armor, weapons, blocks, entities, recipes, loot, and unrelated scripts. These are not automatically classified as accessories solely because they are wearable. The source registry remains the authoritative inclusion list for this first accessory-focused port.
