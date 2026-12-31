@@ -262,12 +262,22 @@ def extract_active_effects(source: str, source_script: str) -> list[dict[str, An
             props = _parse_properties(effect_object)
             if "effect" not in props:
                 continue
+            raw_level = props.get("level", "1").strip()
+            condition_expression = props.get("condition", "true").strip()
+            if re.fullmatch(r"\\d+", raw_level):
+                amplifier_level = int(raw_level)
+            else:
+                # Three source rules intentionally use a boolean dimension
+                # comparison as their "level". JavaScript adds true as 1 and
+                # false as 0, so fold that expression into the rule condition.
+                condition_expression = f"({condition_expression}) && ({raw_level})"
+                amplifier_level = 1
             owner_rules.append({
                 "owner_key": owner_key,
                 "effect_id": _unquote(props["effect"]),
-                "amplifier_level": _numeric_literal(props.get("level", "1"), "level"),
+                "amplifier_level": amplifier_level,
                 "duration_ticks": _numeric_literal(props.get("effectTime", "20"), "effectTime"),
-                "condition_expression": props.get("condition", "true").strip(),
+                "condition_expression": condition_expression,
                 "source_script": source_script,
             })
         rules_by_owner[owner_key] = owner_rules
