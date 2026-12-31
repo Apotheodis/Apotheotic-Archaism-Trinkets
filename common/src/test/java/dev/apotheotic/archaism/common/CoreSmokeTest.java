@@ -37,11 +37,16 @@ public final class CoreSmokeTest {
         if (AccessoryStats.calculate(List.of(), true).get("speed") != 0.2) throw new AssertionError("rush_of_fear speed state not preserved");
 
         AccessoryRegistry generated = GeneratedAccessoryCatalog.createRegistry();
-        if (generated.size() != 857 || generated.mappedJavaItemCount() != 621) {
+        if (generated.size() != 857 || generated.mappedJavaItemCount() != 857) {
             throw new AssertionError("Generated catalog coverage mismatch: " + generated.size() + " source / " + generated.mappedJavaItemCount() + " Java items");
         }
         AccessoryDefinition claws = generated.find("arena:a_feral_claws").orElseThrow();
         if (generated.findByJavaIdentifier("archaism_trinkets:a_feral_claws").orElseThrow() != claws) throw new AssertionError("Generated Java mapping failed");
+        AccessoryDefinition optionalPet = generated.find("ip:chicken_pet").orElseThrow();
+        if (!"ip:chicken_pet".equals(optionalPet.javaIdentifier())
+                || generated.findByJavaIdentifier("ip:chicken_pet").orElseThrow() != optionalPet) {
+            throw new AssertionError("Optional companion item ID was not retained in the runtime index");
+        }
         if (!claws.slots().contains(AccessorySlot.GAUNTLET) || !claws.slots().contains(AccessorySlot.GAUNTLET_LEFT)) throw new AssertionError("Multi-slot mapping was lost");
         if (claws.statModifiers().get("attack") != 1.0 || claws.statModifiers().get("meleeD") != 0.05) throw new AssertionError("Source modifiers were not preserved");
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
