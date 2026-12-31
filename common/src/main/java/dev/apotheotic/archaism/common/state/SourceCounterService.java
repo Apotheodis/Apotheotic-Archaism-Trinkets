@@ -62,6 +62,35 @@ public final class SourceCounterService {
     }
 
     /**
+     * Tracks source shield counters when a player is hit by a living attacker.
+     * Returns the flat retaliatory damage to apply to that attacker.
+     */
+    public static int onPlayerDamaged(
+            SourceDynamicPropertyStore store,
+            Set<String> activeOwnerKeys,
+            boolean hasLivingAttacker
+    ) {
+        if (!hasLivingAttacker) return 0;
+        int spikesDamage = 0;
+        if (activeOwnerKeys.contains("arena:flesh_fnuckles_gauntlet")
+                || activeOwnerKeys.contains("arena:flesh_fnuckles_gauntletleft")) {
+            int count = store.increment("knuckles_reflect");
+            if (count >= 3) {
+                spikesDamage += 4;
+                store.setInt("knuckles_reflect", 0);
+            }
+        }
+        if (activeOwnerKeys.contains("arena:hero_shield_charm")) {
+            int count = store.increment("heroshield");
+            if (count >= 3) {
+                spikesDamage += 7;
+                store.setInt("heroshield", 0);
+            }
+        }
+        return spikesDamage;
+    }
+
+    /**
      * Applies the state transitions executed immediately after the source hit-counter update.
      * The returned flags describe the bonus to apply in the loader damage adapter.
      */
