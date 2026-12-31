@@ -61,4 +61,14 @@ public enum AccessorySlot {
         if (!TRINKETS_GROUP.equals(group)) return Optional.empty();
         return fromSourceId(slotId);
     }
+
+    /** Resolves any of this mod's native slot identifiers into the source slot. */
+    public static Optional<AccessorySlot> fromNativeSlotId(String nativeSlotId) {
+        if (nativeSlotId == null) return Optional.empty();
+        if (nativeSlotId.startsWith("archaism_")) return fromCuriosSlotId(nativeSlotId);
+        if (nativeSlotId.startsWith(TRINKETS_GROUP + "/")) {
+            return fromTrinketsSlotId(TRINKETS_GROUP, nativeSlotId.substring(TRINKETS_GROUP.length() + 1));
+        }
+        return fromSourceId(nativeSlotId);
+    }
 }
