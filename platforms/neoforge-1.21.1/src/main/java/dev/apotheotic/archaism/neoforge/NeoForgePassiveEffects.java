@@ -208,7 +208,7 @@ final class NeoForgePassiveEffects {
             if (speed != null) victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
         }
         if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
-                && !abilities.applyEndOfTimeSlow()) return;
+                && !abilities.applyEndOfTimeSlow() && !abilities.applySculkBeltAura()) return;
         for (LivingEntity nearby : victim.serverLevel().getEntitiesOfClass(
                 LivingEntity.class, victim.getBoundingBox().inflate(5.0D),
                 target -> target != victim && !(target instanceof AbstractVillager)
@@ -220,6 +220,22 @@ final class NeoForgePassiveEffects {
             }
             if (abilities.applyEndOfTimeSlow()) {
                 nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1, false, true, true));
+            }
+            if (abilities.applySculkBeltAura()) {
+                boolean isPlayer = nearby instanceof ServerPlayer;
+                boolean isTamed = nearby instanceof TamableAnimal tameable && tameable.isTame();
+                boolean isMonster = nearby.getType().getCategory() == MobCategory.MONSTER;
+                if (isPlayer || isTamed) {
+                    nearby.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 150, 0, false, true, true));
+                }
+                if (nearby instanceof ServerPlayer nearbyPlayer) {
+                    nearbyPlayer.giveExperiencePoints(-20);
+                    victim.giveExperiencePoints(-20);
+                }
+                if (isMonster) {
+                    nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 0, false, true, true));
+                    nearby.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 0, false, true, true));
+                }
             }
         }
     }
