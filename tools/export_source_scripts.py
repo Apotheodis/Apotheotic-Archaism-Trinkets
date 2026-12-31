@@ -68,7 +68,7 @@ def main() -> int:
             "script_count": len(manifest),
             "total_source_bytes": total_bytes,
             "scripts": manifest,
-        }, indent=2) + "\\n",
+        }, indent=2) + chr(10),
         encoding="utf-8",
     )
     print(f"Exported {len(manifest)} Bedrock JavaScript files ({total_bytes} bytes) to {output}")
