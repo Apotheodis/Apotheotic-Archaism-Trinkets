@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.common;
 
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
+import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
@@ -69,6 +70,28 @@ public final class CoreSmokeTest {
         }
         if (!claws.slots().contains(AccessorySlot.GAUNTLET) || !claws.slots().contains(AccessorySlot.GAUNTLET_LEFT)) throw new AssertionError("Multi-slot mapping was lost");
         if (claws.statModifiers().get("attack") != 1.0 || claws.statModifiers().get("meleeD") != 0.05) throw new AssertionError("Source modifiers were not preserved");
+        RetaliationCalculator.DamageOutcome thornOutcome = RetaliationCalculator.calculate(
+                10.0, Set.of(
+                        "arena:iron_spikes_earring_earring",
+                        "arena:thorn_pendant_necklace",
+                        "arena:rune_of_thorns_rune",
+                        "arena:hemlock_handshield_gauntlet"),
+                "minecraft:air", "minecraft:air", false, true);
+        if (Math.abs(thornOutcome.totalDamage() - 12.0) > 1.0e-9
+                || Math.abs(thornOutcome.multiplier() - 0.30) > 1.0e-9
+                || Math.abs(thornOutcome.flatDamage() - 5.0) > 1.0e-9) {
+            throw new AssertionError("Source thorns multiplier/flat stacking changed: " + thornOutcome);
+        }
+        RetaliationCalculator.DamageOutcome nonCombatOutcome = RetaliationCalculator.calculate(
+                10.0, Set.of("arena:thorn_pendant_necklace"), "minecraft:air", "minecraft:air", false, false);
+        if (nonCombatOutcome.totalDamage() != 0.0) {
+            throw new AssertionError("Thorns must not trigger for non-entity damage");
+        }
+        RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
+                10.0, Set.of(), "arena:hemlock_gauntlets", "arena:ornament_boots", true, true);
+        if (weaponOutcome.totalDamage() != 12.0 || weaponOutcome.flatDamage() != 7.0) {
+            throw new AssertionError("Source weapon/boot retaliation values changed: " + weaponOutcome);
+        }
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
         if (GeneratedActiveEffectCatalog.RULES.size() != 96
                 || GeneratedActiveEffectCatalog.RULES.stream().map(ActiveEffectRule::ownerKey).distinct().count() != 85) {
