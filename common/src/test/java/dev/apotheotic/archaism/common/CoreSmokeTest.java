@@ -4,11 +4,14 @@ import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedActiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedItemProfiles;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
 import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
+import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.ActiveEffectRule;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
@@ -66,6 +69,10 @@ public final class CoreSmokeTest {
         if (!claws.slots().contains(AccessorySlot.GAUNTLET) || !claws.slots().contains(AccessorySlot.GAUNTLET_LEFT)) throw new AssertionError("Multi-slot mapping was lost");
         if (claws.statModifiers().get("attack") != 1.0 || claws.statModifiers().get("meleeD") != 0.05) throw new AssertionError("Source modifiers were not preserved");
         if (GeneratedPassiveEffectCatalog.RULES.size() != 449) throw new AssertionError("Passive source rule count changed");
+        if (GeneratedActiveEffectCatalog.RULES.size() != 96
+                || GeneratedActiveEffectCatalog.RULES.stream().map(ActiveEffectRule::ownerKey).distinct().count() != 85) {
+            throw new AssertionError("Source active-effect catalog coverage changed");
+        }
         if (GeneratedPassiveEffectCatalog.RULES.stream().anyMatch(rule -> rule.ownerKey().contains("//"))) {
             throw new AssertionError("JavaScript comments were incorrectly parsed as passive owner keys");
         }
@@ -93,6 +100,38 @@ public final class CoreSmokeTest {
         }
         if (ManagedStatusEffectOwnership.parse("archaism_trinkets:managed_effect|broken").isPresent()) {
             throw new AssertionError("Malformed managed effect ownership tag was accepted");
+        }
+
+        List<ActiveEffectRule> activeRules = List.of(
+                new ActiveEffectRule("test:gauntlet", "slowness", 1, 120,
+                        "damageSource.cause != 'projectile'", "test.js"),
+                new ActiveEffectRule("test:ring", "slowness", 2, 180, "1", "test.js"),
+                new ActiveEffectRule("test:ring", "poison", 1, 60, "1", "test.js"),
+                new ActiveEffectRule("test:charm", "regeneration", 1, 100, "1", "test.js")
+        );
+        Map<String, ActiveEffectCalculator.ActiveEffect> meleeDebuffs = ActiveEffectCalculator.calculate(
+                activeRules, Set.of("test:gauntlet", "test:ring", "test:charm"),
+                pathName -> "damageSource.cause".equals(pathName) ? "entityAttack" : null);
+        if (meleeDebuffs.get("slowness").amplifierLevel() != 3
+                || meleeDebuffs.get("slowness").durationTicks() != 180) {
+            throw new AssertionError("Active hit-effect stacking/duration did not match Bedrock giveEffect()");
+        }
+        if (meleeDebuffs.get("poison").amplifierLevel() != 1 || meleeDebuffs.containsKey("regeneration")) {
+            throw new AssertionError("Active poison/regeneration conflict resolution failed");
+        }
+        Map<String, ActiveEffectCalculator.ActiveEffect> projectileDebuffs = ActiveEffectCalculator.calculate(
+                activeRules, Set.of("test:gauntlet"),
+                pathName -> "damageSource.cause".equals(pathName) ? "projectile" : null);
+        if (projectileDebuffs.containsKey("slowness")) {
+            throw new AssertionError("Projectile hit incorrectly applied a melee-only active effect");
+        }
+        for (ActiveEffectRule rule : GeneratedActiveEffectCatalog.RULES) {
+            PassiveEffectConditionEvaluator.evaluate(rule.conditionExpression(), pathName -> {
+                if (pathName.equals("damageSource.cause")) return "entityAttack";
+                if (pathName.equals("attacker.getComponent('minecraft:health').currentValue")) return 10.0;
+                if (pathName.equals("attacker.dimension.id")) return "minecraft:overworld";
+                return null;
+            });
         }
 
         List<PassiveEffectRule> testRules = List.of(
@@ -334,11 +373,20 @@ public final class CoreSmokeTest {
         if (!hitOutcomes[11].consciousStar() || !hitOutcomes[11].demonMask()) {
             throw new AssertionError("Conscious Star/Demon Mask 11th-hit bonuses did not trigger");
         }
-        for (String property : List.of("edged_hits", "complexion_hits", "doble_edged_hits",
-                "triple_edged_hits", "cherry_sword_hits", "conscious_hits", "demon_mask_hits",
-                SourceCounterService.TATTERS_KING_KILLS)) {
-            if (offensiveStore.getInt(property, -1) != 0) {
-                throw new AssertionError("Triggered offensive hit property was not consumed: " + property);
+        Map<String, Integer> expectedPostTriggerCounters = Map.of(
+                "edged_hits", 4,
+                "complexion_hits", 4,
+                "doble_edged_hits", 2,
+                "triple_edged_hits", 1,
+                "cherry_sword_hits", 2,
+                "conscious_hits", 0,
+                "demon_mask_hits", 0,
+                SourceCounterService.TATTERS_KING_KILLS, 0
+        );
+        for (Map.Entry<String, Integer> expected : expectedPostTriggerCounters.entrySet()) {
+            if (offensiveStore.getInt(expected.getKey(), -1) != expected.getValue()) {
+                throw new AssertionError("Source hit-counter restart semantics changed for "
+                        + expected.getKey() + ": " + offensiveStore.getInt(expected.getKey(), -1));
             }
         }
         if (offensiveTags.contains("mask9_ready")) throw new AssertionError("Demon Mask ready tag was not consumed on activation");

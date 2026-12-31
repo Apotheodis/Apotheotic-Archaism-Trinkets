@@ -406,7 +406,7 @@ def main() -> int:
             )
         active_lines.extend(["    );", "}", ""])
         ACTIVE_JAVA.parent.mkdir(parents=True, exist_ok=True)
-        ACTIVE_JAVA.write_text("\\n".join(active_lines), encoding="utf-8")
+        ACTIVE_JAVA.write_text("\n".join(active_lines), encoding="utf-8")
 
 
         immunity_lines = [

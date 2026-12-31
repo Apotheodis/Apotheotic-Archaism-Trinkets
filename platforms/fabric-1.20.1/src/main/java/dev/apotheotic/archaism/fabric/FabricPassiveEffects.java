@@ -54,9 +54,9 @@ final class FabricPassiveEffects {
                 if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof LivingEntity attacker) {
                     applyReflectiveSpikes(victim, attacker);
                 }
-            if (source.getAttacker() instanceof ServerPlayerEntity attacker && entity instanceof LivingEntity target) {
+            if (source.getAttacker() instanceof ServerPlayerEntity attacker) {
                 SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
-                applyOffensiveStatusEffects(attacker, target, outcome);
+                applyOffensiveStatusEffects(attacker, entity, outcome);
             }
             }
             return true;
@@ -167,9 +167,9 @@ final class FabricPassiveEffects {
     private static void applyOffensiveStatusEffects(ServerPlayerEntity attacker, LivingEntity target,
                                                         SourceCounterService.OffensiveHitOutcome outcome) {
         if (attacker == target) return;
-        if (outcome.demonMask()) target.setOnFireFor(10.0F);
-        if (outcome.tripleEdged()) target.setOnFireFor(4.0F);
-        else if (outcome.doubleEdged()) target.setOnFireFor(2.0F);
+        if (outcome.demonMask()) target.setOnFireFor(10);
+        if (outcome.tripleEdged()) target.setOnFireFor(4);
+        else if (outcome.doubleEdged()) target.setOnFireFor(2);
         if (outcome.cherrySword()) {
             for (TameableEntity ally : attacker.getWorld().getEntitiesByClass(
                     TameableEntity.class, attacker.getBoundingBox().expand(4.0), TameableEntity::isTamed)) {
