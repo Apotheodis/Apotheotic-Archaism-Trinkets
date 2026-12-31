@@ -14,7 +14,7 @@ import dev.apotheotic.archaism.common.state.SourceDynamicPropertyStore;
 import dev.apotheotic.archaism.common.state.SourceCounterService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
@@ -160,7 +160,7 @@ final class ForgePassiveEffects {
 
     private static void applyKillAbilities(ServerPlayer attacker, LivingEntity killedEntity) {
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
-                activeOwnerKeys(attacker), killedEntity.getType().is(EntityTypeTags.MONSTERS));
+                activeOwnerKeys(attacker), killedEntity.getType().getCategory() == MobCategory.MONSTER);
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             ResourceLocation id = ResourceLocation.tryParse(grant.effectId());
             if (id == null) continue;
@@ -272,6 +272,7 @@ final class ForgePassiveEffects {
             @Override public void add(String tag) { player.addTag(tag); }
             @Override public void remove(String tag) { player.removeTag(tag); }
         });
+
 
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
