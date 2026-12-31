@@ -34,6 +34,7 @@ public final class ArchaismTrinketsForge {
     public ArchaismTrinketsForge() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(modBus);
+        ForgeDashNetwork.register();
         MinecraftForge.EVENT_BUS.register(new ForgePassiveEffects());
         LOGGER.info("Registered {} Archaism item profiles.", GeneratedItemProfiles.PROFILES.size());
     }
