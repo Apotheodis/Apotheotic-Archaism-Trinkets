@@ -7,6 +7,7 @@ import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.PassiveEffectRule;
+import dev.apotheotic.archaism.common.effects.PassiveEffectConditionEvaluator;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,63 @@ public final class CoreSmokeTest {
         Map<String, PassiveEffectCalculator.ActiveEffect> immune = PassiveEffectCalculator.calculate(
                 testRules, Set.of("test:boots", "test:ring", "test:amulet"), Set.of("strength"), "1"::equals);
         if (immune.containsKey("strength")) throw new AssertionError("Passive effect immunity failed");
+
+        Map<String, Object> sourceSnapshot = Map.ofEntries(
+                Map.entry("player.dimension.id", "minecraft:nether"),
+                Map.entry("belowBlock?.typeId", "minecraft:ice"),
+                Map.entry("headBlock.typeId", "minecraft:water"),
+                Map.entry("feetBlock?.typeId", "minecraft:water"),
+                Map.entry("player.getComponent('minecraft:health').currentValue", 8.0),
+                Map.entry("player.getDynamicProperty('arena:cherry_blossom_charm')", 63.0),
+                Map.entry("player.hasTag('mask9_ready')", true),
+                Map.entry("player.isSneaking", false),
+                Map.entry("player.isSleeping", false),
+                Map.entry("player.isFalling", false),
+                Map.entry("player.level", 30.0),
+                Map.entry("world.getTimeOfDay()", 14000.0),
+                Map.entry("player.getVelocity().x", 0.0),
+                Map.entry("player.getVelocity().y", 0.0),
+                Map.entry("player.getVelocity().z", 0.0),
+                Map.entry("mainhand?.typeId", "minecraft:golden_axe"),
+                Map.entry("mainhand?.amount", 1.0),
+                Map.entry("headItem?.typeId", "arena:marble_helmet_h"),
+                Map.entry("chestItem?.typeId", "arena:marble_chestplate"),
+                Map.entry("legsItem?.typeId", "arena:marble_leggings"),
+                Map.entry("feetItem?.typeId", "arena:marble_boots")
+        );
+        if (!PassiveEffectConditionEvaluator.evaluate("player.dimension.id == 'minecraft:nether'", sourceSnapshot::get)) {
+            throw new AssertionError("Dimension source condition failed");
+        }
+        if (!PassiveEffectConditionEvaluator.evaluate("belowBlock?.typeId?.includes('ice')", sourceSnapshot::get)) {
+            throw new AssertionError("Optional-chain includes source condition failed");
+        }
+        if (!PassiveEffectConditionEvaluator.evaluate(
+                "player.getComponent('minecraft:health').currentValue <= 10 && !player.isSneaking",
+                sourceSnapshot::get)) {
+            throw new AssertionError("Composite health/sneaking source condition failed");
+        }
+        if (!PassiveEffectConditionEvaluator.evaluate(
+                "player.getDynamicProperty('arena:cherry_blossom_charm') >= 48", sourceSnapshot::get)) {
+            throw new AssertionError("Dynamic-property source condition failed");
+        }
+        if (!PassiveEffectConditionEvaluator.evaluate(
+                "headBlock.typeId?.includes('water') && feetBlock?.typeId?.includes('water')",
+                sourceSnapshot::get)) {
+            throw new AssertionError("Composite block-condition evaluation failed");
+        }
+        for (PassiveEffectRule rule : GeneratedPassiveEffectCatalog.RULES) {
+            PassiveEffectConditionEvaluator.evaluate(rule.conditionExpression(), pathName -> {
+                if (sourceSnapshot.containsKey(pathName)) return sourceSnapshot.get(pathName);
+                if (pathName.contains("getDynamicProperty") || pathName.endsWith("currentValue")
+                        || pathName.equals("world.getTimeOfDay()") || pathName.equals("player.level")
+                        || pathName.endsWith(".amount") || pathName.startsWith("player.getVelocity()")) return 0.0;
+                if (pathName.startsWith("player.hasTag(") || pathName.equals("player.isSneaking")
+                        || pathName.equals("player.isSleeping") || pathName.equals("player.isFalling")) return false;
+                if (pathName.equals("player.dimension.id")) return "minecraft:overworld";
+                if (pathName.endsWith(".typeId")) return "minecraft:air";
+                return null;
+            });
+        }
 
         boolean rejected = false;
         try { AccessoryRegistry.builder().register(ring).register(ring); }
