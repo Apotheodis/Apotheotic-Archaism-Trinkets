@@ -267,12 +267,12 @@ final class ForgePassiveEffects {
     }
 
     private static void updatePersistentTimers(ServerPlayer player, long gameTime) {
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
             @Override public void add(String tag) { player.addTag(tag); }
             @Override public void remove(String tag) { player.removeTag(tag); }
         });
 
-        SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
         SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
