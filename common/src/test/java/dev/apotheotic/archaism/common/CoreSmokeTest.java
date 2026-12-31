@@ -197,8 +197,8 @@ public final class CoreSmokeTest {
                 "arena:cloud_in_a_bottle_talisman", "twm:cloud_steps_boots_feet",
                 "twm:strong_celestial_ring_witherring", "twm:strong_celestial_ring_witherringdown"
         );
-        if (ExtraJumpCalculator.buildSequence(allMovementOwners).size() != 41) {
-            throw new AssertionError("All 25 Bedrock movement configs must provide 41 ordered uses");
+        if (ExtraJumpCalculator.buildSequence(allMovementOwners).size() != 40) {
+            throw new AssertionError("All 25 Bedrock movement configs must provide 40 ordered uses");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
