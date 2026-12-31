@@ -388,7 +388,7 @@ final class FabricPassiveEffects {
         attacker.removeScoreboardTag("skull_kill");
         APPLYING_SPIKES.set(true);
         try {
-            target.damage(attacker.getDamageSources().playerAttack(attacker), (float) damage);
+            target.damage(attacker.getDamageSources().playerAttack(attacker), (float) baseDamage);
         } finally {
             APPLYING_SPIKES.set(false);
         }
@@ -405,7 +405,7 @@ final class FabricPassiveEffects {
             APPLYING_SPIKES.set(true);
             try {
                 victim.heal((float) incomingDamage);
-                attacker.damage(victim.getDamageSources().magic(), (float) damage);
+                attacker.damage(victim.getDamageSources().magic(), (float) incomingDamage);
             } finally {
                 APPLYING_SPIKES.set(false);
             }
