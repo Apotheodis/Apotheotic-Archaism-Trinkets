@@ -67,6 +67,7 @@ final class NeoForgePassiveEffects {
                 activeOwnerKeys.contains("arena:nights_devouring_mask_face"),
                 player.isSleeping(),
                 isNight,
+                Math.floorMod(currentGameTick, 1200L) == 0,
                 new SourceCounterService.ConsumerTagAccess() {
                     @Override public void add(String tag) { player.addTag(tag); }
                     @Override public void remove(String tag) { player.removeTag(tag); }
