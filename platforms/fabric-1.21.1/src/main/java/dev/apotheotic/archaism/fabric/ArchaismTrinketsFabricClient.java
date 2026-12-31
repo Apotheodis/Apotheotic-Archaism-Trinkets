@@ -18,7 +18,7 @@ public final class ArchaismTrinketsFabricClient implements ClientModInitializer 
                 "key.archaism_trinkets.dash",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_UNKNOWN,
-                "category.archaism_trinkets"
+                "key.categories.archaism_trinkets"
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (dashKey.wasPressed()) {
