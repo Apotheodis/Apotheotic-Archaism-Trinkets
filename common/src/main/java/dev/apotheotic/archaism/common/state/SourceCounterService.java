@@ -18,6 +18,8 @@ public final class SourceCounterService {
     public static final String FALLEN_SCYTHE_JAVA_ITEM_ID = "archaism_trinkets:fallen_scythe";
     public static final String MOMENTUM_AMULET = "g:momentum_amulet_amulet";
     public static final String MOMENTUM_RESET_AT = "archaism:momentum_reset_at";
+    public static final String BLOOD_EMBLEM_RESET_AT = "archaism:blood_emblem_reset_at";
+    public static final String BLOOD_EMBLEM_ACTIVE_TAG = "bloodemblem_active";
 
     private static final int BELT_RESET_DELAY_TICKS = 240;
     private static final String BELT_RESET_AT = "archaism:belt_reset_at";
@@ -186,6 +188,29 @@ public final class SourceCounterService {
         if (resetAt < 0 || gameTime < resetAt) return false;
         store.setInt(CHERRY_BLOSSOM_KILLS, 0);
         store.remove(CHERRY_BLOSSOM_RESET_AT);
+        return true;
+    }
+
+    /** Activates the source Bloodbound Emblem's 60-tick runtime owner tag. */
+    public static void activateBloodEmblem(
+            SourceDynamicPropertyStore store,
+            long gameTime,
+            ConsumerTagAccess tags
+    ) {
+        tags.add(BLOOD_EMBLEM_ACTIVE_TAG);
+        store.setNumber(BLOOD_EMBLEM_RESET_AT, gameTime + 60L);
+    }
+
+    /** Expires Bloodbound Emblem's runtime owner tag at the source timeout. */
+    public static boolean expireBloodEmblem(
+            SourceDynamicPropertyStore store,
+            long gameTime,
+            ConsumerTagAccess tags
+    ) {
+        double resetAt = store.getNumber(BLOOD_EMBLEM_RESET_AT, -1);
+        if (resetAt < 0 || gameTime < resetAt) return false;
+        tags.remove(BLOOD_EMBLEM_ACTIVE_TAG);
+        store.remove(BLOOD_EMBLEM_RESET_AT);
         return true;
     }
 
