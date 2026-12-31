@@ -16,7 +16,7 @@ public final class PassiveEffectConditionEvaluator {
         Objects.requireNonNull(expression, "expression");
         Objects.requireNonNull(resolver, "resolver");
         Parser parser = new Parser(expression, resolver);
-        Object value = parser.parseExpression();
+        Object value = parser.parseExpression(true);
         parser.requireEnd();
         return truthy(value);
     }
@@ -63,33 +63,37 @@ public final class PassiveEffectConditionEvaluator {
             this.resolver = resolver;
         }
 
-        private Object parseExpression() {
-            return parseOr();
+        private Object parseExpression(boolean evaluate) {
+            return parseOr(evaluate);
         }
 
-        private Object parseOr() {
-            Object value = parseAnd();
+        private Object parseOr(boolean evaluate) {
+            Object value = parseAnd(evaluate);
             while (consume("||")) {
-                Object right = parseAnd();
-                value = truthy(value) || truthy(right);
+                // Parse skipped branches for syntax, but do not resolve runtime paths.
+                boolean evaluateRight = evaluate && !truthy(value);
+                Object right = parseAnd(evaluateRight);
+                value = evaluate && (truthy(value) || truthy(right));
             }
             return value;
         }
 
-        private Object parseAnd() {
-            Object value = parseComparison();
+        private Object parseAnd(boolean evaluate) {
+            Object value = parseComparison(evaluate);
             while (consume("&&")) {
-                Object right = parseComparison();
-                value = truthy(value) && truthy(right);
+                boolean evaluateRight = evaluate && truthy(value);
+                Object right = parseComparison(evaluateRight);
+                value = evaluate && truthy(value) && truthy(right);
             }
             return value;
         }
 
-        private Object parseComparison() {
-            Object left = parseUnary();
+        private Object parseComparison(boolean evaluate) {
+            Object left = parseUnary(evaluate);
             String operator = consumeComparison();
-            if (operator == null) return left;
-            Object right = parseUnary();
+            if (operator == null) return evaluate ? left : Boolean.FALSE;
+            Object right = parseUnary(evaluate);
+            if (!evaluate) return Boolean.FALSE;
             // Match JavaScript null/undefined equality and relational semantics without
             // coercing arbitrary game objects or executing scripts.
             if (left == null || right == null) {
@@ -110,17 +114,20 @@ public final class PassiveEffectConditionEvaluator {
             };
         }
 
-        private Object parseUnary() {
-            if (consume("!")) return !truthy(parseUnary());
+        private Object parseUnary(boolean evaluate) {
+            if (consume("!")) {
+                Object value = parseUnary(evaluate);
+                return evaluate && !truthy(value);
+            }
             if (consume("(")) {
-                Object value = parseExpression();
+                Object value = parseExpression(evaluate);
                 if (!consume(")")) throw error("Expected ')'");
                 return value;
             }
-            return parseValue();
+            return parseValue(evaluate);
         }
 
-        private Object parseValue() {
+        private Object parseValue(boolean evaluate) {
             skipWhitespace();
             if (atEnd()) throw error("Expected a value");
 
@@ -138,6 +145,7 @@ public final class PassiveEffectConditionEvaluator {
 
             IncludesCall includes = IncludesCall.parse(token);
             if (includes != null) {
+                if (!evaluate) return Boolean.FALSE;
                 Object target = resolve(includes.path());
                 if (target == null) return false;
                 if (target instanceof CharSequence sequence) {
@@ -148,7 +156,7 @@ public final class PassiveEffectConditionEvaluator {
                 }
                 return false;
             }
-            return resolve(token);
+            return evaluate ? resolve(token) : null;
         }
 
         private Object resolve(String path) {

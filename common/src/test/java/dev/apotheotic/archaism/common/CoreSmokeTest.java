@@ -139,6 +139,20 @@ public final class CoreSmokeTest {
                 "player.getDynamicProperty('arena:uninitialized') >= 1", pathName -> null)) {
             throw new AssertionError("An uninitialized Bedrock dynamic property must compare false");
         }
+
+        // JavaScript logical operators short-circuit; skipped paths must not be resolved.
+        SourceValueResolver forbiddenLookup = pathName -> {
+            throw new AssertionError("Short-circuited condition resolved path: " + pathName);
+        };
+        if (PassiveEffectConditionEvaluator.evaluate("false && player.hasTag('never')", forbiddenLookup)) {
+            throw new AssertionError("false && expression must short-circuit to false");
+        }
+        if (!PassiveEffectConditionEvaluator.evaluate("true || player.hasTag('never')", forbiddenLookup)) {
+            throw new AssertionError("true || expression must short-circuit to true");
+        }
+        if (!PassiveEffectConditionEvaluator.evaluate("true && (false || true)", forbiddenLookup)) {
+            throw new AssertionError("Nested logical expression evaluation failed");
+        }
         for (PassiveEffectRule rule : GeneratedPassiveEffectCatalog.RULES) {
             PassiveEffectConditionEvaluator.evaluate(rule.conditionExpression(), pathName -> {
                 if (sourceSnapshot.containsKey(pathName)) return sourceSnapshot.get(pathName);
