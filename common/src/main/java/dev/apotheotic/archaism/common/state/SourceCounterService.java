@@ -142,6 +142,7 @@ public final class SourceCounterService {
             boolean wearingNightMask,
             boolean sleeping,
             boolean isNight,
+            boolean sourceIntervalTick,
             ConsumerTagAccess tags
     ) {
         if (!wearingNightMask) {
@@ -158,7 +159,7 @@ public final class SourceCounterService {
             tags.remove("arena:night_counted");
             return store.getInt(NIGHT_COUNTER, 0);
         }
-        if (!runtimeTags.contains("arena:night_counted")) {
+        if (sourceIntervalTick && !runtimeTags.contains("arena:night_counted")) {
             tags.add("arena:night_counted");
             return store.increment(NIGHT_COUNTER);
         }
