@@ -307,7 +307,7 @@ final class FabricPassiveEffects {
             if (speed != null) victim.addStatusEffect(new StatusEffectInstance(speed, 120, 1, false, false, true));
         }
         if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
-                && !abilities.applyEndOfTimeSlow()) return;
+                && !abilities.applyEndOfTimeSlow() && !abilities.applySculkBeltAura()) return;
         for (LivingEntity nearby : victim.getWorld().getEntitiesByClass(
                 LivingEntity.class, victim.getBoundingBox().expand(5.0D),
                 target -> target != victim && !(target instanceof Npc)
@@ -319,6 +319,22 @@ final class FabricPassiveEffects {
             }
             if (abilities.applyEndOfTimeSlow()) {
                 nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 80, 1, false, true, true));
+            }
+            if (abilities.applySculkBeltAura()) {
+                boolean isPlayer = nearby instanceof ServerPlayerEntity;
+                boolean isTamed = nearby instanceof TameableEntity tameable && tameable.isTamed();
+                boolean isMonster = nearby.getType().getSpawnGroup() == SpawnGroup.MONSTER;
+                if (isPlayer || isTamed) {
+                    nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 150, 0, false, true, true));
+                }
+                if (nearby instanceof ServerPlayerEntity nearbyPlayer) {
+                    nearbyPlayer.addExperience(-20);
+                    victim.addExperience(-20);
+                }
+                if (isMonster) {
+                    nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 200, 0, false, true, true));
+                    nearby.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 200, 0, false, true, true));
+                }
             }
         }
     }
