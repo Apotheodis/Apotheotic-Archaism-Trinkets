@@ -7,7 +7,8 @@
   "authors": ["Apotheodis"],
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.apotheotic.archaism.fabric.ArchaismTrinketsFabric"]
+    "main": ["dev.apotheotic.archaism.fabric.ArchaismTrinketsFabric"],
+    "client": ["dev.apotheotic.archaism.fabric.ArchaismTrinketsFabricClient"]
   },
   "depends": {
     "fabricloader": ">=0.16.14",
