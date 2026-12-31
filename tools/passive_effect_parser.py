@@ -192,7 +192,8 @@ def _strip_js_comments(source: str) -> str:
 
 
 def extract_passive_effects(source: str, source_script: str) -> list[dict[str, Any]]:
-    source = _strip_js_comments(source)\n    function_start = source.find("export function getPassiveEffects")
+    source = _strip_js_comments(source)
+    function_start = source.find("export function getPassiveEffects")
     if function_start < 0:
         raise ValueError(f"getPassiveEffects export not found in {source_script}")
     return_start = source.find("return {", function_start)
