@@ -43,12 +43,19 @@ public final class AccessoryEffectService {
         return Set.copyOf(ownerKeys);
     }
 
+    private static final Map<String, String> SOURCE_ONLY_COMBAT_ITEMS = Map.of(
+            "archaism_trinkets:hemlock_gauntlets", "arena:hemlock_gauntlets",
+            "archaism_trinkets:ornament_boots", "arena:ornament_boots"
+    );
+
     /** Resolves a Java item registry ID to its original Bedrock item ID when mapped. */
     public static String resolveSourceIdentifier(AccessoryRegistry registry, String javaItemIdentifier) {
         if (javaItemIdentifier == null || javaItemIdentifier.isBlank()) return javaItemIdentifier;
-        return registry.findByJavaIdentifier(javaItemIdentifier)
-                .map(AccessoryDefinition::sourceIdentifier)
-                .orElse(javaItemIdentifier);
+        if (registry != null) {
+            AccessoryDefinition definition = registry.findByJavaIdentifier(javaItemIdentifier).orElse(null);
+            if (definition != null) return definition.sourceIdentifier();
+        }
+        return SOURCE_ONLY_COMBAT_ITEMS.getOrDefault(javaItemIdentifier, javaItemIdentifier);
     }
 
     /** Resolves equipped Java item IDs to source definitions, rejecting invalid slot mappings. */
