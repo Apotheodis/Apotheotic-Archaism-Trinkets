@@ -245,7 +245,7 @@ final class FabricPassiveEffects {
             StatusEffect effect = Registries.STATUS_EFFECT.get(id);
             if (effect == null) continue;
             attacker.addStatusEffect(new StatusEffectInstance(effect, active.durationTicks(),
-                    Math.max(0, active.amplifierLevel() - 1), false, true, true));
+                    Math.max(0, active.amplifierLevel() - 1), false, false, true));
         }
     }
     private static void applyReflectiveSpikes(ServerPlayerEntity victim, net.minecraft.entity.LivingEntity attacker) {

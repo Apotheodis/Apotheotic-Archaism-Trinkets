@@ -113,9 +113,9 @@ final class NeoForgePassiveEffects {
     private static void applyOffensiveStatusEffects(ServerPlayer attacker, LivingEntity target,
                                                         SourceCounterService.OffensiveHitOutcome outcome) {
         if (attacker == target) return;
-        if (outcome.demonMask()) target.setSecondsOnFire(10);
-        if (outcome.tripleEdged()) target.setSecondsOnFire(4);
-        else if (outcome.doubleEdged()) target.setSecondsOnFire(2);
+        if (outcome.demonMask()) target.igniteForSeconds(10.0F);
+        if (outcome.tripleEdged()) target.igniteForSeconds(4.0F);
+        else if (outcome.doubleEdged()) target.igniteForSeconds(2.0F);
         if (outcome.cherrySword()) {
             for (TamableAnimal ally : attacker.serverLevel().getEntitiesOfClass(
                     TamableAnimal.class, attacker.getBoundingBox().inflate(4.0), TamableAnimal::isTame)) {
@@ -429,7 +429,7 @@ final class NeoForgePassiveEffects {
                     ? ownership.effectId() : "minecraft:" + ownership.effectId();
             ResourceLocation id = ResourceLocation.tryParse(namespaced);
             if (id != null) {
-                MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
+                Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
                 if (effect != null) {
                     MobEffectInstance current = player.getEffect(effect);
                     if (current != null && current.getDuration() == -1

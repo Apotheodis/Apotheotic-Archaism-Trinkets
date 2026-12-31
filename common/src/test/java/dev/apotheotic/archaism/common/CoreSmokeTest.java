@@ -5,6 +5,7 @@ import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedActiveEffectCatalog;
+import dev.apotheotic.archaism.common.generated.GeneratedRetaliatoryEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedItemProfiles;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
@@ -72,6 +73,10 @@ public final class CoreSmokeTest {
         if (GeneratedActiveEffectCatalog.RULES.size() != 96
                 || GeneratedActiveEffectCatalog.RULES.stream().map(ActiveEffectRule::ownerKey).distinct().count() != 85) {
             throw new AssertionError("Source active-effect catalog coverage changed");
+        }
+        if (GeneratedRetaliatoryEffectCatalog.RULES.size() != 7
+                || GeneratedRetaliatoryEffectCatalog.RULES.stream().map(ActiveEffectRule::ownerKey).distinct().count() != 7) {
+            throw new AssertionError("Source retaliatory-effect catalog coverage changed");
         }
         if (GeneratedPassiveEffectCatalog.RULES.stream().anyMatch(rule -> rule.ownerKey().contains("//"))) {
             throw new AssertionError("JavaScript comments were incorrectly parsed as passive owner keys");

@@ -159,7 +159,7 @@ final class ForgePassiveEffects {
             MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(id);
             if (effect == null) continue;
             attacker.addEffect(new MobEffectInstance(effect, active.durationTicks(),
-                    Math.max(0, active.amplifierLevel() - 1), false, true, true));
+                    Math.max(0, active.amplifierLevel() - 1), false, false, true));
         }
     }
     private static void applyReflectiveSpikes(ServerPlayer victim, net.minecraft.world.entity.LivingEntity attacker) {
