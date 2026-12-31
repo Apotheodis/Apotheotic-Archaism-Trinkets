@@ -129,7 +129,6 @@ final class FabricPassiveEffects {
     private static void recordPlayerKill(ServerPlayerEntity player) {
         Set<String> owners = activeOwnerKeys(player);
         String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
-        SourceCounterService.onPlayerHit(dynamicStore(player), owners);
         SourceCounterService.onPlayerKill(
                 dynamicStore(player), owners,
                 mainHandId.equals("arena:fallen_scythe"),
