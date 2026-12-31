@@ -14,6 +14,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -56,7 +58,10 @@ final class ForgePassiveEffects {
                 && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
             applyReflectiveSpikes(victim, attacker);
         }
-        if (event.getSource().getEntity() instanceof ServerPlayer attacker) recordPlayerHit(attacker);
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
+            SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
+            applyOffensiveStatusEffects(attacker, target, outcome);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
@@ -72,6 +77,20 @@ final class ForgePassiveEffects {
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player) recordBlockBreak(player);
+    }
+
+    private static void applyOffensiveStatusEffects(ServerPlayer attacker, LivingEntity target,
+                                                        SourceCounterService.OffensiveHitOutcome outcome) {
+        if (attacker == target) return;
+        if (outcome.demonMask()) target.setSecondsOnFire(10);
+        if (outcome.tripleEdged()) target.setSecondsOnFire(4);
+        else if (outcome.doubleEdged()) target.setSecondsOnFire(2);
+        if (outcome.cherrySword()) {
+            for (TamableAnimal ally : attacker.serverLevel().getEntitiesOfClass(
+                    TamableAnimal.class, attacker.getBoundingBox().inflate(4.0), TamableAnimal::isTame)) {
+                ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 180, 0));
+            }
+        }
     }
 
     private static SourceCounterService.OffensiveHitOutcome recordPlayerHit(ServerPlayer player) {
