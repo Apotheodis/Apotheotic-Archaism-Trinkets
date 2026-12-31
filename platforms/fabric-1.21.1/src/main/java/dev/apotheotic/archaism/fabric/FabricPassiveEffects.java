@@ -124,14 +124,13 @@ final class FabricPassiveEffects {
     private static void performDash(ServerPlayerEntity player) {
         if ( player.isRemoved() || !player.isAlive()) return;
         Vec3d velocity = player.getVelocity();
-        Vec3d look = player.getRotationVec(1.0F);
         SourceDynamicPropertyStore movementState = dynamicStore(player);
         int usedDashes = Math.max(0, movementState.getInt(DASH_USES_KEY, 0));
         boolean falling = !player.isOnGround() && velocity.y < -0.08D;
         boolean cursed = player.getCommandTags().contains("arena:cursed_active");
         DashImpulseCalculator.Result dash = DashImpulseCalculator.resolve(
                 activeOwnerKeys(player), usedDashes, falling, cursed,
-                velocity.x, velocity.z, look.x, look.z);
+                velocity.x, velocity.z);
         if (!dash.allowed()) return;
         player.addVelocity(dash.impulseX(), dash.impulseY(), dash.impulseZ());
         player.velocityModified = true;
