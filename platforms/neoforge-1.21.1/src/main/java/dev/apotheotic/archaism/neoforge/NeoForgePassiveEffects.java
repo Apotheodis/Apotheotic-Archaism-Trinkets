@@ -21,6 +21,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
@@ -36,6 +39,67 @@ final class NeoForgePassiveEffects {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (Math.floorMod(player.serverLevel().getGameTime(), UPDATE_INTERVAL_TICKS) != 0) return;
         updatePlayer(player);
+    }
+
+    static void onLivingDamage(LivingDamageEvent.Post event) {
+        if (event.getHealthDamage() <= 0) return;
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            SourceCounterService.onPlayerHit(dynamicStore(attacker), activeOwnerKeys(attacker));
+        }
+    }
+
+    static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer victim) {
+            SourceCounterService.onPlayerDeath(dynamicStore(victim));
+        }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            recordPlayerKill(attacker);
+        }
+    }
+
+    static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (event.isCanceled()) return;
+        if (event.getPlayer() instanceof ServerPlayer player) recordBlockBreak(player);
+    }
+
+    private static void recordPlayerKill(ServerPlayer player) {
+        Set<String> owners = activeOwnerKeys(player);
+        String mainHandId = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
+        SourceCounterService.onPlayerKill(
+                dynamicStore(player), owners, mainHandId.equals("arena:fallen_scythe"),
+                player.level().getGameTime());
+    }
+
+    private static void recordBlockBreak(ServerPlayer player) {
+        Set<String> owners = activeOwnerKeys(player);
+        TaggedSourceDynamicPropertyStore store = dynamicStore(player);
+        long gameTime = player.level().getGameTime();
+        if (owners.contains("arena:tool_belt_body") && SourceCounterService.onBlockBroken(store, gameTime)) {
+            repairEquippedEquipment(player);
+        }
+        SourceCounterService.onMomentumBlockBroken(store, owners, gameTime);
+    }
+
+    private static TaggedSourceDynamicPropertyStore dynamicStore(ServerPlayer player) {
+        return new TaggedSourceDynamicPropertyStore(player::getTags, player::addTag, player::removeTag);
+    }
+
+    private static Set<String> activeOwnerKeys(ServerPlayer player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.getCurios().forEach((slotId, stacksHandler) -> {
+                    if (!slotId.startsWith("archaism_")) return;
+                    var stacks = stacksHandler.getStacks();
+                    for (int index = 0; index < stacks.getSlots(); index++) {
+                        ItemStack stack = stacks.getStackInSlot(index);
+                        if (stack.isEmpty()) continue;
+                        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                        equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, slotId));
+                    }
+                })
+        );
+        Set<String> runtime = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
+        return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
     }
 
     private static void updatePlayer(ServerPlayer player) {
