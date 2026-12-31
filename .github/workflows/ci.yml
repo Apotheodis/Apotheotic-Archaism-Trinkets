@@ -30,7 +30,7 @@ jobs:
         run: python tools/generate_full_catalog.py
       - name: Build and smoke-test shared core
         run: |
-          gradle --no-daemon -p common build smokeTest
+          gradle --no-daemon build :common:smokeTest
 
   platform-builds:
     runs-on: ubuntu-latest
