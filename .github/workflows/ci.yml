@@ -8,6 +8,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   common-core:
     runs-on: ubuntu-latest
@@ -22,8 +25,39 @@ jobs:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
-      - name: Verify generated accessory registry
-        run: python tools/generate_accessory_catalog.py
-      - name: Build shared core
-        run: gradle build smokeTest
+          gradle-version: '8.14.3'
+      - name: Generate full multi-pack catalog
+        run: python tools/generate_full_catalog.py
+      - name: Build and smoke-test shared core
+        run: |
+          gradle --no-daemon -p common build smokeTest
+
+  platform-builds:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: platforms/forge-1.20.1
+            java-version: '17'
+          - platform: platforms/fabric-1.20.1
+            java-version: '17'
+          - platform: platforms/neoforge-1.21.1
+            java-version: '21'
+          - platform: platforms/fabric-1.21.1
+            java-version: '21'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java-version }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build platform jar
+        working-directory: ${{ matrix.platform }}
+        run: gradle --no-daemon build
