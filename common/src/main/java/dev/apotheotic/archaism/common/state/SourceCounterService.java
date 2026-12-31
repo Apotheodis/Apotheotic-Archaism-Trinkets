@@ -19,6 +19,7 @@ public final class SourceCounterService {
     public static final String MOMENTUM_RESET_AT = "archaism:momentum_reset_at";
 
     private static final int BELT_RESET_DELAY_TICKS = 240;
+    private static final String BELT_RESET_AT = "archaism:belt_reset_at";
     private static final int CHERRY_RESET_DELAY_TICKS = 1800;
     private static final int MOMENTUM_RESET_DELAY_TICKS = 80;
 
@@ -132,7 +133,18 @@ public final class SourceCounterService {
         }
         int count = store.increment(BELT_BREAKER);
         store.setNumber("archaism:belt_last_break_tick", gameTime);
+        store.setNumber(BELT_RESET_AT, gameTime + BELT_RESET_DELAY_TICKS);
         return count >= 63;
+    }
+
+    /** Resets the belt-break streak after the source's 240-tick idle timeout. */
+    public static boolean expireBeltBreakerCounter(SourceDynamicPropertyStore store, long gameTime) {
+        double resetAt = store.getNumber(BELT_RESET_AT, -1);
+        if (resetAt < 0 || gameTime < resetAt) return false;
+        store.setInt(BELT_BREAKER, 0);
+        store.remove(BELT_RESET_AT);
+        store.remove("archaism:belt_last_break_tick");
+        return true;
     }
 
     /** Called when the Night's Devouring Mask is worn; increments only once each night. */
