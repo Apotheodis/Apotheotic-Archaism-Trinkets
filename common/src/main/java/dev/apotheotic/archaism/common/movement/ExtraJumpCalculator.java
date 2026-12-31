@@ -140,7 +140,7 @@ public final class ExtraJumpCalculator {
     }
 
     public enum AbilityType { DASH, JUMP }
-    public enum Denial { NONE, CURSED, NOT_FALLING, NO_USES_REMAINING }
+    public enum Denial { NONE, CURSED, NOT_FALLING, NO_USES_REMAINING, NO_DIRECTION }
 
     public record AbilityConfig(String ownerKey, AbilityType type, int maxUses,
                                 double verticalKnockback, double horizontalScale) {
