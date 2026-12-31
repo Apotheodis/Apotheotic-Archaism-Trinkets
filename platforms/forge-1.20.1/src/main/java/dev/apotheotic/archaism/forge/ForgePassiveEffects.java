@@ -35,6 +35,7 @@ import java.util.Set;
 /** Server-authoritative adapter from Curios 5.14 to the common source effect engine. */
 final class ForgePassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
+    private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
@@ -47,10 +48,12 @@ final class ForgePassiveEffects {
 
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
     public static void onLivingDamage(LivingDamageEvent event) {
-        if (event.getAmount() <= 0) return;
-        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-            recordPlayerHit(attacker);
+        if (event.getAmount() <= 0 || APPLYING_SPIKES.get()) return;
+        if (event.getEntity() instanceof ServerPlayer victim
+                && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
+            applyReflectiveSpikes(victim, attacker);
         }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) recordPlayerHit(attacker);
     }
 
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
@@ -86,6 +89,19 @@ final class ForgePassiveEffects {
         SourceCounterService.onPlayerKill(
                 dynamicStore(player), owners, mainHandId.equals(SourceCounterService.FALLEN_SCYTHE_JAVA_ITEM_ID),
                 player.level().getGameTime());
+    }
+
+    private static void applyReflectiveSpikes(ServerPlayer victim, net.minecraft.world.entity.LivingEntity attacker) {
+        if (attacker == victim) return;
+        int spikesDamage = SourceCounterService.onPlayerDamaged(
+                dynamicStore(victim), activeOwnerKeys(victim), true);
+        if (spikesDamage <= 0) return;
+        APPLYING_SPIKES.set(true);
+        try {
+            attacker.hurt(victim.damageSources().playerAttack(victim), spikesDamage);
+        } finally {
+            APPLYING_SPIKES.set(false);
+        }
     }
 
     private static void recordBlockBreak(ServerPlayer player) {
