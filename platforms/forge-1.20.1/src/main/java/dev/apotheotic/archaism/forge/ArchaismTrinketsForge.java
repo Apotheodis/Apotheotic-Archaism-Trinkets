@@ -3,6 +3,7 @@ package dev.apotheotic.archaism.forge;
 import dev.apotheotic.archaism.common.generated.GeneratedAccessoryIds;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
@@ -25,6 +26,7 @@ public final class ArchaismTrinketsForge {
     public ArchaismTrinketsForge() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(modBus);
+        MinecraftForge.EVENT_BUS.register(new ForgePassiveEffects());
         LOGGER.info("Registered {} Archaism item entries.", GeneratedAccessoryIds.LOCAL_ITEM_PATHS.size());
     }
 }
