@@ -191,6 +191,15 @@ public final class SourceCounterService {
         return true;
     }
 
+    /** Preserve fractional Bedrock XP awards until they accumulate to whole Java XP points. */
+    public static int accrueExperienceBonus(SourceDynamicPropertyStore store, double bonus) {
+        if (!Double.isFinite(bonus) || bonus <= 0.0D) return 0;
+        double total = Math.max(0.0D, store.getNumber("archaism:xp_bonus_remainder", 0.0D)) + bonus;
+        int wholePoints = (int) Math.min(Integer.MAX_VALUE, Math.floor(total + 1.0e-9D));
+        store.setNumber("archaism:xp_bonus_remainder", total - wholePoints);
+        return wholePoints;
+    }
+
     /** Activates the source Bloodbound Emblem's 60-tick runtime owner tag. */
     public static void activateBloodEmblem(
             SourceDynamicPropertyStore store,
