@@ -104,12 +104,12 @@ final class FabricPassiveEffects {
     }
 
     private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
             @Override public void add(String tag) { player.addCommandTag(tag); }
             @Override public void remove(String tag) { player.removeCommandTag(tag); }
         });
 
-        SourceDynamicPropertyStore dynamic = dynamicStore(player);
         SourceCounterService.expireTimedCounters(dynamic, gameTime);
         SourceCounterService.expireMomentumCounter(dynamic, gameTime);
         SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
