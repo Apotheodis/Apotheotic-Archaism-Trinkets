@@ -474,7 +474,7 @@ def main() -> int:
             )
         retaliatory_lines.extend(["    );", "}", ""])
         RETALIATORY_JAVA.parent.mkdir(parents=True, exist_ok=True)
-        RETALIATORY_JAVA.write_text("\\n".join(retaliatory_lines), encoding="utf-8")
+        RETALIATORY_JAVA.write_text("\n".join(retaliatory_lines), encoding="utf-8")
 
         immunity_lines = [
             "package dev.apotheotic.archaism.common.generated;", "",
