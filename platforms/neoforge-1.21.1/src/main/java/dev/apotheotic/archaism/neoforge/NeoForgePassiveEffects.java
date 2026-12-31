@@ -26,6 +26,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -64,7 +65,7 @@ final class NeoForgePassiveEffects {
         if (event.getNewDamage() <= 0 || APPLYING_SPIKES.get()) return;
         if (event.getEntity() instanceof ServerPlayer victim
                 && !victim.getTags().contains("arena:cursed_active")) {
-            applyVictimHitEffects(victim);
+            applyVictimHitEffects(victim, event.getSource().getEntity() != null);
             if (event.getSource().getEntity() instanceof LivingEntity attacker) {
                 applyReflectiveSpikes(victim, attacker, event.getNewDamage(),
                         event.getSource().getDirectEntity() == attacker
@@ -199,14 +200,27 @@ final class NeoForgePassiveEffects {
     }
 
     /** Source-backed retaliation effects granted by accessories on the victim. */
-    private static void applyVictimHitEffects(ServerPlayer victim) {
+    private static void applyVictimHitEffects(ServerPlayer victim, boolean attackerPresent) {
         VictimHitAbilityCalculator.Outcome abilities =
-                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim));
-        if (!abilities.grantSpeedToVictim()) return;
-        ResourceLocation id = ResourceLocation.tryParse("minecraft:speed");
-        Holder<MobEffect> speed = id == null ? null : BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
-        if (speed != null) {
-            victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
+                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim), attackerPresent);
+        if (abilities.grantSpeedToVictim()) {
+            Holder<MobEffect> speed = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.withDefaultNamespace("speed")).orElse(null);
+            if (speed != null) victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
+        }
+        if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
+                && !abilities.applyEndOfTimeSlow()) return;
+        for (LivingEntity nearby : victim.serverLevel().getEntitiesOfClass(
+                LivingEntity.class, victim.getBoundingBox().inflate(5.0D),
+                target -> target != victim && !(target instanceof AbstractVillager)
+                            && target.distanceToSqr(victim) >= 1.0D
+                            && target.distanceToSqr(victim) <= 25.0D)) {
+            if (abilities.igniteNearbyEntities()) nearby.igniteForSeconds(4.0F);
+            if (abilities.applyFrozenShieldSlow()) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 180, 1, false, true, true));
+            }
+            if (abilities.applyEndOfTimeSlow()) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1, false, true, true));
+            }
         }
     }
 
