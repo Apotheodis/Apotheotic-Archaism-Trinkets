@@ -61,6 +61,48 @@ public final class ExtraJumpCalculator {
         return List.copyOf(sequence);
     }
 
+    /** Builds an ordered, independent use sequence for one input channel. */
+    public static List<AbilityUse> buildSequence(Set<String> activeOwnerKeys, AbilityType type) {
+        if (type == null) throw new IllegalArgumentException("type cannot be null");
+        return buildSequence(activeOwnerKeys).stream()
+                .filter(use -> use.type() == type)
+                .toList();
+    }
+
+    /** Resolves a dash-key press. Dash charges are independent from extra jumps. */
+    public static Attempt resolveDash(Set<String> activeOwnerKeys, int usedDashes,
+                                      boolean falling, boolean cursedActive,
+                                      double velocityX, double velocityZ) {
+        return resolveTyped(activeOwnerKeys, AbilityType.DASH, usedDashes, falling,
+                cursedActive, velocityX, velocityZ);
+    }
+
+    /** Resolves an ordinary jump-button press. Jump charges are independent from dashes. */
+    public static Attempt resolveExtraJump(Set<String> activeOwnerKeys, int usedJumps,
+                                           boolean falling, boolean cursedActive,
+                                           double velocityX, double velocityZ) {
+        return resolveTyped(activeOwnerKeys, AbilityType.JUMP, usedJumps, falling,
+                cursedActive, velocityX, velocityZ);
+    }
+
+    private static Attempt resolveTyped(Set<String> activeOwnerKeys, AbilityType type, int usedCount,
+                                        boolean falling, boolean cursedActive,
+                                        double velocityX, double velocityZ) {
+        if (usedCount < 0) throw new IllegalArgumentException("usedCount cannot be negative");
+        if (!Double.isFinite(velocityX) || !Double.isFinite(velocityZ)) {
+            throw new IllegalArgumentException("velocity must be finite");
+        }
+        if (cursedActive) return Attempt.denied(Denial.CURSED);
+        if (!falling) return Attempt.denied(Denial.NOT_FALLING);
+        List<AbilityUse> sequence = buildSequence(activeOwnerKeys, type);
+        if (usedCount >= sequence.size()) return Attempt.denied(Denial.NO_USES_REMAINING);
+        AbilityUse use = sequence.get(usedCount);
+        double horizontalSpeed = Math.sqrt(velocityX * velocityX + velocityZ * velocityZ);
+        return new Attempt(true, Denial.NONE, use,
+                use.horizontalScale() * horizontalSpeed,
+                use.verticalKnockback(), usedCount + 1);
+    }
+
     /**
      * Resolves one airborne jump-button press. The server should call this only
      * after validating the player and then persist nextUsedCount.
