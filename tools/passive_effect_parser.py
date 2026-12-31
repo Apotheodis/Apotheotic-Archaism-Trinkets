@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Conservatively extract Bedrock passive-effect rules without evaluating JS."""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+
+def _matching(text: str, start: int, opener: str, closer: str) -> int:
+    depth = 0
+    quote = None
+    escaped = False
+    line_comment = False
+    block_comment = False
+    index = start
+    while index < len(text):
+        char = text[index]
+        next_char = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            index += 1
+            continue
+        if block_comment:
+            if char == "*" and next_char == "/":
+                block_comment = False
+                index += 2
+            else:
+                index += 1
+            continue
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            index += 1
+            continue
+        if char == "/" and next_char == "/":
+            line_comment = True
+            index += 2
+            continue
+        if char == "/" and next_char == "*":
+            block_comment = True
+            index += 2
+            continue
+        if char in "'\"":
+            quote = char
+        elif char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    raise ValueError("Unbalanced JavaScript source while extracting passive effects")
+
+
+def _split_top_level(text: str, separator: str = ",") -> list[str]:
+    parts: list[str] = []
+    stack: list[str] = []
+    pairs = {"{": "}", "[": "]", "(": ")"}
+    quote = None
+    escaped = False
+    line_comment = False
+    block_comment = False
+    start = 0
+    index = 0
+    while index < len(text):
+        char = text[index]
+        next_char = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            index += 1
+            continue
+        if block_comment:
+            if char == "*" and next_char == "/":
+                block_comment = False
+                index += 2
+            else:
+                index += 1
+            continue
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            index += 1
+            continue
+        if char == "/" and next_char == "/":
+            line_comment = True
+            index += 2
+            continue
+        if char == "/" and next_char == "*":
+            block_comment = True
+            index += 2
+            continue
+        if char in "'\"":
+            quote = char
+        elif char in pairs:
+            stack.append(pairs[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+        elif char == separator and not stack:
+            part = text[start:index].strip()
+            if part:
+                parts.append(part)
+            start = index + 1
+        index += 1
+    tail = text[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _unquote(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] in "'\"" and value[-1] == value[0]:
+        return value[1:-1]
+    return value
+
+
+def _parse_properties(object_source: str) -> dict[str, str]:
+    source = object_source.strip()
+    if not source.startswith("{"):
+        raise ValueError("Expected JavaScript object literal")
+    source = source[1:_matching(source, 0, "{", "}")]
+    properties: dict[str, str] = {}
+    for part in _split_top_level(source):
+        pair = _split_top_level(part, ":")
+        if len(pair) >= 2:
+            properties[_unquote(pair[0])] = ":".join(pair[1:]).strip()
+    return properties
+
+
+def _numeric_literal(value: str, field: str) -> int:
+    value = value.strip()
+    if not re.fullmatch(r"\d+", value):
+        raise ValueError(f"Unsupported {field} literal in source passive effect: {value}")
+    return int(value)
+
+
+def extract_passive_effects(source: str, source_script: str) -> list[dict[str, Any]]:
+    function_start = source.find("export function getPassiveEffects")
+    if function_start < 0:
+        raise ValueError(f"getPassiveEffects export not found in {source_script}")
+    return_start = source.find("return {", function_start)
+    if return_start < 0:
+        raise ValueError(f"getPassiveEffects return object not found in {source_script}")
+    object_start = return_start + len("return ")
+    object_end = _matching(source, object_start, "{", "}")
+    object_body = source[object_start + 1:object_end]
+
+    rules: list[dict[str, Any]] = []
+    for entry in _split_top_level(object_body):
+        pair = _split_top_level(entry, ":")
+        if len(pair) < 2:
+            continue
+        owner_key = _unquote(pair[0])
+        value = ":".join(pair[1:]).strip()
+        if not value.startswith("["):
+            continue
+        array_end = _matching(value, 0, "[", "]")
+        for effect_object in _split_top_level(value[1:array_end]):
+            if not effect_object.startswith("{"):
+                continue
+            props = _parse_properties(effect_object)
+            if "effect" not in props:
+                continue
+            rules.append({
+                "owner_key": owner_key,
+                "effect_id": _unquote(props["effect"]),
+                "amplifier_level": _numeric_literal(props.get("level", "1"), "level"),
+                "duration_ticks": _numeric_literal(props.get("effectTime", "20"), "effectTime"),
+                "condition_expression": props.get("condition", "true").strip(),
+                "source_script": source_script,
+            })
+    return rules
