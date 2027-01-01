@@ -12,6 +12,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -458,6 +459,22 @@ public final class CoreSmokeTest {
                         1.0D, 0.0D, 0, 1).isEmpty()) {
             throw new AssertionError("Forward Teleport candidate stepping and invalid-input handling changed");
         }
+        Set<String> deathBookOwners = Set.of(StaffAbilityCalculator.SPELL_DEAD_TELEPORT_OWNER);
+        List<StaffAbilityCalculator.Mode> deathBookModes = StaffAbilityCalculator.availableModes(deathBookOwners);
+        if (deathBookModes.size() != 2
+                || deathBookModes.get(0).sourceModeId() != 14
+                || !deathBookModes.get(0).abilityId().equals("dead_teleport")
+                || deathBookModes.get(0).baseCooldownTicks() != 1200
+                || deathBookModes.get(0).delayTicks() != 16
+                || deathBookModes.get(1).sourceModeId() != 15
+                || !deathBookModes.get(1).abilityId().equals("spawn_teleport")
+                || deathBookModes.get(1).baseCooldownTicks() != 1200
+                || deathBookModes.get(1).delayTicks() != 16
+                || StaffAbilityCalculator.modeBySourceId(14) == null
+                || StaffAbilityCalculator.modeBySourceId(15) == null) {
+            throw new AssertionError("Last Death/Spawn Teleport gates, source IDs, cooldowns or delays changed");
+        }
+
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
                 Set.of("arena:celestial_emblem_amulet", "arena:haunted_ring_ring",
                         "arena:summoner_wand_amulet", "arena:overflowing_core_charm"),
