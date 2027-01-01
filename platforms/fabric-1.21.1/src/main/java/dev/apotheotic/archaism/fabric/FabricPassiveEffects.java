@@ -531,6 +531,74 @@ final class FabricPassiveEffects {
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
+    private static List<LivingEntity> staffAuraTargets(ServerPlayerEntity player) {
+        Box bounds = player.getBoundingBox().expand(
+                dev.apotheotic.archaism.common.combat.StaffAuraCalculator.MAXIMUM_AURA_DISTANCE);
+        return player.getWorld().getEntitiesByClass(LivingEntity.class, bounds,
+                target -> target != player
+                        && !(target instanceof net.minecraft.entity.decoration.ArmorStandEntity)
+                        && dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                                .isWithinAura(target.squaredDistanceTo(player)));
+    }
+
+    private static boolean isStaffTargetTamed(LivingEntity target) {
+        return (target instanceof net.minecraft.entity.passive.TameableEntity tameable && tameable.isTamed())
+                || (target instanceof net.minecraft.entity.passive.AbstractHorseEntity horse && horse.isTame());
+    }
+
+    private static void executeStaffLifesteal(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        float initialHealth = player.getHealth();
+        float maximumHealth = player.getMaxHealth();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+
+        int eligibleTargets = 0;
+        for (LivingEntity target : targets) {
+            if (isStaffTargetTamed(target)) continue;
+            target.damage(player.getDamageSources().magic(),
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.LIFESTEAL_DAMAGE);
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.CRIT,
+                    target.getX(), target.getY() + 1.0D, target.getZ(), 5, 0.15D, 0.25D, 0.15D, 0.02D);
+            eligibleTargets++;
+        }
+        player.heal(dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                .calculateHealingAmount(initialHealth, maximumHealth, eligibleTargets));
+    }
+
+    private static void executeStaffAreaFangs(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+
+        for (LivingEntity target : targets) {
+            if (isStaffTargetTamed(target)) continue;
+            double x = target.getX();
+            double z = target.getZ();
+            double rayStartY = dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                    .fangRayStartY(target.getY());
+            var hit = world.raycast(new net.minecraft.world.RaycastContext(
+                    new Vec3d(x, rayStartY, z),
+                    new Vec3d(x, world.getBottomY() - 1.0D, z),
+                    net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
+                    net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+            if (hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS) continue;
+            double fangX = Math.floor(hit.getPos().x) + 0.5D;
+            double fangZ = Math.floor(hit.getPos().z) + 0.5D;
+            var fang = new net.minecraft.entity.mob.EvokerFangsEntity(
+                    world, fangX, hit.getPos().y, fangZ, 0.0F, 0, player);
+            world.spawnEntity(fang);
+        }
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -553,6 +621,15 @@ final class FabricPassiveEffects {
         if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
                 || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
             spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.LIFESTEAL) {
+            executeStaffLifesteal(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.AREA_FANGS) {
+            executeStaffAreaFangs(player);
             return;
         }
 

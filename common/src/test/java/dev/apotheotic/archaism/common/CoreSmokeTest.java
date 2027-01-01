@@ -8,6 +8,7 @@ import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAuraCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
@@ -473,6 +474,42 @@ public final class CoreSmokeTest {
                 || StaffAbilityCalculator.modeBySourceId(14) == null
                 || StaffAbilityCalculator.modeBySourceId(15) == null) {
             throw new AssertionError("Last Death/Spawn Teleport gates, source IDs, cooldowns or delays changed");
+        }
+
+        Set<String> lifestealBookOwners = Set.of(StaffAbilityCalculator.SPELL_LIFESTEAL_OWNER);
+        List<StaffAbilityCalculator.Mode> lifestealModes = StaffAbilityCalculator.availableModes(lifestealBookOwners);
+        Set<String> evocationBookOwners = Set.of(StaffAbilityCalculator.SPELL_EVOCATION_OWNER);
+        List<StaffAbilityCalculator.Mode> evocationModes = StaffAbilityCalculator.availableModes(evocationBookOwners);
+        if (lifestealModes.size() != 1
+                || lifestealModes.get(0).sourceModeId() != 16
+                || !lifestealModes.get(0).abilityId().equals("lifesteal")
+                || lifestealModes.get(0).baseCooldownTicks() != 1600
+                || lifestealModes.get(0).delayTicks() != 16
+                || evocationModes.size() != 1
+                || evocationModes.get(0).sourceModeId() != 17
+                || !evocationModes.get(0).abilityId().equals("evocation")
+                || evocationModes.get(0).baseCooldownTicks() != 300
+                || evocationModes.get(0).delayTicks() != 15
+                || StaffAbilityCalculator.modeBySourceId(16) != lifestealModes.get(0)
+                || StaffAbilityCalculator.modeBySourceId(17) != evocationModes.get(0)
+                || !StaffAbilityCalculator.availableModes(Set.of()).isEmpty()) {
+            throw new AssertionError("Lifesteal and Area Evocation gates, source IDs, cooldowns or delays changed");
+        }
+        if (!StaffAuraCalculator.isWithinAura(1.0D)
+                || !StaffAuraCalculator.isWithinAura(49.0D)
+                || StaffAuraCalculator.isWithinAura(0.999D)
+                || StaffAuraCalculator.isWithinAura(49.000001D)
+                || StaffAuraCalculator.isWithinAura(Double.NaN)
+                || StaffAuraCalculator.LIFESTEAL_DAMAGE != 2.0F) {
+            throw new AssertionError("Staff aura range or source magic-damage amount changed");
+        }
+        if (StaffAuraCalculator.calculateHealingAmount(16.0F, 20.0F, 3) != 3.0F
+                || StaffAuraCalculator.calculateHealingAmount(19.0F, 20.0F, 3) != 1.0F
+                || StaffAuraCalculator.calculateHealingAmount(20.0F, 20.0F, 3) != 0.0F
+                || StaffAuraCalculator.calculateHealingAmount(10.0F, 20.0F, -1) != 0.0F
+                || Math.abs(StaffAuraCalculator.fangRayStartY(64.0D) - 64.9D) > 1.0E-9D
+                || !Double.isNaN(StaffAuraCalculator.fangRayStartY(Double.NaN))) {
+            throw new AssertionError("Lifesteal health clamp or source Evocation Fang ray origin changed");
         }
 
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(

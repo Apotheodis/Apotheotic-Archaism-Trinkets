@@ -446,6 +446,75 @@ final class NeoForgePassiveEffects {
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
+    private static List<LivingEntity> staffAuraTargets(ServerPlayer player) {
+        AABB bounds = player.getBoundingBox().inflate(
+                dev.apotheotic.archaism.common.combat.StaffAuraCalculator.MAXIMUM_AURA_DISTANCE);
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class, bounds,
+                target -> target != player
+                        && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                        && dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                                .isWithinAura(target.distanceToSqr(player)));
+    }
+
+    private static boolean isStaffTargetTamed(LivingEntity target) {
+        return (target instanceof TamableAnimal tameable && tameable.isTame())
+                || (target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse
+                        && horse.isTamed());
+    }
+
+    private static void executeStaffLifesteal(ServerPlayer player) {
+        var level = player.serverLevel();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        float initialHealth = player.getHealth();
+        float maximumHealth = player.getMaxHealth();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+
+        int eligibleTargets = 0;
+        for (LivingEntity target : targets) {
+            if (isStaffTargetTamed(target)) continue;
+            target.hurt(player.damageSources().magic(),
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.LIFESTEAL_DAMAGE);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                    target.getX(), target.getY() + 1.0D, target.getZ(), 5, 0.15D, 0.25D, 0.15D, 0.02D);
+            eligibleTargets++;
+        }
+        player.heal(dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                .calculateHealingAmount(initialHealth, maximumHealth, eligibleTargets));
+    }
+
+    private static void executeStaffAreaFangs(ServerPlayer player) {
+        var level = player.serverLevel();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+
+        for (LivingEntity target : targets) {
+            if (isStaffTargetTamed(target)) continue;
+            double x = target.getX();
+            double z = target.getZ();
+            double rayStartY = dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                    .fangRayStartY(target.getY());
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                    new net.minecraft.world.phys.Vec3(x, rayStartY, z),
+                    new net.minecraft.world.phys.Vec3(x, level.getMinBuildHeight() - 1.0D, z),
+                    net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            double fangX = Math.floor(hit.getLocation().x) + 0.5D;
+            double fangZ = Math.floor(hit.getLocation().z) + 0.5D;
+            var fang = new net.minecraft.world.entity.projectile.EvokerFangs(
+                    level, fangX, hit.getLocation().y, fangZ, 0.0F, 0, player);
+            level.addFreshEntity(fang);
+        }
+    }
+
     private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -469,6 +538,15 @@ final class NeoForgePassiveEffects {
         if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
                 || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
             spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.LIFESTEAL) {
+            executeStaffLifesteal(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.AREA_FANGS) {
+            executeStaffAreaFangs(player);
             return;
         }
 

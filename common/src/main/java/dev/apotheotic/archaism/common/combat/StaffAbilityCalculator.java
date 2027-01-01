@@ -17,6 +17,8 @@ public final class StaffAbilityCalculator {
     public static final String EVOKER_MASK_OWNER = "arena:evoker_mask_face";
     public static final String SPELL_TELEPORT_OWNER = "arena:spell_teleport_book";
     public static final String SPELL_DEAD_TELEPORT_OWNER = "arena:spell_dead_teleport_book";
+    public static final String SPELL_LIFESTEAL_OWNER = "arena:spell_area_lifesteal_book";
+    public static final String SPELL_EVOCATION_OWNER = "arena:spell_evocation_book";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
     public static final String MODE_PROPERTY = "arena:witch_staff_mode";
@@ -63,6 +65,10 @@ public final class StaffAbilityCalculator {
             Kind.TELEPORT_LAST_DEATH, 1200, 16, null, 0, 0, TargetGroup.SELF);
     private static final Mode SPELL_SPAWN_TELEPORT = new Mode(15, "spawn_teleport", "Teleport to Spawn Point",
             Kind.TELEPORT_SPAWN, 1200, 16, null, 0, 0, TargetGroup.SELF);
+    private static final Mode SPELL_LIFESTEAL = new Mode(16, "lifesteal", "Damage & Lifesteal",
+            Kind.LIFESTEAL, 1600, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode SPELL_EVOCATION = new Mode(17, "evocation", "Evocation Fangs (Area)",
+            Kind.AREA_FANGS, 300, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -86,6 +92,8 @@ public final class StaffAbilityCalculator {
             available.add(SPELL_DEAD_TELEPORT);
             available.add(SPELL_SPAWN_TELEPORT);
         }
+        if (owners.contains(SPELL_LIFESTEAL_OWNER)) available.add(SPELL_LIFESTEAL);
+        if (owners.contains(SPELL_EVOCATION_OWNER)) available.add(SPELL_EVOCATION);
         return List.copyOf(available);
     }
 
@@ -98,6 +106,8 @@ public final class StaffAbilityCalculator {
         if (SPELL_TELEPORT.sourceModeId() == sourceModeId) return SPELL_TELEPORT;
         if (SPELL_DEAD_TELEPORT.sourceModeId() == sourceModeId) return SPELL_DEAD_TELEPORT;
         if (SPELL_SPAWN_TELEPORT.sourceModeId() == sourceModeId) return SPELL_SPAWN_TELEPORT;
+        if (SPELL_LIFESTEAL.sourceModeId() == sourceModeId) return SPELL_LIFESTEAL;
+        if (SPELL_EVOCATION.sourceModeId() == sourceModeId) return SPELL_EVOCATION;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -232,6 +242,8 @@ public final class StaffAbilityCalculator {
         TELEPORT,
         TELEPORT_LAST_DEATH,
         TELEPORT_SPAWN,
+        LIFESTEAL,
+        AREA_FANGS,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES
