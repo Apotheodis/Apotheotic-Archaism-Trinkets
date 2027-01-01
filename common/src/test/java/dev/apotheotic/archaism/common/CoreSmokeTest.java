@@ -695,6 +695,38 @@ public final class CoreSmokeTest {
                         StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN).equals("minecraft:wither_skeleton")) {
             throw new AssertionError("Summon Skeletons source gate, timing, context variants or fallback mapping changed");
         }
+        if (!StaffSkeletonSummonCalculator.sourceEntityId(StaffSkeletonSummonCalculator.SourceVariant.SKELETON)
+                        .equals("arena:skeleton")
+                || !StaffSkeletonSummonCalculator.sourceEntityId(StaffSkeletonSummonCalculator.SourceVariant.PARCHED)
+                        .equals("arena:parched")
+                || !StaffSkeletonSummonCalculator.sourceEntityId(StaffSkeletonSummonCalculator.SourceVariant.STRAY)
+                        .equals("arena:stray")
+                || !StaffSkeletonSummonCalculator.sourceEntityId(StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN)
+                        .equals("arena:skeleton_piglin")) {
+            throw new AssertionError("Skeleton summon source entity mapping changed");
+        }
+        if (StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 0) != 24.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 2) != 28.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 4) != 32.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:parched", 2) != 24.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:stray", 2) != 28.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton_piglin", 2) != 30.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:vex", 2) != 18.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:arcane_vex", 2) != 18.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:angelic_vex", 0) != 12.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:angelic_vex", 2) != 18.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:angelic_vex", 4) != 22.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:angelic_vex", 1) != 12.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:calamity_wither_skeleton", 2) != 28.0D
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 45) != 104.0D) {
+            throw new AssertionError("Source summon base health or life-bonus scaling changed");
+        }
+        if (StaffSummonCalculator.sourceSummonAttackDamage("arena:vex") != 3.0D
+                || StaffSummonCalculator.sourceSummonAttackDamage("arena:arcane_vex") != 2.0D
+                || StaffSummonCalculator.sourceSummonAttackDamage("arena:angelic_vex") != 5.0D
+                || StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") != 1.0D) {
+            throw new AssertionError("Source summon melee attack profiles changed");
+        }
 
         List<StaffAbilityCalculator.Mode> maskChargeModes =
                 StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.FALLEN_MARBLE_MASK_OWNER));
