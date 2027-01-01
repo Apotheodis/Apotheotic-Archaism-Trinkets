@@ -632,7 +632,7 @@ final class NeoForgePassiveEffects {
             target.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
                     dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_DURATION_TICKS,
                     dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_AMPLIFIER));
-            if (target.getMobType() == net.minecraft.world.entity.MobType.UNDEAD) {
+            if (target.isInvertedHealAndHarm()) {
                 target.hurt(player.damageSources().magic(),
                         dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_UNDEAD_DAMAGE);
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
