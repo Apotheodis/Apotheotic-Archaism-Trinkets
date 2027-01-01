@@ -193,6 +193,17 @@ def main() -> int:
                     f"{identifier}: ranged+{level} behavior {actual!r}, expected {expected!r}"
                 )
 
+    parched = entities["arena:parched"]
+    parched_description = parched.get("description", {})
+    parched_components = parched.get("components", {})
+    if parched_description.get("runtime_identifier") != "minecraft:parched":
+        raise AssertionError("Parched source runtime identifier changed")
+    if parched_components.get("minecraft:movement", {}).get("value") != 0.26:
+        raise AssertionError("Parched base movement speed must remain 0.26")
+    flee_sun = parched_components.get("minecraft:behavior.flee_sun", {})
+    if flee_sun.get("priority") != 3 or flee_sun.get("speed_multiplier") != 1:
+        raise AssertionError("Parched must retain its source flee-sun goal")
+
     piglin = entities["arena:skeleton_piglin"]
     piglin_description = piglin.get("description", {})
     if piglin_description.get("runtime_identifier") != "minecraft:piglin":
