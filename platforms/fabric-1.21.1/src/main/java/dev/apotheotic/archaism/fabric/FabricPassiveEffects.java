@@ -119,7 +119,8 @@ final class FabricPassiveEffects {
         PayloadTypeRegistry.playC2S().register(ExtraJumpPayload.ID, ExtraJumpPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ExtraJumpPayload.ID, (payload, context) -> performExtraJump(context.player()));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
-            if (damageTaken > 0 && source.getAttacker() instanceof LivingEntity attacker
+            if (damageTaken > 0 && !APPLYING_SPIKES.get()
+                    && source.getAttacker() instanceof LivingEntity attacker
                     && source.getSource() == attacker
                     && attacker.getCommandTags().contains(StaffSummonCalculator.CALAMITY_KNIGHT_TAG)) {
                 entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER,
