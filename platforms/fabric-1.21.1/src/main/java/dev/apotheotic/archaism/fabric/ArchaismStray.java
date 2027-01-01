@@ -18,6 +18,6 @@ final class ArchaismStray extends StrayEntity {
         equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
         updateAttackType();
         goalSelector.clear(goal -> goal instanceof BowAttackGoal<?>);
-        goalSelector.add(4, new BowAttackGoal<>(this, 1.0D, intervalTicks, radius));
+        goalSelector.add(4, new BowAttackGoal<>(this, 1.0D, intervalTicks, (float) radius));
     }
 }
