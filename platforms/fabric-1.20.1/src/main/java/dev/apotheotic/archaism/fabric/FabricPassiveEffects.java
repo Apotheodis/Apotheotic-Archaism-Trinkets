@@ -851,6 +851,9 @@ final class FabricPassiveEffects {
             knight.addCommandTag("archaism:staff_summon");
             var attack = knight.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
+            var movement = knight.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+            if (movement != null) movement.setBaseValue(
+                    StaffSummonCalculator.sourceSummonMovementSpeed("arena:calamity_wither_skeleton"));
             var health = knight.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
