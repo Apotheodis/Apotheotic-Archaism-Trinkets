@@ -43,6 +43,15 @@ jobs:
           path: build/bedrock-source-script-audit/
           if-no-files-found: error
           compression-level: 9
+      - name: Export Bedrock entity and resource definitions for source audit
+        run: python tools/export_source_entity_definitions.py --output build/bedrock-entity-definition-audit
+      - name: Upload original Bedrock entity definitions
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedrock-entity-definition-audit
+          path: build/bedrock-entity-definition-audit/
+          if-no-files-found: error
+          compression-level: 9
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
