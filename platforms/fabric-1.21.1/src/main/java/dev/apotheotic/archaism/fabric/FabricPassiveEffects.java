@@ -91,6 +91,7 @@ final class FabricPassiveEffects {
     private static final String JUMP_USES_KEY = "archaism:jump_uses";
     private static final String INFERNAL_CHARGE_TAG = "arena:infernal_charge";
     private static final String INFERNAL_CHARGE_UNTIL_KEY = "archaism:infernal_charge_until";
+    private static final String INFERNAL_CHARGE_NEXT_DAMAGE_KEY = "archaism:infernal_charge_next_damage";
     private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
@@ -493,6 +494,8 @@ final class FabricPassiveEffects {
     /** Starts the 600-tick Infernal Charge after the source seven-tick cast delay. */
     private static void activateStaffInfernalCharge(ServerPlayerEntity player) {
         long now = player.getWorld().getTime();
+        dynamicStore(player).setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY,
+                dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.firstDamageTick(now));
         dynamicStore(player).setNumber(INFERNAL_CHARGE_UNTIL_KEY,
                 dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.expiryTick(now));
         player.addCommandTag(INFERNAL_CHARGE_TAG);
@@ -513,10 +516,15 @@ final class FabricPassiveEffects {
         if (!Double.isFinite(expiresAt) || expiresAt <= now) {
             player.removeCommandTag(INFERNAL_CHARGE_TAG);
             state.setNumber(INFERNAL_CHARGE_UNTIL_KEY, 0.0D);
+            state.setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY, 0.0D);
             return;
         }
         player.removeStatusEffect(StatusEffects.FIRE_RESISTANCE);
         player.removeStatusEffect(StatusEffects.RESISTANCE);
+        long nextDamageTick = (long) state.getNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY, 0.0D);
+        if (player.getCommandTags().contains("arena:cursed_active") || now < nextDamageTick) return;
+        state.setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY,
+                dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.nextDamageTick(now));
         var world = player.getServerWorld();
         var fireType = world.getRegistryManager().get(net.minecraft.registry.RegistryKeys.DAMAGE_TYPE)
                 .entryOf(net.minecraft.entity.damage.DamageTypes.ON_FIRE);
@@ -527,6 +535,7 @@ final class FabricPassiveEffects {
             if (target instanceof net.minecraft.entity.ItemEntity
                     || target instanceof net.minecraft.entity.ExperienceOrbEntity) continue;
             if (target instanceof TameableEntity tameable && tameable.isTamed()) continue;
+            if (target instanceof net.minecraft.entity.passive.AbstractHorseEntity horse && horse.isTame()) continue;
             if (!dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator
                     .isTargetInRange(target.squaredDistanceTo(player))) continue;
             target.setOnFireFor(5);

@@ -678,7 +678,10 @@ public final class CoreSmokeTest {
                 || StaffInfernalChargeCalculator.isTargetInRange(0.99D)
                 || StaffInfernalChargeCalculator.isTargetInRange(25.01D)
                 || StaffInfernalChargeCalculator.calculateLifeStealHealing(10.0F) != 1.0F
-                || StaffInfernalChargeCalculator.calculateLifeStealHealing(-1.0F) != 0.0F) {
+                || StaffInfernalChargeCalculator.calculateLifeStealHealing(-1.0F) != 0.0F
+                || StaffInfernalChargeCalculator.DAMAGE_INTERVAL_TICKS != 60
+                || StaffInfernalChargeCalculator.firstDamageTick(1000L) != 1060L
+                || StaffInfernalChargeCalculator.nextDamageTick(1060L) != 1120L) {
             throw new AssertionError("Infernal Charge source gate, timing, radius or life-steal rules changed");
         }
 

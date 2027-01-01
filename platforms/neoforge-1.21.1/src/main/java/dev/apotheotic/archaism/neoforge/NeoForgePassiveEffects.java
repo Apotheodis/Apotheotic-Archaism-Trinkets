@@ -91,6 +91,7 @@ final class NeoForgePassiveEffects {
     private static final String JUMP_USES_KEY = "archaism:jump_uses";
     private static final String INFERNAL_CHARGE_TAG = "arena:infernal_charge";
     private static final String INFERNAL_CHARGE_UNTIL_KEY = "archaism:infernal_charge_until";
+    private static final String INFERNAL_CHARGE_NEXT_DAMAGE_KEY = "archaism:infernal_charge_next_damage";
     private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
@@ -400,6 +401,8 @@ final class NeoForgePassiveEffects {
     /** Starts the 600-tick Infernal Charge after the source seven-tick cast delay. */
     private static void activateStaffInfernalCharge(ServerPlayer player) {
         long now = player.level().getGameTime();
+        dynamicStore(player).setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY,
+                dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.firstDamageTick(now));
         dynamicStore(player).setNumber(INFERNAL_CHARGE_UNTIL_KEY,
                 dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.expiryTick(now));
         player.addTag(INFERNAL_CHARGE_TAG);
@@ -421,10 +424,15 @@ final class NeoForgePassiveEffects {
         if (!Double.isFinite(expiresAt) || expiresAt <= now) {
             player.removeTag(INFERNAL_CHARGE_TAG);
             state.setNumber(INFERNAL_CHARGE_UNTIL_KEY, 0.0D);
+            state.setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY, 0.0D);
             return;
         }
         player.removeEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE);
         player.removeEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+        long nextDamageTick = (long) state.getNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY, 0.0D);
+        if (player.getTags().contains("arena:cursed_active") || now < nextDamageTick) return;
+        state.setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY,
+                dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.nextDamageTick(now));
         var level = player.serverLevel();
         var fireType = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
                 .getHolderOrThrow(net.minecraft.world.damagesource.DamageTypes.ON_FIRE);
@@ -436,6 +444,7 @@ final class NeoForgePassiveEffects {
             if (target instanceof net.minecraft.world.entity.item.ItemEntity
                     || target instanceof net.minecraft.world.entity.ExperienceOrb) continue;
             if (target instanceof net.minecraft.world.entity.TamableAnimal tameable && tameable.isTame()) continue;
+            if (target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse && horse.isTamed()) continue;
             if (!dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator
                     .isTargetInRange(target.distanceToSqr(player))) continue;
             target.setSecondsOnFire(5);

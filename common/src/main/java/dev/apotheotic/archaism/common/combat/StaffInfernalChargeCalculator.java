@@ -11,6 +11,7 @@ public final class StaffInfernalChargeCalculator {
     public static final double MAXIMUM_DISTANCE_SQUARED = MAXIMUM_RADIUS * MAXIMUM_RADIUS;
     public static final float DAMAGE_PER_TICK = 1.0F;
     public static final int FIRE_DURATION_TICKS = 100;
+    public static final int DAMAGE_INTERVAL_TICKS = 60;
     public static final float LIFE_STEAL_FRACTION = 0.1F;
 
     private StaffInfernalChargeCalculator() {}
@@ -29,5 +30,13 @@ public final class StaffInfernalChargeCalculator {
 
     public static long expiryTick(long startTick) {
         return startTick + ACTIVE_DURATION_TICKS;
+    }
+
+    public static long firstDamageTick(long activationTick) {
+        return activationTick + DAMAGE_INTERVAL_TICKS;
+    }
+
+    public static long nextDamageTick(long damageTick) {
+        return damageTick + DAMAGE_INTERVAL_TICKS;
     }
 }
