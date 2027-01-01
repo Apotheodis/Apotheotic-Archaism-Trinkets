@@ -21,9 +21,9 @@ public final class StaffSkeletonSummonCalculator {
     }
 
     /**
-     * Source ranged intervals are expressed in seconds. Minecraft's native bow
-     * goal accepts one fixed tick interval, so use the midpoint of the source
-     * min/max interval as a deterministic cross-loader approximation.
+     * Source ranged intervals are expressed in seconds. Skeleton and Stray
+     * have distinct base maximum intervals. Minecraft's native bow goal accepts
+     * one fixed tick interval, so use the midpoint as a deterministic approximation.
      */
     public static int rangedAttackIntervalTicks(SourceVariant variant, int rangedBonus) {
         int level = Math.max(0, Math.min(10, rangedBonus));
@@ -33,9 +33,10 @@ public final class StaffSkeletonSummonCalculator {
             seconds = intervals[level];
         } else {
             double[] minimum = {0.8D, 0.8D, 0.75D, 0.70D, 0.65D, 0.60D, 0.55D, 0.50D, 0.45D, 0.40D, 0.40D};
-            double[] maximum = variant == SourceVariant.STRAY
-                    ? new double[] {2.6D, 2.5D, 2.4D, 2.3D, 2.2D, 2.1D, 2.0D, 1.9D, 1.8D, 1.9D, 1.8D}
-                    : new double[] {2.6D, 2.5D, 2.4D, 2.3D, 2.2D, 2.1D, 2.0D, 1.9D, 1.8D, 1.9D, 1.8D};
+            double[] maximum = {2.4D, 2.5D, 2.4D, 2.3D, 2.2D, 2.1D, 2.0D, 1.9D, 1.8D, 1.9D, 1.8D};
+            if (variant == SourceVariant.STRAY && level == 0) {
+                maximum[0] = 2.6D;
+            }
             seconds = (minimum[level] + maximum[level]) / 2.0D;
         }
         return Math.max(1, (int) Math.round(seconds * 20.0D));
