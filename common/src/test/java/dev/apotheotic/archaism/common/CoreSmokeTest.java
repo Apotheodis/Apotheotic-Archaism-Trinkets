@@ -364,7 +364,7 @@ public final class CoreSmokeTest {
         }
         Set<String> evokerMaskOwners = Set.of(StaffAbilityCalculator.EVOKER_MASK_OWNER);
         List<StaffAbilityCalculator.Mode> evokerModes = StaffAbilityCalculator.availableModes(evokerMaskOwners);
-        if (evokerModes.size() != 4
+        if (evokerModes.size() != 5
                 || evokerModes.get(0).sourceModeId() != 8
                 || evokerModes.get(0).baseCooldownTicks() != StaffSummonCalculator.VEX_BASE_COOLDOWN_TICKS
                 || evokerModes.get(0).delayTicks() != StaffSummonCalculator.VEX_CAST_DELAY_TICKS
@@ -381,10 +381,15 @@ public final class CoreSmokeTest {
                 || evokerModes.get(3).baseCooldownTicks() != 400
                 || evokerModes.get(3).delayTicks() != 16
                 || !evokerModes.get(3).abilityId().equals("wind_knockback")
+                || evokerModes.get(4).sourceModeId() != 12
+                || evokerModes.get(4).baseCooldownTicks() != 400
+                || evokerModes.get(4).delayTicks() != 10
+                || !evokerModes.get(4).abilityId().equals("fireball")
                 || StaffAbilityCalculator.modeBySourceId(8) == null
                 || StaffAbilityCalculator.modeBySourceId(9) == null
                 || StaffAbilityCalculator.modeBySourceId(10) == null
                 || StaffAbilityCalculator.modeBySourceId(11) == null
+                || StaffAbilityCalculator.modeBySourceId(12) == null
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(1.0D) != 4.0D
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(4.0D) != 1.0D
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(9.0D) != 1.0D) {
@@ -397,6 +402,15 @@ public final class CoreSmokeTest {
                 || windCast.mode().sourceModeId() != 9
                 || windCast.cooldownUntilTick() != 2300L) {
             throw new AssertionError("Evoker Mask selected-mode activation or Circle of Fangs cooldown changed");
+        }
+        staffState.setInt(StaffAbilityCalculator.MODE_PROPERTY, 4);
+        StaffAbilityCalculator.UseResult fireballCast = StaffAbilityCalculator.resolveUse(
+                evokerMaskOwners, "arena:marble_staff", "arena:marble_staff", false, 2001L, staffState);
+        if (fireballCast.action() != StaffAbilityCalculator.UseAction.ACTIVATED
+                || fireballCast.mode().sourceModeId() != 12
+                || !fireballCast.mode().abilityId().equals("fireball")
+                || fireballCast.cooldownUntilTick() != 2401L) {
+            throw new AssertionError("Evoker Fireball selection, 10-tick delay, or 400-tick cooldown changed");
         }
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
                 Set.of("arena:celestial_emblem_amulet", "arena:haunted_ring_ring",
