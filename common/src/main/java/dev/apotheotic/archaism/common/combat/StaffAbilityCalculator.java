@@ -130,7 +130,7 @@ public final class StaffAbilityCalculator {
         if (owners.contains("arena:mind_electric_amulet")) multiplier -= 0.25D;
         if (owners.contains("arena:spirit_ring_ring")) multiplier -= 0.1D;
         if (owners.contains("arena:overflowing_core_charm")) multiplier += 0.3D;
-        return (int) Math.floor(baseTicks * multiplier);
+        return (int) Math.floor((baseTicks * multiplier) + 1.0e-9D);
     }
 
     /** Resolves the source spell-duration and spell-strength accessory bonuses. */
