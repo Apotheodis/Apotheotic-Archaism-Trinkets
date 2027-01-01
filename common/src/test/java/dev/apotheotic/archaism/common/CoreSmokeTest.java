@@ -798,6 +798,21 @@ public final class CoreSmokeTest {
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(5) != 6
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(8) != 7
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(10) != 8
+                || !StaffPiglinSummonCalculator.rangedBonusTag(0).equals("archaism:piglin_ranged_bonus_0")
+                || !StaffPiglinSummonCalculator.rangedBonusTag(7).equals("archaism:piglin_ranged_bonus_7")
+                || !StaffPiglinSummonCalculator.rangedBonusTag(99).equals("archaism:piglin_ranged_bonus_10")
+                || StaffPiglinSummonCalculator.canAcquireRangedTarget(15.99D, 0)
+                || !StaffPiglinSummonCalculator.canAcquireRangedTarget(16.0D, 0)
+                || !StaffPiglinSummonCalculator.canAcquireRangedTarget(64.0D, 0)
+                || StaffPiglinSummonCalculator.canAcquireRangedTarget(64.01D, 0)
+                || !StaffPiglinSummonCalculator.canAcquireRangedTarget(25.0D, 3)
+                || StaffPiglinSummonCalculator.canAcquireRangedTarget(24.99D, 3)
+                || !StaffPiglinSummonCalculator.canAcquireRangedTarget(36.0D, 5)
+                || StaffPiglinSummonCalculator.canAcquireRangedTarget(35.99D, 5)
+                || !StaffPiglinSummonCalculator.canAcquireRangedTarget(49.0D, 7)
+                || StaffPiglinSummonCalculator.canAcquireRangedTarget(48.99D, 7)
+                || !StaffPiglinSummonCalculator.canAcquireRangedTarget(64.0D, 9)
+                || StaffPiglinSummonCalculator.canAcquireRangedTarget(63.99D, 9)
                 || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton_piglin", 2) != 30.0D
                 || StaffSummonCalculator.sourceSummonAttackDamage("arena:skeleton_piglin") != 5.0D) {
             throw new AssertionError("Source Nether Piglin combat profile, ranged scaling or base stats changed");
