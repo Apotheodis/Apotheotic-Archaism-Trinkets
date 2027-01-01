@@ -29,6 +29,16 @@ public final class StaffSkeletonSummonCalculator {
         };
     }
 
+    /** Exact Bedrock entity identifier selected by the dimension/time resolver. */
+    public static String sourceEntityId(SourceVariant variant) {
+        return switch (variant) {
+            case SKELETON -> "arena:skeleton";
+            case PARCHED -> "arena:parched";
+            case STRAY -> "arena:stray";
+            case SKELETON_PIGLIN -> "arena:skeleton_piglin";
+        };
+    }
+
     public enum SourceVariant {
         SKELETON,
         PARCHED,
