@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.neoforge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -37,6 +38,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -62,7 +68,54 @@ final class NeoForgePassiveEffects {
     private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
-    static void onPlayerTick(PlayerTickEvent.Post event) {
+        /** Executes the source-defined Conscious Star active charm on the logical server. */
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) return;
+        performConsciousStar(player);
+    }
+
+    private static void performConsciousStar(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        ItemStack mainHand = player.getMainHandItem();
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.serverLevel().getGameTime();
+        ConsciousStarCalculator.Result activation = ConsciousStarCalculator.resolve(
+                activeOwnerKeys(player), player.isShiftKeyDown(), !mainHand.isEmpty(),
+                player.experienceLevel, tick,
+                state.getNumber(ConsciousStarCalculator.COOLDOWN_KEY, 0.0D));
+        if (!activation.allowed()) {
+            if (activation.denial() == ConsciousStarCalculator.Denial.INSUFFICIENT_EXPERIENCE) {
+                player.displayClientMessage(Component.literal("Conscious Star requires 10 XP levels."), true);
+            }
+            return;
+        }
+
+        player.giveExperienceLevels(-activation.experienceLevelCost());
+        state.setNumber(ConsciousStarCalculator.COOLDOWN_KEY, activation.cooldownUntilTick());
+        var level = player.serverLevel();
+        var damageSource = player.damageSources().indirectMagic(player, player);
+        double range = ConsciousStarCalculator.MAXIMUM_TARGET_DISTANCE;
+        for (Entity target : level.getEntities(player, player.getBoundingBox().inflate(range))) {
+            if (target instanceof ItemEntity || target instanceof ExperienceOrb) continue;
+            double distanceSquared = target.distanceToSqr(player);
+            if (distanceSquared < ConsciousStarCalculator.MINIMUM_TARGET_DISTANCE
+                    * ConsciousStarCalculator.MINIMUM_TARGET_DISTANCE
+                    || distanceSquared > range * range) continue;
+
+            double dx = target.getX() - player.getX();
+            double dz = target.getZ() - player.getZ();
+            double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+            double scale = horizontalLength < 1.0E-7D ? 0.0D : 1.0D / horizontalLength;
+            target.hurt(damageSource, (float) ConsciousStarCalculator.DAMAGE);
+            target.setDeltaMovement(target.getDeltaMovement().add(
+                    dx * scale * ConsciousStarCalculator.HORIZONTAL_KNOCKBACK,
+                    ConsciousStarCalculator.VERTICAL_KNOCKBACK,
+                    dz * scale * ConsciousStarCalculator.HORIZONTAL_KNOCKBACK));
+            target.hurtMarked = true;
+        }
+    }
+
+static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         long gameTime = player.serverLevel().getGameTime();
         SourceDynamicPropertyStore movementState = dynamicStore(player);
