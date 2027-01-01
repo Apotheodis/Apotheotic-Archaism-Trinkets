@@ -119,7 +119,26 @@ final class FabricPassiveEffects {
         // Fabric API 1.20.1 has no post-damage callback. ALLOW_DAMAGE is the closest
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
+    private static void applyStraySummonMeleeEffect(LivingEntity attacker, LivingEntity target) {
+        if (!attacker.getCommandTags().contains(StaffSummonCalculator.STRAY_SUMMON_TAG)) return;
+        int meleeBonus = 0;
+        for (int candidate = 1; candidate <= 10; candidate++) {
+            if (attacker.getCommandTags().contains(StaffSummonCalculator.strayMeleeBonusTag(candidate))) {
+                meleeBonus = candidate;
+                break;
+            }
+        }
+        target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,
+                StaffSummonCalculator.strayMeleeSlownessDurationTicks(meleeBonus),
+                0, false, true, true));
+    }
+
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (amount > 0 && !APPLYING_SPIKES.get()
+                    && source.getAttacker() instanceof LivingEntity attacker
+                    && source.getSource() == attacker) {
+                applyStraySummonMeleeEffect(attacker, entity);
+            }
             if (amount > 0 && !APPLYING_SPIKES.get()
                     && source.getAttacker() instanceof LivingEntity attacker
                     && source.getSource() == attacker
