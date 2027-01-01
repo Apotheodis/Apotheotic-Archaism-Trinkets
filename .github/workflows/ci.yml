@@ -52,6 +52,8 @@ jobs:
           path: build/bedrock-entity-definition-audit/
           if-no-files-found: error
           compression-level: 9
+      - name: Validate source summon entity profiles
+        run: python tools/validate_summon_entity_profiles.py
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
