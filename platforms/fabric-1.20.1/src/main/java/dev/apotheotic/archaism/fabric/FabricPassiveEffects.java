@@ -261,7 +261,7 @@ final class FabricPassiveEffects {
 
     private static void addToVexTeam(ServerPlayerEntity player, net.minecraft.entity.Entity entity) {
         Team team = ensureVexTeam(player);
-        player.getServer().getScoreboard().addPlayerToTeam(entity.getName().getString(), team);
+        player.getServer().getScoreboard().addPlayerToTeam(entity.getUuid().toString(), team);
     }
 
     private static Set<String> staffEquipmentSourceIds(ServerPlayerEntity player) {
