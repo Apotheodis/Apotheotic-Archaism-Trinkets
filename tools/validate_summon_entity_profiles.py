@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_ARCHIVE = ROOT / "ArchaismTrinketsV1.4.2-AddOn.mcaddon"
+SOURCE_ROOT = ROOT / "build/bedrock-entity-definition-audit/ArchaismTrinketsV1.4.2-AddOn.mcaddon"
 
 SOURCE_FILES = {
     "arena:skeleton": "skeleton.json",
@@ -37,29 +36,31 @@ EXPECTED = {
 
 
 def load_entity_definitions() -> dict[str, dict]:
-    if not SOURCE_ARCHIVE.is_file():
-        raise AssertionError(f"Missing bundled source archive: {SOURCE_ARCHIVE.name}")
+    if not SOURCE_ROOT.is_dir():
+        raise AssertionError(
+            "Missing exported Bedrock entity definitions: "
+            "run tools/export_source_entity_definitions.py before this validator"
+        )
 
     found: dict[str, dict] = {}
     expected_files = set(SOURCE_FILES.values())
-    with zipfile.ZipFile(SOURCE_ARCHIVE) as archive:
-        candidates = [
-            name for name in archive.namelist()
-            if "/entities/" in name and Path(name).name in expected_files
-        ]
-        for name in candidates:
-            payload = json.loads(archive.read(name))
-            entity = payload.get("minecraft:entity")
-            if not isinstance(entity, dict):
-                raise AssertionError(f"Expected an entity document in {name}")
-            identifier = entity.get("description", {}).get("identifier")
-            if identifier not in SOURCE_FILES:
-                continue
-            if Path(name).name != SOURCE_FILES[identifier]:
-                continue
-            if identifier in found:
-                raise AssertionError(f"Duplicate source definition for {identifier}")
-            found[identifier] = entity
+    candidates = [
+        path for path in SOURCE_ROOT.rglob("*.json")
+        if path.name in expected_files and "/entities/" in path.as_posix()
+    ]
+    for path in candidates:
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        entity = payload.get("minecraft:entity")
+        if not isinstance(entity, dict):
+            raise AssertionError(f"Expected an entity document in {path}")
+        identifier = entity.get("description", {}).get("identifier")
+        if identifier not in SOURCE_FILES:
+            continue
+        if path.name != SOURCE_FILES[identifier]:
+            continue
+        if identifier in found:
+            raise AssertionError(f"Duplicate source definition for {identifier}")
+        found[identifier] = entity
 
     missing = sorted(set(EXPECTED) - set(found))
     if missing:
@@ -122,6 +123,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (AssertionError, KeyError, TypeError, ValueError, zipfile.BadZipFile) as error:
+    except (AssertionError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         raise SystemExit(1)
