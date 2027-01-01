@@ -108,6 +108,30 @@ def main() -> int:
             if components.get(behavior, {}).get("max_dist") != 64:
                 raise AssertionError(f"{identifier}: {behavior} max_dist is not 64")
 
+    melee_profiles = {
+        "arena:skeleton": {"damage": 2},
+        "arena:parched": {"damage": 2},
+        "arena:stray": {"damage": 3, "effect_name": "slowness", "effect_duration": 10},
+    }
+    for identifier, expected_melee in melee_profiles.items():
+        groups = entities[identifier].get("component_groups", {})
+        actual_melee = groups.get("minecraft:melee_attack", {}).get("minecraft:attack")
+        if actual_melee != expected_melee:
+            raise AssertionError(
+                f"{identifier}: melee profile {actual_melee!r}, expected {expected_melee!r}"
+            )
+        for level in (1, 5, 6, 10):
+            actual_bonus = groups.get(f"arena:attack+{level}", {}).get("minecraft:attack")
+            expected_bonus = {"damage": expected_melee["damage"] + level}
+            if identifier == "arena:stray":
+                expected_bonus["effect_name"] = "slowness"
+                expected_bonus["effect_duration"] = 11 if level < 6 else 12
+            if actual_bonus != expected_bonus:
+                raise AssertionError(
+                    f"{identifier}: attack+{level} profile {actual_bonus!r}, "
+                    f"expected {expected_bonus!r}"
+                )
+
     calamity_attack = entities["arena:calamity_wither_skeleton"]["components"]["minecraft:attack"]
     if (calamity_attack.get("effect_name"), calamity_attack.get("effect_duration")) != ("wither", 14):
         raise AssertionError("Calamity Knight must apply 14 seconds of Wither on melee attack")
