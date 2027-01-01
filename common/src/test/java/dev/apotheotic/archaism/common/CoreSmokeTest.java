@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.common;
 
+import java.util.UUID;
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
