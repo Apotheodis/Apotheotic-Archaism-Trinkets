@@ -218,7 +218,7 @@ final class FabricPassiveEffects {
             var bounds = player.getBoundingBox().expand(StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS);
             for (net.minecraft.entity.Entity target : player.getWorld().getOtherEntities(player, bounds,
                     entity -> !(entity instanceof net.minecraft.entity.ItemEntity)
-                            && !(entity instanceof net.minecraft.entity.ExperienceOrb))) {
+                            && !(entity instanceof net.minecraft.entity.ExperienceOrbEntity))) {
                 double distanceSquared = target.squaredDistanceTo(player);
                 if (distanceSquared < 1.0D
                         || distanceSquared > StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS
