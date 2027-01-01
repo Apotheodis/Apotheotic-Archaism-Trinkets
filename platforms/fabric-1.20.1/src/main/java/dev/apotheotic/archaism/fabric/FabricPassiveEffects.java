@@ -742,6 +742,10 @@ final class FabricPassiveEffects {
                 summon.addCommandTag("archaism:parched_summon");
                 var parchedMovement = summon.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
                 if (parchedMovement != null) parchedMovement.setBaseValue(StaffSkeletonSummonCalculator.PARCHED_MOVEMENT_SPEED);
+            } else if (variant == StaffSkeletonSummonCalculator.SourceVariant.STRAY) {
+                summon = new ArchaismStray(world);
+            } else if (variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON) {
+                summon = new ArchaismSkeleton(world);
             } else {
                 summon = type.create(world);
             }
@@ -753,15 +757,16 @@ final class FabricPassiveEffects {
                 summon.addCommandTag(StaffSummonCalculator.STRAY_SUMMON_TAG);
                 summon.addCommandTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
             }
-            if (summon instanceof net.minecraft.entity.mob.AbstractSkeletonEntity skeleton) {
-                summon.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND,
-                        new net.minecraft.item.ItemStack(net.minecraft.item.Items.BOW));
-                skeleton.updateAttackType();
-                summon.goalSelector.clear(goal -> goal instanceof net.minecraft.entity.ai.goal.BowAttackGoal<?>);
-                summon.goalSelector.add(4, new net.minecraft.entity.ai.goal.BowAttackGoal<>(
-                        skeleton, 1.0D,
-                        StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(variant, bonuses.rangedDamage()),
-                        StaffSkeletonSummonCalculator.rangedAttackRadius(variant, bonuses.rangedDamage())));
+            int rangedInterval = StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                    variant, bonuses.rangedDamage());
+            double rangedRadius = StaffSkeletonSummonCalculator.rangedAttackRadius(
+                    variant, bonuses.rangedDamage());
+            if (summon instanceof ArchaismParchedSkeleton parched) {
+                parched.configureRangedGoal(rangedInterval, rangedRadius);
+            } else if (summon instanceof ArchaismSkeleton skeleton) {
+                skeleton.configureRangedGoal(rangedInterval, rangedRadius);
+            } else if (summon instanceof ArchaismStray stray) {
+                stray.configureRangedGoal(rangedInterval, rangedRadius);
             }
             if (variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN) {
                 StaffPiglinSummonCalculator.CombatStyle style = StaffPiglinSummonCalculator.resolveSpawnStyle(player.getRandom().nextBoolean());
@@ -1373,7 +1378,7 @@ final class FabricPassiveEffects {
         world.playSound(null, x, y, z, net.minecraft.sound.SoundEvents.ENTITY_WITHER_AMBIENT,
                 net.minecraft.sound.SoundCategory.PLAYERS, ArchaicArnoldCalculator.SOUND_VOLUME,
                 ArchaicArnoldCalculator.SOUND_PITCH);
-        world.spawnParticles(net.minecraft.particle.ParticleTypes.SOUL, x,
+        player.getServerWorld().spawnParticles(net.minecraft.particle.ParticleTypes.SOUL, x,
                 y + ArchaicArnoldCalculator.PARTICLE_Y_OFFSET, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
     }
 
