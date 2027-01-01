@@ -10,6 +10,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ARCHIVE = ROOT / "ArchaismTrinketsV1.4.2-AddOn.mcaddon"
 
+SOURCE_FILES = {
+    "arena:skeleton": "skeleton.json",
+    "arena:parched": "pached.json",
+    "arena:stray": "stray.json",
+    "arena:skeleton_piglin": "skeleton_piglin.json",
+    "arena:vex": "vex.json",
+    "arena:arcane_vex": "arcane_vex.json",
+    "arena:angelic_vex": "angelic_vex.json",
+    "arena:calamity_wither_skeleton": "calamity_wither_skeleton.json",
+}
+
 EXPECTED = {
     "arena:skeleton": {"health": 24, "attack": None},
     "arena:parched": {"health": 20, "attack": None},
@@ -30,30 +41,30 @@ def load_entity_definitions() -> dict[str, dict]:
         raise AssertionError(f"Missing bundled source archive: {SOURCE_ARCHIVE.name}")
 
     found: dict[str, dict] = {}
+    expected_files = set(SOURCE_FILES.values())
     with zipfile.ZipFile(SOURCE_ARCHIVE) as archive:
         candidates = [
             name for name in archive.namelist()
-            if "/entities/" in name and name.endswith(".json")
+            if "/entities/" in name and Path(name).name in expected_files
         ]
         for name in candidates:
-            try:
-                payload = json.loads(archive.read(name))
-            except (UnicodeDecodeError, json.JSONDecodeError) as error:
-                raise AssertionError(f"Invalid source entity JSON: {name}: {error}") from error
+            payload = json.loads(archive.read(name))
             entity = payload.get("minecraft:entity")
             if not isinstance(entity, dict):
-                continue
+                raise AssertionError(f"Expected an entity document in {name}")
             identifier = entity.get("description", {}).get("identifier")
-            if identifier in EXPECTED:
-                if identifier in found:
-                    raise AssertionError(f"Duplicate source definition for {identifier}")
-                found[identifier] = entity
+            if identifier not in SOURCE_FILES:
+                continue
+            if Path(name).name != SOURCE_FILES[identifier]:
+                continue
+            if identifier in found:
+                raise AssertionError(f"Duplicate source definition for {identifier}")
+            found[identifier] = entity
 
     missing = sorted(set(EXPECTED) - set(found))
     if missing:
         raise AssertionError("Missing source summon definitions: " + ", ".join(missing))
     return found
-
 
 def main() -> int:
     entities = load_entity_definitions()
