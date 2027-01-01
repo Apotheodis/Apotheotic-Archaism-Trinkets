@@ -6,6 +6,7 @@ import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -251,6 +252,28 @@ public final class CoreSmokeTest {
                 || extraJumpExhausted.allowed()
                 || extraJumpExhausted.denial() != ExtraJumpCalculator.Denial.NO_USES_REMAINING) {
             throw new AssertionError("Extra-jump impulse must use its own ordered charges and source force scaling");
+        }
+
+        ConsciousStarCalculator.Result consciousStar = ConsciousStarCalculator.resolve(
+                Set.of("arena:conscious_star_archaiccharm"), true, true, 10, 100, 0);
+        ConsciousStarCalculator.Result consciousStarInsufficientXp = ConsciousStarCalculator.resolve(
+                Set.of("arena:conscious_star_archaiccharm"), true, true, 9, 100, 0);
+        ConsciousStarCalculator.Result consciousStarCooldown = ConsciousStarCalculator.resolve(
+                Set.of("arena:conscious_star_archaiccharm"), true, true, 30, 100, 101);
+        ConsciousStarCalculator.Result consciousStarNotEquipped = ConsciousStarCalculator.resolve(
+                Set.of(), true, true, 30, 100, 0);
+        if (!consciousStar.allowed()
+                || consciousStar.experienceLevelCost() != 10
+                || consciousStar.cooldownTicks() != 400
+                || consciousStar.cooldownUntilTick() != 500
+                || consciousStarInsufficientXp.denial() != ConsciousStarCalculator.Denial.INSUFFICIENT_EXPERIENCE
+                || consciousStarCooldown.denial() != ConsciousStarCalculator.Denial.COOLDOWN
+                || consciousStarNotEquipped.denial() != ConsciousStarCalculator.Denial.NOT_EQUIPPED
+                || ConsciousStarCalculator.resolve(Set.of("arena:conscious_star_archaiccharm"), false, true, 10, 0, 0).denial()
+                        != ConsciousStarCalculator.Denial.NOT_SNEAKING
+                || ConsciousStarCalculator.resolve(Set.of("arena:conscious_star_archaiccharm"), true, false, 10, 0, 0).denial()
+                        != ConsciousStarCalculator.Denial.EMPTY_MAIN_HAND) {
+            throw new AssertionError("Conscious Star active-use conditions, XP cost, or cooldown changed");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
