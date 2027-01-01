@@ -19,6 +19,8 @@ public final class StaffAbilityCalculator {
     public static final String SPELL_DEAD_TELEPORT_OWNER = "arena:spell_dead_teleport_book";
     public static final String SPELL_LIFESTEAL_OWNER = "arena:spell_area_lifesteal_book";
     public static final String SPELL_EVOCATION_OWNER = "arena:spell_evocation_book";
+    public static final String SPELL_LIGHTNING_BOLT_OWNER = "arena:spell_lightning_bolt_book";
+    public static final String SPELL_LIGHT_BOLT_OWNER = "arena:spell_light_bolt_book";
     public static final String SACRED_AURA_HEAD_ITEM_SOURCE_ID = "arena:aureola_helmet";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
@@ -72,6 +74,10 @@ public final class StaffAbilityCalculator {
             Kind.AREA_FANGS, 300, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode SACRED_AURA = new Mode(18, "instanthealth", "Sacred Aura",
             Kind.INSTANT_HEALTH_AURA, 600, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode THUNDER_BOLT = new Mode(19, "thunderbolt", "Thunder Bolt",
+            Kind.LIGHTNING_CHAIN, 400, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode THUNDER_BOLT_CHAIN = new Mode(20, "thunderboltChain", "Thunder Bolt Chain",
+            Kind.LIGHTNING_CHAIN, 800, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -103,6 +109,8 @@ public final class StaffAbilityCalculator {
         if (owners.contains(SPELL_LIFESTEAL_OWNER)) available.add(SPELL_LIFESTEAL);
         if (owners.contains(SPELL_EVOCATION_OWNER)) available.add(SPELL_EVOCATION);
         if (SACRED_AURA_HEAD_ITEM_SOURCE_ID.equals(equippedHeadItemSourceId)) available.add(SACRED_AURA);
+        if (owners.contains(SPELL_LIGHTNING_BOLT_OWNER)) available.add(THUNDER_BOLT);
+        if (owners.contains(SPELL_LIGHT_BOLT_OWNER)) available.add(THUNDER_BOLT_CHAIN);
         return List.copyOf(available);
     }
 
@@ -118,6 +126,8 @@ public final class StaffAbilityCalculator {
         if (SPELL_LIFESTEAL.sourceModeId() == sourceModeId) return SPELL_LIFESTEAL;
         if (SPELL_EVOCATION.sourceModeId() == sourceModeId) return SPELL_EVOCATION;
         if (SACRED_AURA.sourceModeId() == sourceModeId) return SACRED_AURA;
+        if (THUNDER_BOLT.sourceModeId() == sourceModeId) return THUNDER_BOLT;
+        if (THUNDER_BOLT_CHAIN.sourceModeId() == sourceModeId) return THUNDER_BOLT_CHAIN;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -217,12 +227,7 @@ public final class StaffAbilityCalculator {
         }
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         double durationMultiplier = owners.contains("arena:spell_duration_engine_amulet") ? 1.2D : 1.0D;
-        int amplifierBonus = 0;
-        if (owners.contains("arena:sorcerer_emblem_amulet")) amplifierBonus += 1;
-        if (owners.contains("arena:avenger_emblem_amulet")) amplifierBonus += 1;
-        if (owners.contains("arena:spell_strength_engine_amulet")) amplifierBonus += 2;
-        if (owners.contains("arena:infused_earring_earring")) amplifierBonus += 2;
-        if (owners.contains("arena:infused_earring_earringdown")) amplifierBonus += 2;
+        int amplifierBonus = calculateAmplifierBonus(owners);
 
         return new EffectParameters(
                 mode.effectId(),
@@ -231,15 +236,19 @@ public final class StaffAbilityCalculator {
         );
     }
 
-    public static double calculateDashStrength(Set<String> activeOwnerKeys) {
+    public static int calculateAmplifierBonus(Set<String> activeOwnerKeys) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
-        int amplifierBonus = 0;
-        if (owners.contains("arena:sorcerer_emblem_amulet")) amplifierBonus += 1;
-        if (owners.contains("arena:avenger_emblem_amulet")) amplifierBonus += 1;
-        if (owners.contains("arena:spell_strength_engine_amulet")) amplifierBonus += 2;
-        if (owners.contains("arena:infused_earring_earring")) amplifierBonus += 2;
-        if (owners.contains("arena:infused_earring_earringdown")) amplifierBonus += 2;
-        return 2.6D + (amplifierBonus * 0.25D);
+        int bonus = 0;
+        if (owners.contains("arena:sorcerer_emblem_amulet")) bonus++;
+        if (owners.contains("arena:avenger_emblem_amulet")) bonus++;
+        if (owners.contains("arena:spell_strength_engine_amulet")) bonus += 2;
+        if (owners.contains("arena:infused_earring_earring")) bonus += 2;
+        if (owners.contains("arena:infused_earring_earringdown")) bonus += 2;
+        return bonus;
+    }
+
+    public static double calculateDashStrength(Set<String> activeOwnerKeys) {
+        return 2.6D + (calculateAmplifierBonus(activeOwnerKeys) * 0.25D);
     }
 
     public enum UseAction {
@@ -268,6 +277,7 @@ public final class StaffAbilityCalculator {
         LIFESTEAL,
         AREA_FANGS,
         INSTANT_HEALTH_AURA,
+        LIGHTNING_CHAIN,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES

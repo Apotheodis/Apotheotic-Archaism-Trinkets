@@ -9,6 +9,8 @@ import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAuraCalculator;
+import dev.apotheotic.archaism.common.combat.StaffLightningCalculator;
+import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
@@ -534,6 +536,74 @@ public final class CoreSmokeTest {
                 || sacredAuraActivation.mode().sourceModeId() != 18
                 || sacredAuraActivation.cooldownUntilTick() != 800L) {
             throw new AssertionError("Sacred Aura must require the exact native HEAD item and retain its 600-tick cooldown/16-tick cast delay");
+        }
+
+        List<StaffAbilityCalculator.Mode> lightningBoltModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.SPELL_LIGHTNING_BOLT_OWNER));
+        List<StaffAbilityCalculator.Mode> lightningChainModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.SPELL_LIGHT_BOLT_OWNER));
+        StaffLightningCalculator.Parameters lightningBase = StaffLightningCalculator.initial(1, 0);
+        StaffLightningCalculator.Parameters lightningChainBase = StaffLightningCalculator.initial(3, 0);
+        StaffLightningCalculator.Parameters lightningBoosted = StaffLightningCalculator.initial(1, 3);
+        StaffLightningCalculator.Parameters lightningNext = StaffLightningCalculator.next(
+                new StaffLightningCalculator.Parameters(10.0D, 15.0D, 1.0D));
+        if (lightningBoltModes.size() != 1 || lightningBoltModes.get(0).sourceModeId() != 19
+                || !lightningBoltModes.get(0).abilityId().equals("thunderbolt")
+                || lightningBoltModes.get(0).baseCooldownTicks() != 400
+                || lightningBoltModes.get(0).delayTicks() != 16
+                || lightningChainModes.size() != 1 || lightningChainModes.get(0).sourceModeId() != 20
+                || !lightningChainModes.get(0).abilityId().equals("thunderboltChain")
+                || lightningChainModes.get(0).baseCooldownTicks() != 800
+                || lightningChainModes.get(0).delayTicks() != 16
+                || StaffAbilityCalculator.modeBySourceId(19) != lightningBoltModes.get(0)
+                || StaffAbilityCalculator.modeBySourceId(20) != lightningChainModes.get(0)) {
+            throw new AssertionError("Thunder Bolt owner gates, source IDs, cooldowns or cast delays changed");
+        }
+        if (lightningBase.damage() != 7.0D || lightningBase.range() != 7.0D
+                || lightningChainBase.damage() != 13.0D || lightningChainBase.range() != 7.0D
+                || lightningBoosted.damage() != 13.0D || lightningBoosted.range() != 8.5D
+                || Math.abs(lightningNext.damage() - 8.5D) > 1.0E-9D
+                || lightningNext.range() != StaffLightningCalculator.MAX_CHAIN_RANGE
+                || Math.abs(lightningNext.pitch() - 0.95D) > 1.0E-9D
+                || !StaffLightningCalculator.shouldContinue(1.0D)
+                || StaffLightningCalculator.shouldContinue(0.999D)
+                || !StaffLightningCalculator.isWithinRange(1.0D, 7.0D)
+                || !StaffLightningCalculator.isWithinRange(49.0D, 7.0D)
+                || StaffLightningCalculator.isWithinRange(0.999D, 7.0D)
+                || StaffLightningCalculator.isWithinRange(49.00001D, 7.0D)) {
+            throw new AssertionError("Thunder Bolt source damage/range/pitch progression changed");
+        }
+
+        UUID lightningCaster = UUID.randomUUID();
+        UUID lightningTarget = UUID.randomUUID();
+        StaffLightningChainScheduler.scheduleSegment(lightningCaster, 100L, "minecraft:overworld",
+                lightningTarget, 0.0D, 0.0D, 0.0D, 3.0D, 0.0D, 0.0D,
+                7.0D, 7.0D, 1.0D, List.of(lightningCaster));
+        if (StaffLightningChainScheduler.pendingCount(lightningCaster) != 3
+                || !StaffLightningChainScheduler.drainDue(lightningCaster, 100L, "minecraft:overworld").isEmpty()) {
+            throw new AssertionError("Thunder Bolt must queue delayed trail and hit tasks");
+        }
+        List<StaffLightningChainScheduler.Task> lightningTrail =
+                StaffLightningChainScheduler.drainDue(lightningCaster, 101L, "minecraft:overworld");
+        if (lightningTrail.size() != 2
+                || lightningTrail.stream().anyMatch(task -> task.type() != StaffLightningChainScheduler.TaskType.TRAIL_PARTICLE)
+                || StaffLightningChainScheduler.pendingCount(lightningCaster) != 1) {
+            throw new AssertionError("Thunder Bolt trail should execute before its delayed hit");
+        }
+        List<StaffLightningChainScheduler.Task> lightningHit =
+                StaffLightningChainScheduler.drainDue(lightningCaster, 103L, "minecraft:overworld");
+        if (lightningHit.size() != 1 || lightningHit.get(0).type() != StaffLightningChainScheduler.TaskType.HIT
+                || !lightningHit.get(0).targetId().equals(lightningTarget)
+                || !lightningHit.get(0).visited().contains(lightningCaster)
+                || StaffLightningChainScheduler.pendingCount(lightningCaster) != 0) {
+            throw new AssertionError("Thunder Bolt hit task must retain target and visited chain data");
+        }
+        StaffLightningChainScheduler.scheduleSegment(lightningCaster, 200L, "minecraft:overworld",
+                lightningTarget, 0.0D, 0.0D, 0.0D, 2.0D, 0.0D, 0.0D,
+                7.0D, 7.0D, 1.0D, List.of(lightningCaster));
+        if (!StaffLightningChainScheduler.drainDue(lightningCaster, 201L, "minecraft:the_nether").isEmpty()
+                || StaffLightningChainScheduler.pendingCount(lightningCaster) != 0) {
+            throw new AssertionError("Thunder Bolt tasks must clear on dimension change");
         }
 
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(

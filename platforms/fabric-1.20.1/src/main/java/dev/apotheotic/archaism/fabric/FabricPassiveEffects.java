@@ -162,6 +162,7 @@ final class FabricPassiveEffects {
             }
             updatePersistentTimers(player, tick);
             processPendingStaffCasts(player);
+            processPendingStaffLightning(player);
             processOwnedVexSummons(player);
             reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
@@ -630,6 +631,82 @@ final class FabricPassiveEffects {
         }
     }
 
+    private static double staffLightningDistanceSquared(double ax, double ay, double az, double bx, double by, double bz) {
+        double dx = ax - bx;
+        double dy = ay - by;
+        double dz = az - bz;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    private static List<LivingEntity> findStaffLightningTargets(
+            ServerPlayerEntity player, double x, double y, double z, double range, List<UUID> visited) {
+        Box bounds = new Box(x - range, y - range, z - range, x + range, y + range, z + range);
+        return player.getServerWorld().getEntitiesByClass(LivingEntity.class, bounds,
+                target -> target != player && target.isAlive()
+                        && !(target instanceof net.minecraft.entity.decoration.ArmorStandEntity)
+                        && !visited.contains(target.getUuid())
+                        && dev.apotheotic.archaism.common.combat.StaffLightningCalculator.isWithinRange(
+                                staffLightningDistanceSquared(target.getX(), target.getY(), target.getZ(), x, y, z), range));
+    }
+
+    private static void startStaffThunderbolt(ServerPlayerEntity player, int sourceModeId) {
+        var world = player.getServerWorld();
+        int level = sourceModeId == 20 ? 3 : 1;
+        var parameters = dev.apotheotic.archaism.common.combat.StaffLightningCalculator.initial(
+                level, StaffAbilityCalculator.calculateAmplifierBonus(activeOwnerKeys(player)));
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ITEM_TRIDENT_THUNDER,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, (float) parameters.pitch());
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.ELECTRIC_SPARK,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 10, 0.35D, 0.35D, 0.35D, 0.04D);
+
+        List<UUID> visited = List.of(player.getUuid());
+        List<LivingEntity> targets = findStaffLightningTargets(
+                player, player.getX(), player.getY(), player.getZ(), parameters.range(), visited);
+        if (targets.isEmpty()) return;
+        LivingEntity first = targets.get(0);
+        dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.scheduleSegment(
+                player.getUuid(), world.getTime(), world.getRegistryKey().getValue().toString(), first.getUuid(),
+                player.getX(), player.getY(), player.getZ(), first.getX(), first.getY(), first.getZ(),
+                parameters.damage(), parameters.range(), parameters.pitch(), visited);
+    }
+
+    private static void processPendingStaffLightning(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        String dimensionId = world.getRegistryKey().getValue().toString();
+        for (var task : dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.drainDue(
+                player.getUuid(), world.getTime(), dimensionId)) {
+            if (task.type() == dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.TaskType.TRAIL_PARTICLE) {
+                world.spawnParticles(net.minecraft.particle.ParticleTypes.ELECTRIC_SPARK,
+                        task.x(), task.y(), task.z(), 2, 0.0D, 0.0D, 0.0D, 0.01D);
+                continue;
+            }
+            net.minecraft.entity.Entity entity = world.getEntity(task.targetId());
+            if (!(entity instanceof LivingEntity target) || !target.isAlive()) continue;
+            target.damage(player.getDamageSources().magic(), (float) task.damage());
+            world.playSound(null, task.x(), task.y(), task.z(),
+                    net.minecraft.sound.SoundEvents.ITEM_TRIDENT_THUNDER,
+                    net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, (float) task.pitch());
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.ELECTRIC_SPARK,
+                    task.x(), task.y() + 1.0D, task.z(), 12, 0.3D, 0.3D, 0.3D, 0.05D);
+
+            var next = dev.apotheotic.archaism.common.combat.StaffLightningCalculator.next(
+                    new dev.apotheotic.archaism.common.combat.StaffLightningCalculator.Parameters(
+                            task.damage(), task.range(), task.pitch()));
+            if (!dev.apotheotic.archaism.common.combat.StaffLightningCalculator.shouldContinue(next.damage())) continue;
+            List<UUID> visited = new ArrayList<>(task.visited());
+            if (!visited.contains(target.getUuid())) visited.add(target.getUuid());
+            List<LivingEntity> candidates = findStaffLightningTargets(
+                    player, task.x(), task.y(), task.z(), next.range(), visited);
+            if (candidates.isEmpty()) continue;
+            LivingEntity nextTarget = candidates.get(0);
+            dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.scheduleSegment(
+                    player.getUuid(), world.getTime(), dimensionId, nextTarget.getUuid(),
+                    task.x(), task.y(), task.z(), nextTarget.getX(), nextTarget.getY(), nextTarget.getZ(),
+                    next.damage(), next.range(), next.pitch(), visited);
+        }
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -652,6 +729,11 @@ final class FabricPassiveEffects {
         if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
                 || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
             spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.LIGHTNING_CHAIN) {
+            startStaffThunderbolt(player, mode.sourceModeId());
             return;
         }
 

@@ -541,6 +541,82 @@ final class NeoForgePassiveEffects {
         }
     }
 
+    private static double staffLightningDistanceSquared(double ax, double ay, double az, double bx, double by, double bz) {
+        double dx = ax - bx;
+        double dy = ay - by;
+        double dz = az - bz;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    private static List<LivingEntity> findStaffLightningTargets(
+            ServerPlayer player, double x, double y, double z, double range, List<UUID> visited) {
+        AABB bounds = new AABB(x - range, y - range, z - range, x + range, y + range, z + range);
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class, bounds,
+                target -> target != player && target.isAlive()
+                        && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                        && !visited.contains(target.getUUID())
+                        && dev.apotheotic.archaism.common.combat.StaffLightningCalculator.isWithinRange(
+                                staffLightningDistanceSquared(target.getX(), target.getY(), target.getZ(), x, y, z), range));
+    }
+
+    private static void startStaffThunderbolt(ServerPlayer player, int sourceModeId) {
+        var level = player.serverLevel();
+        int spellLevel = sourceModeId == 20 ? 3 : 1;
+        var parameters = dev.apotheotic.archaism.common.combat.StaffLightningCalculator.initial(
+                spellLevel, StaffAbilityCalculator.calculateAmplifierBonus(activeOwnerKeys(player)));
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.TRIDENT_THUNDER,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, (float) parameters.pitch());
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 10, 0.35D, 0.35D, 0.35D, 0.04D);
+
+        List<UUID> visited = List.of(player.getUUID());
+        List<LivingEntity> targets = findStaffLightningTargets(
+                player, player.getX(), player.getY(), player.getZ(), parameters.range(), visited);
+        if (targets.isEmpty()) return;
+        LivingEntity first = targets.get(0);
+        dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.scheduleSegment(
+                player.getUUID(), level.getGameTime(), level.dimension().location().toString(), first.getUUID(),
+                player.getX(), player.getY(), player.getZ(), first.getX(), first.getY(), first.getZ(),
+                parameters.damage(), parameters.range(), parameters.pitch(), visited);
+    }
+
+    private static void processPendingStaffLightning(ServerPlayer player) {
+        var level = player.serverLevel();
+        String dimensionId = level.dimension().location().toString();
+        for (var task : dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.drainDue(
+                player.getUUID(), level.getGameTime(), dimensionId)) {
+            if (task.type() == dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.TaskType.TRAIL_PARTICLE) {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                        task.x(), task.y(), task.z(), 2, 0.0D, 0.0D, 0.0D, 0.01D);
+                continue;
+            }
+            net.minecraft.world.entity.Entity entity = level.getEntity(task.targetId());
+            if (!(entity instanceof LivingEntity target) || !target.isAlive()) continue;
+            target.hurt(player.damageSources().magic(), (float) task.damage());
+            level.playSound(null, task.x(), task.y(), task.z(),
+                    net.minecraft.sounds.SoundEvents.TRIDENT_THUNDER,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, (float) task.pitch());
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    task.x(), task.y() + 1.0D, task.z(), 12, 0.3D, 0.3D, 0.3D, 0.05D);
+
+            var next = dev.apotheotic.archaism.common.combat.StaffLightningCalculator.next(
+                    new dev.apotheotic.archaism.common.combat.StaffLightningCalculator.Parameters(
+                            task.damage(), task.range(), task.pitch()));
+            if (!dev.apotheotic.archaism.common.combat.StaffLightningCalculator.shouldContinue(next.damage())) continue;
+            List<UUID> visited = new ArrayList<>(task.visited());
+            if (!visited.contains(target.getUUID())) visited.add(target.getUUID());
+            List<LivingEntity> candidates = findStaffLightningTargets(
+                    player, task.x(), task.y(), task.z(), next.range(), visited);
+            if (candidates.isEmpty()) continue;
+            LivingEntity nextTarget = candidates.get(0);
+            dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.scheduleSegment(
+                    player.getUUID(), level.getGameTime(), dimensionId, nextTarget.getUUID(),
+                    task.x(), task.y(), task.z(), nextTarget.getX(), nextTarget.getY(), nextTarget.getZ(),
+                    next.damage(), next.range(), next.pitch(), visited);
+        }
+    }
+
     private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -564,6 +640,11 @@ final class NeoForgePassiveEffects {
         if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
                 || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
             spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.LIGHTNING_CHAIN) {
+            startStaffThunderbolt(player, mode.sourceModeId());
             return;
         }
 
@@ -701,6 +782,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
         }
         updatePersistentTimers(player, gameTime);
         processPendingStaffCasts(player);
+        processPendingStaffLightning(player);
         processOwnedVexSummons(player);
         reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
