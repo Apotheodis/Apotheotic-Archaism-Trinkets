@@ -23,13 +23,13 @@ One loader-independent gameplay core backs four isolated platform builds. Curios
 
 The four supplied Bedrock archives contain **857 unique accessory identifiers** in 1,766 registry entries across **21 logical slots**. The source scan found local item definitions for **621 items**. Another **236 identifiers** have no local item definition in the supplied archives.
 
-All 857 IDs remain in the common runtime registry. The 621 local definitions are registered as Java items; the 236 unresolved IDs retain their original namespaced IDs and use standard optional item-tag entries. If an installed companion mod provides one of those original IDs, the native Curios/Trinkets reader recognizes it without a hard dependency or a fabricated replacement.
+All 857 IDs remain in the common runtime registry. The 621 local accessory definitions are registered as Java items; the 236 unresolved accessory IDs retain their original namespaced IDs and use standard optional item-tag entries. In addition, the generator now registers every locally defined item from all four source archives—not only accessories—so ordinary gameplay items referenced by abilities (including soul drops and staffs) receive their source-derived item settings, names, textures and item models.
 
 The passive-effects map contains **449 rules across 284 owner keys**, including runtime-state tags that are not fixed item/slot pairs. The passive immunity map contains **137 owner keys and 292 effect-immunity assignments**.
 
 ## Implemented
 
-- Generated common accessory registry and item profiles for all local Bedrock item definitions.
+- Generated common accessory registry and item profiles for all local Bedrock item definitions, plus every other locally defined source item used by gameplay scripts.
 - 21 native Curios slots and 21 native Trinkets slots, with player assignments and item tags.
 - Original item textures, English names, flat/handheld item models and source empty-slot glyphs.
 - Java item stack limits, durability, rarity and fire resistance from the source item components.
@@ -48,7 +48,7 @@ The passive-effects map contains **449 rules across 284 owner keys**, including 
 
 ## Current limitations
 
-The 621 local items are still generic Java item instances; their source names, stacks, durability, rarity, fire resistance and hand-held rendering metadata are preserved, but other bespoke use actions, several attack attributes, some glint overrides, wearable behavior, and item-specific active abilities remain incomplete. Conscious Star is the first source-backed active-use action; its particles/sounds and in-game targeting behavior still need visual/runtime validation. The remaining 236 IDs are optional references to companion items, not local replacements.
+Source-defined items are still generic Java item instances unless a dedicated behavior adapter exists; their available source names, stacks, durability, rarity, fire resistance, textures and flat/hand-held item models are preserved, but bespoke use actions, several attack attributes, some glint overrides, wearable behavior, and item-specific active abilities remain incomplete. Conscious Star is the first source-backed active-use action; its particles/sounds and in-game targeting behavior still need visual/runtime validation. The remaining 236 IDs are optional references to companion items, not local replacements.
 
 Dynamic counters now persist in entity tags, and several source timer/counter transitions are ported. Some counter-triggered offensive damage/status bonuses remain queued for the next runtime pass. Fabric 1.20.1 exposes a pre-damage allow hook rather than the post-damage callback used by the other targets, so its defensive Sacred Skull heal/reflect is deferred to the server executor after the current damage call; exact timing still needs in-game validation. Recipes, loot, crafting stations, supporting blocks/entities, static attribute/damage integration, complete client UI validation and in-game client/server regression tests are still outstanding. Successful CI builds prove compile/package compatibility only; they do not establish full gameplay parity.
 
