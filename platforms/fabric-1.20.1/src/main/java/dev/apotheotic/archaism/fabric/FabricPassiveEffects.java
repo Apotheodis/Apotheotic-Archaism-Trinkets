@@ -677,7 +677,7 @@ final class FabricPassiveEffects {
             var health = summon.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
-                        "arena:calamity_wither_skeleton", bonuses.health()));
+                        StaffSkeletonSummonCalculator.sourceEntityId(variant), bonuses.health()));
                 summon.setHealth((float) health.getValue());
             }
             if (world.spawnEntity(summon)) {
@@ -724,7 +724,8 @@ final class FabricPassiveEffects {
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
             var health = knight.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
             if (health != null) {
-                health.setBaseValue(health.getBaseValue() + bonuses.health());
+                health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
+                        "arena:calamity_wither_skeleton", bonuses.health()));
                 knight.setHealth((float) health.getValue());
             }
             world.spawnEntity(knight);
