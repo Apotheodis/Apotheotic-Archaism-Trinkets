@@ -417,8 +417,9 @@ final class FabricPassiveEffects {
     /** Fires the source-delayed staff projectile using the native small-fireball behavior. */
     private static void spawnStaffFireball(ServerPlayerEntity player) {
         var world = player.getServerWorld();
-        Vec3d velocity = player.getRotationVec(1.0F).multiply(2.0D);
-        var fireball = new net.minecraft.entity.projectile.SmallFireballEntity(world, player, velocity);
+        Vec3d direction = player.getRotationVec(1.0F);
+        var fireball = new net.minecraft.entity.projectile.SmallFireballEntity(world, player, direction);
+        fireball.setVelocity(direction.multiply(2.0D));
         fireball.setPosition(player.getX(), player.getY() + player.getHeight() * 0.85D, player.getZ());
         world.spawnEntity(fireball);
         world.playSound(null, player.getX(), player.getY(), player.getZ(),
