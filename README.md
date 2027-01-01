@@ -23,13 +23,13 @@ One loader-independent gameplay core backs four isolated platform builds. Curios
 
 The four supplied Bedrock archives contain **857 unique accessory identifiers** in 1,766 registry entries across **21 logical slots**. The source scan found local item definitions for **621 items**. Another **236 identifiers** have no local item definition in the supplied archives.
 
-All 857 IDs remain in the common runtime registry. The 621 local accessory definitions are registered as Java items; the 236 unresolved accessory IDs retain their original namespaced IDs and use standard optional item-tag entries. In addition, the generator now registers every locally defined item from all four source archives—not only accessories—so ordinary gameplay items referenced by abilities (including soul drops and staffs) receive their source-derived item settings, names, textures and item models.
+All 857 IDs remain in the common runtime registry. The 621 local accessory definitions are registered as Java items; the 236 unresolved accessory IDs retain their original namespaced IDs and use standard optional item-tag entries. In addition, the generator now registers every locally defined item from all four source archives—not only accessories—so ordinary gameplay items referenced by abilities (including soul drops and staffs) receive their source-derived item settings, names, textures and item models. A generated Java-ID-to-Bedrock-ID map covers all of these items, allowing gameplay adapters to resolve non-accessory held and dropped items back to their exact source identifiers.
 
 The passive-effects map contains **449 rules across 284 owner keys**, including runtime-state tags that are not fixed item/slot pairs. The passive immunity map contains **137 owner keys and 292 effect-immunity assignments**.
 
 ## Implemented
 
-- Generated common accessory registry and item profiles for all local Bedrock item definitions, plus every other locally defined source item used by gameplay scripts.
+- Generated common accessory registry and item profiles for all local Bedrock item definitions, plus every other locally defined source item used by gameplay scripts; a generated source-ID map resolves every local Java item ID back to its Bedrock identifier.
 - 21 native Curios slots and 21 native Trinkets slots, with player assignments and item tags.
 - Original item textures, English names, flat/handheld item models and source empty-slot glyphs.
 - Java item stack limits, durability, rarity and fire resistance from the source item components.
