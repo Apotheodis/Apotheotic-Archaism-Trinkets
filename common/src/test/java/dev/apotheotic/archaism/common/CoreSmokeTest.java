@@ -10,6 +10,7 @@ import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
+import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -363,19 +364,24 @@ public final class CoreSmokeTest {
         }
         Set<String> evokerMaskOwners = Set.of(StaffAbilityCalculator.EVOKER_MASK_OWNER);
         List<StaffAbilityCalculator.Mode> evokerModes = StaffAbilityCalculator.availableModes(evokerMaskOwners);
-        if (evokerModes.size() != 3
-                || evokerModes.get(0).sourceModeId() != 9
-                || evokerModes.get(0).baseCooldownTicks() != 300
-                || evokerModes.get(0).delayTicks() != 15
-                || !evokerModes.get(0).abilityId().equals("fang_aura")
-                || evokerModes.get(1).sourceModeId() != 10
-                || evokerModes.get(1).baseCooldownTicks() != 340
+        if (evokerModes.size() != 4
+                || evokerModes.get(0).sourceModeId() != 8
+                || evokerModes.get(0).baseCooldownTicks() != StaffSummonCalculator.VEX_BASE_COOLDOWN_TICKS
+                || evokerModes.get(0).delayTicks() != StaffSummonCalculator.VEX_CAST_DELAY_TICKS
+                || !evokerModes.get(0).abilityId().equals("summon_vexes")
+                || evokerModes.get(1).sourceModeId() != 9
+                || evokerModes.get(1).baseCooldownTicks() != 300
                 || evokerModes.get(1).delayTicks() != 15
-                || !evokerModes.get(1).abilityId().equals("fang_line")
-                || evokerModes.get(2).sourceModeId() != 11
-                || evokerModes.get(2).baseCooldownTicks() != 400
-                || evokerModes.get(2).delayTicks() != 16
-                || !evokerModes.get(2).abilityId().equals("wind_knockback")
+                || !evokerModes.get(1).abilityId().equals("fang_aura")
+                || evokerModes.get(2).sourceModeId() != 10
+                || evokerModes.get(2).baseCooldownTicks() != 340
+                || evokerModes.get(2).delayTicks() != 15
+                || !evokerModes.get(2).abilityId().equals("fang_line")
+                || evokerModes.get(3).sourceModeId() != 11
+                || evokerModes.get(3).baseCooldownTicks() != 400
+                || evokerModes.get(3).delayTicks() != 16
+                || !evokerModes.get(3).abilityId().equals("wind_knockback")
+                || StaffAbilityCalculator.modeBySourceId(8) == null
                 || StaffAbilityCalculator.modeBySourceId(9) == null
                 || StaffAbilityCalculator.modeBySourceId(10) == null
                 || StaffAbilityCalculator.modeBySourceId(11) == null
@@ -384,13 +390,35 @@ public final class CoreSmokeTest {
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(9.0D) != 1.0D) {
             throw new AssertionError("Evoker Mask mode gating, source IDs, cooldowns, or timings changed");
         }
-        staffState.setInt(StaffAbilityCalculator.MODE_PROPERTY, 0);
+        staffState.setInt(StaffAbilityCalculator.MODE_PROPERTY, 1);
         StaffAbilityCalculator.UseResult windCast = StaffAbilityCalculator.resolveUse(
                 evokerMaskOwners, "arena:marble_staff", "arena:marble_staff", false, 2000L, staffState);
         if (windCast.action() != StaffAbilityCalculator.UseAction.ACTIVATED
                 || windCast.mode().sourceModeId() != 9
                 || windCast.cooldownUntilTick() != 2300L) {
             throw new AssertionError("Evoker Mask selected-mode activation or Circle of Fangs cooldown changed");
+        }
+        StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
+                Set.of("arena:celestial_emblem_amulet", "arena:haunted_ring_ring",
+                        "arena:summoner_wand_amulet", "arena:overflowing_core_charm"),
+                Set.of("arena:hades_chestplate", "arena:witch_hat", "arena:mage_boots"),
+                "arena:marble_staff");
+        if (summonBonuses.summonCount() != 3
+                || summonBonuses.meleeDamage() != 2
+                || summonBonuses.rangedDamage() != 3
+                || summonBonuses.health() != 10
+                || StaffSummonCalculator.availableSlots(3, 2, 4) != 1
+                || StaffSummonCalculator.summonCount(3, 2, 4) != 1
+                || StaffSummonCalculator.summonCount(3, 2, 5) != 0) {
+            throw new AssertionError("Vex summon cap or source-derived equipment bonuses changed");
+        }
+        List<StaffSummonCalculator.SummonPosition> vexRing =
+                StaffSummonCalculator.ring(0.0D, 1.0D, 3);
+        if (vexRing.size() != 3
+                || Math.abs(vexRing.get(0).x()) > 1.0E-9D
+                || Math.abs(vexRing.get(0).z() - 2.5D) > 1.0E-9D
+                || Math.abs(vexRing.get(0).y() - 1.2D) > 1.0E-9D) {
+            throw new AssertionError("Vex summons must use the source 2.5-block radial formation and 1.2-block vertical offset");
         }
         List<StaffFangPattern.FangPosition> circleFangs = StaffFangPattern.circle(0.0D, 1.0D);
         if (circleFangs.size() != 8
