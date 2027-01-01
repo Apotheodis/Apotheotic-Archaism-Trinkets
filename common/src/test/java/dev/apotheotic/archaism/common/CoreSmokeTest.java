@@ -84,7 +84,7 @@ public final class CoreSmokeTest {
         for (String requiredPath : List.of(
                 "zombie_soul", "skeleton_soul", "blaze_soul", "spider_soul",
                 "cave_spider_soul", "magma_soul",
-                "marble_staff", "hemlock_staff", "pumpkim_staff")) {
+                "witch_staff", "marble_staff", "hemlock_staff", "pumpkim_staff")) {
             if (!registeredItemPaths.contains(requiredPath)) {
                 throw new AssertionError("Source-defined gameplay item was not registered: " + requiredPath);
             }
