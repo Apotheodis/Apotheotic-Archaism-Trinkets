@@ -7,6 +7,7 @@ public final class StaffSkeletonSummonCalculator {
     public static final int CAST_DELAY_TICKS = 15;
     public static final int INITIAL_SLOWNESS_TICKS = 30;
     public static final int INITIAL_SLOWNESS_AMPLIFIER = 10;
+    public static final double PARCHED_MOVEMENT_SPEED = 0.26D;
 
     private StaffSkeletonSummonCalculator() {}
 
