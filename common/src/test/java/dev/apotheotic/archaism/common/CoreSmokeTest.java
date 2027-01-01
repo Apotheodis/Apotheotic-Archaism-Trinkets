@@ -9,6 +9,7 @@ import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAuraCalculator;
+import dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator;
 import dev.apotheotic.archaism.common.combat.StaffLightningCalculator;
 import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
