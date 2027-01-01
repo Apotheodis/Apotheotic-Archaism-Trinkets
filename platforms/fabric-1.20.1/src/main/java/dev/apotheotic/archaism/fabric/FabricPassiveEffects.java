@@ -557,6 +557,9 @@ final class FabricPassiveEffects {
             var attack = vex.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(
                     StaffSummonCalculator.sourceSummonAttackDamage(sourceEntityId) + bonuses.meleeDamage());
+            var movement = vex.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+            if (movement != null) movement.setBaseValue(
+                    StaffSummonCalculator.sourceSummonMovementSpeed(sourceEntityId));
             var health = vex.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(sourceEntityId, bonuses.health()));
