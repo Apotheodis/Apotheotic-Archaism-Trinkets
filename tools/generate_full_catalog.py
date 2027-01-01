@@ -24,6 +24,7 @@ RETALIATORY_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/g
 IMMUNITY_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedPassiveImmunityCatalog.java"
 CATALOG_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedAccessoryCatalog.java"
 ITEM_PROFILES_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedItemProfiles.java"
+SOURCE_ITEM_MAP_JAVA = ROOT / "common/src/main/java/dev/apotheotic/archaism/common/generated/GeneratedSourceItemMap.java"
 ICONS = {
     "head":"empty_head.png","body":"empty_body.png","feet":"empty_feet.png",
     "necklace":"empty_necklace.png","ring":"empty_ring.png","charm":"empty_charm.png",
@@ -410,6 +411,27 @@ def main() -> int:
         profile_lines.extend(["    );", "}", ""])
         ITEM_PROFILES_JAVA.parent.mkdir(parents=True, exist_ok=True)
         ITEM_PROFILES_JAVA.write_text("\n".join(profile_lines), encoding="utf-8")
+
+        # Keep the complete source-ID mapping separate from the accessory-only
+        # registry so active-use scripts can resolve ordinary held/dropped items.
+        source_map_lines = [
+            "package dev.apotheotic.archaism.common.generated;", "",
+            "import java.util.Map;", "",
+            "/** Generated source-ID mapping for every locally defined Bedrock item. */",
+            "public final class GeneratedSourceItemMap {",
+            "    private GeneratedSourceItemMap() {}",
+            "    public static final Map<String, String> SOURCE_BY_JAVA_ID = Map.ofEntries("
+        ]
+        for index, java_path in enumerate(all_item_paths):
+            source_id = registered_item_paths[java_path]
+            java_item_id = "archaism_trinkets:" + java_path
+            source_map_lines.append(
+                "        Map.entry(" + json.dumps(java_item_id) + ", " + json.dumps(source_id) + ")"
+                + ("," if index < len(all_item_paths) - 1 else "")
+            )
+        source_map_lines.extend(["    );", "}", ""])
+        SOURCE_ITEM_MAP_JAVA.parent.mkdir(parents=True, exist_ok=True)
+        SOURCE_ITEM_MAP_JAVA.write_text("\n".join(source_map_lines), encoding="utf-8")
 
         passive_lines = [
             "package dev.apotheotic.archaism.common.generated;", "",
