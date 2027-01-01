@@ -276,7 +276,7 @@ final class FabricPassiveEffects {
         player.addExperienceLevels(-activation.experienceLevelCost());
         state.setNumber(ConsciousStarCalculator.COOLDOWN_KEY, activation.cooldownUntilTick());
         var world = player.getWorld();
-        var damageSource = world.getDamageSources().indirectMagic(player, player);
+        var damageSource = player.getDamageSources().indirectMagic(player, player);
         double range = ConsciousStarCalculator.MAXIMUM_TARGET_DISTANCE;
         for (var target : world.getOtherEntities(player, player.getBoundingBox().expand(range))) {
             if (target instanceof net.minecraft.entity.ItemEntity
