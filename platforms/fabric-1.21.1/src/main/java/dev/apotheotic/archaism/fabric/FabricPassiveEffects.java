@@ -249,7 +249,7 @@ final class FabricPassiveEffects {
             String name = vexTeamName(player);
             team = scoreboard.getTeam(name);
             if (team == null) team = scoreboard.addTeam(name);
-            scoreboard.addPlayerToTeam(player.getEntityName(), team);
+            scoreboard.addPlayerToTeam(player.getName().getString(), team);
             player.addCommandTag("archaism:vex_temp_team");
         }
         return team;
@@ -257,7 +257,7 @@ final class FabricPassiveEffects {
 
     private static void addToVexTeam(ServerPlayerEntity player, net.minecraft.entity.Entity entity) {
         Team team = ensureVexTeam(player);
-        player.getServer().getScoreboard().addPlayerToTeam(entity.getEntityName(), team);
+        player.getServer().getScoreboard().addPlayerToTeam(entity.getName().getString(), team);
     }
 
     private static Set<String> staffEquipmentSourceIds(ServerPlayerEntity player) {
@@ -321,7 +321,7 @@ final class FabricPassiveEffects {
                 Scoreboard scoreboard = player.getServer().getScoreboard();
                 Team team = scoreboard.getTeam(vexTeamName(player));
                 if (team != null) {
-                    scoreboard.removePlayerFromTeam(player.getEntityName(), team);
+                    scoreboard.removePlayerFromTeam(player.getName().getString(), team);
                     scoreboard.removeTeam(team);
                 }
                 player.removeCommandTag("archaism:vex_temp_team");
@@ -330,9 +330,9 @@ final class FabricPassiveEffects {
             return;
         }
         if (controller == null) return;
-        Monster target = player.getServerWorld().getEntitiesByType(
-                net.minecraft.util.TypeFilter.instanceOf(Monster.class),
-                mob -> mob != controller && !(mob instanceof VexEntity)
+        LivingEntity target = player.getServerWorld().getEntitiesByType(
+                net.minecraft.util.TypeFilter.instanceOf(LivingEntity.class),
+                mob -> mob != controller && mob instanceof Monster
                         && mob.isAlive() && !mob.isTeammate(player))
                 .stream().min(java.util.Comparator.comparingDouble(
                         mob -> mob.squaredDistanceTo(player)))
