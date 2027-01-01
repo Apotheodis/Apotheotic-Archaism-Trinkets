@@ -45,6 +45,10 @@ public final class StaffAbilityCalculator {
                     900, 16, "minecraft:wither", 300, 1, TargetGroup.MONSTERS)
     );
 
+    private static final Mode EVOKER_CIRCLE_FANGS = new Mode(9, "fang_aura", "Circle of Fangs",
+            Kind.CIRCLE_FANGS, 300, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode EVOKER_LINE_FANGS = new Mode(10, "fang_line", "Line of Fangs",
+            Kind.LINE_FANGS, 340, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode EVOKER_WIND_KNOCKBACK = new Mode(11, "wind_knockback", "Wind Knockback",
             Kind.WIND_KNOCKBACK, 400, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
@@ -58,11 +62,17 @@ public final class StaffAbilityCalculator {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         List<Mode> available = new java.util.ArrayList<>();
         if (owners.contains(WITCH_MASK_OWNER)) available.addAll(WITCH_MASK_MODES);
-        if (owners.contains(EVOKER_MASK_OWNER)) available.add(EVOKER_WIND_KNOCKBACK);
+        if (owners.contains(EVOKER_MASK_OWNER)) {
+            available.add(EVOKER_CIRCLE_FANGS);
+            available.add(EVOKER_LINE_FANGS);
+            available.add(EVOKER_WIND_KNOCKBACK);
+        }
         return List.copyOf(available);
     }
 
     public static Mode modeBySourceId(int sourceModeId) {
+        if (EVOKER_CIRCLE_FANGS.sourceModeId() == sourceModeId) return EVOKER_CIRCLE_FANGS;
+        if (EVOKER_LINE_FANGS.sourceModeId() == sourceModeId) return EVOKER_LINE_FANGS;
         if (EVOKER_WIND_KNOCKBACK.sourceModeId() == sourceModeId) return EVOKER_WIND_KNOCKBACK;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
@@ -193,7 +203,9 @@ public final class StaffAbilityCalculator {
         POSITIVE_AURA,
         NEGATIVE_AURA,
         DASH,
-        WIND_KNOCKBACK
+        WIND_KNOCKBACK,
+        CIRCLE_FANGS,
+        LINE_FANGS
     }
 
     public enum TargetGroup {
