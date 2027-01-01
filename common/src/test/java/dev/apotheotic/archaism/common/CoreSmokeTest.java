@@ -1569,19 +1569,42 @@ public final class CoreSmokeTest {
         }
 
         double passiveXp = KillExperienceCalculator.calculateBonus(
-                Set.of("arena:iron_emerald_earring_earring"), true, false, false, false, false);
+                Set.of("arena:iron_emerald_earring_earring"),
+                true, false, false, false, false, false, false);
+        double babyPassiveXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"),
+                true, true, false, false, false, false, false);
+        double babyUndeadXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"),
+                false, true, true, false, false, false, false);
+        double adultUndeadXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"),
+                true, false, true, false, false, false, false);
         double normalXp = KillExperienceCalculator.calculateBonus(
-                Set.of("g:experience_amulet_amulet"), false, true, false, false, false);
+                Set.of("g:experience_amulet_amulet"),
+                false, false, false, true, false, false, false);
+        double specialXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"),
+                false, false, false, true, true, false, false);
+        double bruteXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"),
+                false, false, false, true, false, true, false);
         double bossXp = KillExperienceCalculator.calculateBonus(
-                Set.of("arena:archaic_arnold_archaiccharm"), false, true, false, false, true);
+                Set.of("arena:archaic_arnold_archaiccharm"),
+                false, false, false, true, false, false, true);
         double stackedXp = KillExperienceCalculator.calculateBonus(
                 Set.of("g:experience_amulet_amulet", "arena:agustin_doll_doll"),
-                true, false, false, false, false);
+                true, false, false, false, false, false, false);
         if (Math.abs(passiveXp - 0.4D) > 1.0e-9
+                || Math.abs(babyPassiveXp - 2.0D) > 1.0e-9
+                || Math.abs(babyUndeadXp - 5.0D) > 1.0e-9
+                || Math.abs(adultUndeadXp) > 1.0e-9
                 || Math.abs(normalXp - 5.0D) > 1.0e-9
+                || Math.abs(specialXp - 15.0D) > 1.0e-9
+                || Math.abs(bruteXp - 100.0D) > 1.0e-9
                 || Math.abs(bossXp - 500.0D) > 1.0e-9
                 || Math.abs(stackedXp - 4.0D) > 1.0e-9) {
-            throw new AssertionError("Source kill XP tiers or accessory stacking were not preserved");
+            throw new AssertionError("Source kill XP baby/undead tiers, precedence or accessory stacking changed");
         }
         Set<String> xpState = new HashSet<>();
         TaggedSourceDynamicPropertyStore xpStore = new TaggedSourceDynamicPropertyStore(
