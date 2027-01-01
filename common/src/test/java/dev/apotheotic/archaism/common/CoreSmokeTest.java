@@ -721,6 +721,16 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 45) != 104.0D) {
             throw new AssertionError("Source summon base health or life-bonus scaling changed");
         }
+        if (!StaffSummonCalculator.OWNER_FOLLOW_TAG.equals("archaism:following_owner")
+                || StaffSummonCalculator.OWNER_FOLLOW_SPEED != 1.0D
+                || StaffSummonCalculator.shouldStartOwnerFollow(64.0D)
+                || !StaffSummonCalculator.shouldStartOwnerFollow(64.01D)
+                || !StaffSummonCalculator.shouldStartOwnerFollow(100.0D)
+                || !StaffSummonCalculator.shouldStopOwnerFollow(16.0D)
+                || !StaffSummonCalculator.shouldStopOwnerFollow(15.99D)
+                || StaffSummonCalculator.shouldStopOwnerFollow(16.01D)) {
+            throw new AssertionError("Summon owner-follow start/stop thresholds or speed changed");
+        }
         if (!StaffSummonCalculator.CALAMITY_KNIGHT_TAG.equals("archaism:calamity_knight")
                 || StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS != 280) {
             throw new AssertionError("Calamity source melee marker or 14-second Wither duration changed");
