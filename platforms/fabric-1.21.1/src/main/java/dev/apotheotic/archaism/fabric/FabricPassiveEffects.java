@@ -168,7 +168,7 @@ final class FabricPassiveEffects {
             processPendingStaffCasts(player);
             processPendingStaffLightning(player);
             processOwnedVexSummons(player);
-            $1processStaffInfernalCharge(player);
+            processStaffInfernalCharge(player);
             reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
@@ -510,7 +510,7 @@ final class FabricPassiveEffects {
         long now = player.getWorld().getTime();
         double expiresAt = state.getNumber(INFERNAL_CHARGE_UNTIL_KEY, 0.0D);
         if (!Double.isFinite(expiresAt) || expiresAt <= now) {
-            player.removeScoreboardTag(INFERNAL_CHARGE_TAG);
+            player.removeCommandTag(INFERNAL_CHARGE_TAG);
             state.setNumber(INFERNAL_CHARGE_UNTIL_KEY, 0.0D);
             return;
         }

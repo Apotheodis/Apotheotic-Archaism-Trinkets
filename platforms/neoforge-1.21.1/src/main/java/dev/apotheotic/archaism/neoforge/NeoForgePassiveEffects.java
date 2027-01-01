@@ -1017,7 +1017,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
         processPendingStaffCasts(player);
         processPendingStaffLightning(player);
         processOwnedVexSummons(player);
-        $1processStaffInfernalCharge(player);
+        processStaffInfernalCharge(player);
         reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
     }
