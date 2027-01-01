@@ -25,6 +25,7 @@ public final class StaffAbilityCalculator {
     public static final String CROWN_OF_CALAMITY_OWNER = "arena:crown_of_calamity_head";
     public static final String CROWN_OF_EXPERTISE_OWNER = "arena:crown_of_expertise_head";
     public static final String ARCANE_HOOD_OWNER = "arena:arcane_hood_face";
+    public static final String INFERNAL_HEART_OWNER = "arena:infernal_heart_heartycharm";
     public static final String SACRED_AURA_HEAD_ITEM_SOURCE_ID = "arena:aureola_helmet";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
@@ -92,6 +93,8 @@ public final class StaffAbilityCalculator {
             Kind.SUMMON_ARCANE_VEXES, 2400, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode SELF_RESIST = new Mode(25, "self_resist", "Resistance III",
             Kind.SELF_RESIST, 1200, 7, null, 0, 0, TargetGroup.SELF);
+    private static final Mode INFERNAL_CHARGE = new Mode(27, "fire_aot", "Fire AoE",
+            Kind.INFERNAL_CHARGE, 1600, 7, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -132,6 +135,7 @@ public final class StaffAbilityCalculator {
             available.add(SUMMON_ARCANE);
             available.add(SELF_RESIST);
         }
+        if (owners.contains(INFERNAL_HEART_OWNER)) available.add(INFERNAL_CHARGE);
         return List.copyOf(available);
     }
 
@@ -154,6 +158,7 @@ public final class StaffAbilityCalculator {
         if (SUMMON_ANGELS.sourceModeId() == sourceModeId) return SUMMON_ANGELS;
         if (SUMMON_ARCANE.sourceModeId() == sourceModeId) return SUMMON_ARCANE;
         if (SELF_RESIST.sourceModeId() == sourceModeId) return SELF_RESIST;
+        if (INFERNAL_CHARGE.sourceModeId() == sourceModeId) return INFERNAL_CHARGE;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -309,6 +314,7 @@ public final class StaffAbilityCalculator {
         SUMMON_ANGELIC_VEXES,
         SUMMON_ARCANE_VEXES,
         SELF_RESIST,
+        INFERNAL_CHARGE,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES

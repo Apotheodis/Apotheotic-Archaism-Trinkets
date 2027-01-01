@@ -89,6 +89,8 @@ final class FabricPassiveEffects {
     private static final String DASH_USES_KEY = "archaism:dash_uses";
     private static final String DASH_LAST_TICK_KEY = "archaism:dash_last_tick";
     private static final String JUMP_USES_KEY = "archaism:jump_uses";
+    private static final String INFERNAL_CHARGE_TAG = "arena:infernal_charge";
+    private static final String INFERNAL_CHARGE_UNTIL_KEY = "archaism:infernal_charge_until";
     private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
@@ -123,6 +125,11 @@ final class FabricPassiveEffects {
                 }
             }
             if (source.getAttacker() instanceof ServerPlayerEntity attacker && entity instanceof LivingEntity target) {
+                if (attacker.getCommandTags().contains(INFERNAL_CHARGE_TAG)
+                        && !attacker.getCommandTags().contains("arena:cursed_active")) {
+                    attacker.heal(dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator
+                            .calculateLifeStealHealing(damageTaken));
+                }
                 SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
                 applyOffensiveStatusEffects(attacker, target, outcome);
                 applySourceHitEffects(attacker, target,
@@ -161,6 +168,7 @@ final class FabricPassiveEffects {
             processPendingStaffCasts(player);
             processPendingStaffLightning(player);
             processOwnedVexSummons(player);
+            $1processStaffInfernalCharge(player);
             reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
@@ -479,6 +487,54 @@ final class FabricPassiveEffects {
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
         world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
+    }
+
+    /** Starts the 600-tick Infernal Charge after the source seven-tick cast delay. */
+    private static void activateStaffInfernalCharge(ServerPlayerEntity player) {
+        long now = player.getWorld().getTime();
+        dynamicStore(player).setNumber(INFERNAL_CHARGE_UNTIL_KEY,
+                dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.expiryTick(now));
+        player.addCommandTag(INFERNAL_CHARGE_TAG);
+        var world = player.getServerWorld();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 16, 0.55D, 0.45D, 0.55D, 0.025D);
+    }
+
+    /** One server tick of the source aura. Spatially queries only the caster's five-block region. */
+    private static void processStaffInfernalCharge(ServerPlayerEntity player) {
+        if (!player.getCommandTags().contains(INFERNAL_CHARGE_TAG)) return;
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long now = player.getWorld().getTime();
+        double expiresAt = state.getNumber(INFERNAL_CHARGE_UNTIL_KEY, 0.0D);
+        if (!Double.isFinite(expiresAt) || expiresAt <= now) {
+            player.removeScoreboardTag(INFERNAL_CHARGE_TAG);
+            state.setNumber(INFERNAL_CHARGE_UNTIL_KEY, 0.0D);
+            return;
+        }
+        player.removeStatusEffect(StatusEffects.FIRE_RESISTANCE);
+        player.removeStatusEffect(StatusEffects.RESISTANCE);
+        var world = player.getServerWorld();
+        var fireType = world.getRegistryManager().get(net.minecraft.registry.RegistryKeys.DAMAGE_TYPE)
+                .entryOf(net.minecraft.entity.damage.DamageTypes.ON_FIRE);
+        var fireDamage = new net.minecraft.entity.damage.DamageSource(fireType, player, player);
+        for (net.minecraft.entity.Entity target : world.getOtherEntities(
+                player, player.getBoundingBox().expand(
+                        dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.MAXIMUM_RADIUS))) {
+            if (target instanceof net.minecraft.entity.ItemEntity
+                    || target instanceof net.minecraft.entity.ExperienceOrbEntity) continue;
+            if (target instanceof TameableEntity tameable && tameable.isTamed()) continue;
+            if (!dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator
+                    .isTargetInRange(target.squaredDistanceTo(player))) continue;
+            target.setOnFireFor(5);
+            target.damage(fireDamage,
+                    dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.DAMAGE_PER_TICK);
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
+                    target.getX(), target.getY() + 0.8D, target.getZ(), 2,
+                    0.12D, 0.18D, 0.12D, 0.01D);
+        }
     }
 
     /** Mode 25: Bedrock selfResist is Resistance III for 200 ticks, duration-engine only. */
@@ -888,6 +944,10 @@ final class FabricPassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_RESIST) {
             executeStaffSelfResistance(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.INFERNAL_CHARGE) {
+            activateStaffInfernalCharge(player);
             return;
         }
 

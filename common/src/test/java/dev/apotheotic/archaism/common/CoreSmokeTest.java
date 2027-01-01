@@ -17,6 +17,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
+import dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
@@ -659,6 +660,27 @@ public final class CoreSmokeTest {
         }
 
 
+
+
+        List<StaffAbilityCalculator.Mode> infernalModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.INFERNAL_HEART_OWNER));
+        StaffAbilityCalculator.Mode infernalMode = infernalModes.size() == 1 ? infernalModes.get(0) : null;
+        if (infernalMode == null || infernalMode.sourceModeId() != 27
+                || !infernalMode.abilityId().equals("fire_aot")
+                || infernalMode.kind() != StaffAbilityCalculator.Kind.INFERNAL_CHARGE
+                || infernalMode.baseCooldownTicks() != StaffInfernalChargeCalculator.BASE_COOLDOWN_TICKS
+                || infernalMode.delayTicks() != StaffInfernalChargeCalculator.CAST_DELAY_TICKS
+                || StaffAbilityCalculator.modeBySourceId(27) != infernalMode
+                || StaffInfernalChargeCalculator.ACTIVE_DURATION_TICKS != 600
+                || StaffInfernalChargeCalculator.expiryTick(1000L) != 1600L
+                || !StaffInfernalChargeCalculator.isTargetInRange(1.0D)
+                || !StaffInfernalChargeCalculator.isTargetInRange(25.0D)
+                || StaffInfernalChargeCalculator.isTargetInRange(0.99D)
+                || StaffInfernalChargeCalculator.isTargetInRange(25.01D)
+                || StaffInfernalChargeCalculator.calculateLifeStealHealing(10.0F) != 1.0F
+                || StaffInfernalChargeCalculator.calculateLifeStealHealing(-1.0F) != 0.0F) {
+            throw new AssertionError("Infernal Charge source gate, timing, radius or life-steal rules changed");
+        }
 
         List<StaffAbilityCalculator.Mode> arcaneModes =
                 StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.ARCANE_HOOD_OWNER));
