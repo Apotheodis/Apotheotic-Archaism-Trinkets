@@ -27,6 +27,7 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 - Native Curios/Trinkets inventory readers on all four platforms, mapping native slot IDs to the same source owner keys.
 - Persistent player counters for hit/kill/mining/momentum/night state, source timeout handling and defensive third-hit retaliation.
 - Source kill-triggered status/area abilities and kill XP bonuses across all four loader adapters; fractional XP bonus remainders persist in player tags.
+- Soul Taker's six source-defined mob-to-soul drops and 5%/10% probabilities are resolved in the common kill calculator and applied by all four server adapters.
 - Sacred Skull offensive critical proc and defensive heal/reflect proc are integrated into all four damage adapters with common deterministic 20%/30% threshold tests; Fabric 1.20.1 defers the defensive follow-up because its available event is pre-damage.
 - Conscious Star is the first source-backed active-use action on all four loaders: sneak + item use, 10-level XP cost, a 1–7 block radius, 10 magic damage, 2.0/0.5 knockback, and persistent 400-tick cooldown. It leaves normal item use uncancelled and validates/effects on the logical server.
 - CI checks for generated resources, common invariants and independent loader builds.
