@@ -784,6 +784,33 @@ public final class CoreSmokeTest {
             throw new AssertionError("Unequipped kill abilities were incorrectly enabled");
         }
 
+        KillAbilityCalculator.Outcome zombieSoul = KillAbilityCalculator.calculate(
+                Set.of("arena:soul_taker_head"), true, false, "minecraft:zombie");
+        KillAbilityCalculator.Outcome blazeSoul = KillAbilityCalculator.calculate(
+                Set.of("arena:soul_taker_head"), true, false, "minecraft:blaze");
+        KillAbilityCalculator.Outcome magmaSoul = KillAbilityCalculator.calculate(
+                Set.of("arena:soul_taker_head"), true, false, "minecraft:magma_cube");
+        KillAbilityCalculator.Outcome spiderSoul = KillAbilityCalculator.calculate(
+                Set.of("arena:soul_taker_head"), true, false, "minecraft:cave_spider");
+        KillAbilityCalculator.Outcome unequippedSoul = KillAbilityCalculator.calculate(
+                Set.of(), true, false, "minecraft:zombie");
+        KillAbilityCalculator.Outcome unsupportedSoul = KillAbilityCalculator.calculate(
+                Set.of("arena:soul_taker_head"), true, false, "minecraft:creeper");
+        if (zombieSoul.drops().size() != 1
+                || !zombieSoul.drops().get(0).itemId().equals("arena:zombie_soul")
+                || Math.abs(zombieSoul.drops().get(0).chance() - 0.10D) > 1.0e-9
+                || blazeSoul.drops().size() != 1
+                || !blazeSoul.drops().get(0).itemId().equals("arena:blaze_soul")
+                || Math.abs(blazeSoul.drops().get(0).chance() - 0.05D) > 1.0e-9
+                || magmaSoul.drops().size() != 1
+                || !magmaSoul.drops().get(0).itemId().equals("arena:magma_soul")
+                || spiderSoul.drops().size() != 1
+                || !spiderSoul.drops().get(0).itemId().equals("arena:cave_spider_soul")
+                || !unequippedSoul.drops().isEmpty()
+                || !unsupportedSoul.drops().isEmpty()) {
+            throw new AssertionError("Soul Taker source mappings, probabilities, or owner gating changed");
+        }
+
         double passiveXp = KillExperienceCalculator.calculateBonus(
                 Set.of("arena:iron_emerald_earring_earring"), true, false, false, false, false);
         double normalXp = KillExperienceCalculator.calculateBonus(
