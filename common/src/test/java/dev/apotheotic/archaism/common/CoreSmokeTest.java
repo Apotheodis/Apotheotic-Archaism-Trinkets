@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -412,6 +413,51 @@ public final class CoreSmokeTest {
                 || fireballCast.cooldownUntilTick() != 2401L) {
             throw new AssertionError("Evoker Fireball selection, 10-tick delay, or 400-tick cooldown changed");
         }
+
+        Set<String> teleportBookOwners = Set.of(StaffAbilityCalculator.SPELL_TELEPORT_OWNER);
+        List<StaffAbilityCalculator.Mode> teleportBookModes =
+                StaffAbilityCalculator.availableModes(teleportBookOwners);
+        if (StaffAbilityCalculator.availableModes(Set.of()).size() != 0
+                || teleportBookModes.size() != 1
+                || teleportBookModes.get(0).sourceModeId() != 13
+                || !teleportBookModes.get(0).abilityId().equals("teleport")
+                || teleportBookModes.get(0).baseCooldownTicks() != 300
+                || teleportBookModes.get(0).delayTicks() != 10
+                || StaffAbilityCalculator.modeBySourceId(13) == null) {
+            throw new AssertionError("Forward Teleport must be gated by its Spell Teleport Book and retain source mode timing");
+        }
+        staffState.setInt(StaffAbilityCalculator.MODE_PROPERTY, 0);
+        StaffAbilityCalculator.UseResult teleportActivation = StaffAbilityCalculator.resolveUse(
+                teleportBookOwners, "arena:marble_staff", "arena:marble_staff", false, 2002L, staffState);
+        if (teleportActivation.action() != StaffAbilityCalculator.UseAction.ACTIVATED
+                || teleportActivation.mode().sourceModeId() != 13
+                || teleportActivation.cooldownUntilTick() != 2302L) {
+            throw new AssertionError("Forward Teleport selection or source cooldown changed");
+        }
+
+        List<StaffTeleportCalculator.Candidate> teleportCandidates =
+                StaffTeleportCalculator.forwardCandidates(1.2D, 64.8D, 2.1D, 0.6D, 0.0D);
+        if (teleportCandidates.size() != 25
+                || teleportCandidates.get(0).distance() != 25
+                || teleportCandidates.get(0).blockX() != 16
+                || teleportCandidates.get(0).blockY() != 64
+                || teleportCandidates.get(0).blockZ() != 2
+                || teleportCandidates.get(0).destinationX() != 16.5D
+                || teleportCandidates.get(24).distance() != 1
+                || teleportCandidates.get(24).blockX() != 1) {
+            throw new AssertionError("Forward Teleport must scan from 25 blocks to 1 and center the source block position");
+        }
+        List<StaffTeleportCalculator.Candidate> steppedTeleportCandidates =
+                StaffTeleportCalculator.forwardCandidates(0.0D, 70.0D, 0.0D, 1.0D, 0.0D, 25, 2);
+        if (steppedTeleportCandidates.size() != 13
+                || steppedTeleportCandidates.get(0).distance() != 25
+                || steppedTeleportCandidates.get(12).distance() != 1
+                || !StaffTeleportCalculator.forwardCandidates(0.0D, 64.0D, 0.0D,
+                        Double.NaN, 0.0D).isEmpty()
+                || !StaffTeleportCalculator.forwardCandidates(0.0D, 64.0D, 0.0D,
+                        1.0D, 0.0D, 0, 1).isEmpty()) {
+            throw new AssertionError("Forward Teleport candidate stepping and invalid-input handling changed");
+        }
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
                 Set.of("arena:celestial_emblem_amulet", "arena:haunted_ring_ring",
                         "arena:summoner_wand_amulet", "arena:overflowing_core_charm"),
@@ -455,6 +501,17 @@ public final class CoreSmokeTest {
         if (!StaffAbilityScheduler.drainDue(staffTestPlayer, 215L).isEmpty()
                 || StaffAbilityScheduler.drainDue(staffTestPlayer, 216L).size() != 1) {
             throw new AssertionError("Delayed staff casts must not execute before their source delay expires");
+        }
+        StaffAbilityScheduler.scheduleTeleportArrivalFeedback(staffTestPlayer, 226L);
+        if (!StaffAbilityScheduler.drainDue(staffTestPlayer, 225L).isEmpty()) {
+            throw new AssertionError("Teleport arrival feedback must preserve its additional 10-tick delay");
+        }
+        List<StaffAbilityScheduler.PendingCast> teleportFeedback =
+                StaffAbilityScheduler.drainDue(staffTestPlayer, 226L);
+        if (teleportFeedback.size() != 1
+                || teleportFeedback.get(0).taskType()
+                        != StaffAbilityScheduler.TaskType.TELEPORT_ARRIVAL_FEEDBACK) {
+            throw new AssertionError("Teleport arrival feedback must drain as a feedback task, not recast the staff mode");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(

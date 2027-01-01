@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -197,6 +198,10 @@ final class FabricPassiveEffects {
         long tick = player.getWorld().getTime();
         for (StaffAbilityScheduler.PendingCast pending
                 : StaffAbilityScheduler.drainDue(player.getUuid(), tick)) {
+            if (pending.taskType() == StaffAbilityScheduler.TaskType.TELEPORT_ARRIVAL_FEEDBACK) {
+                playStaffTeleportArrivalFeedback(player);
+                continue;
+            }
             StaffAbilityCalculator.Mode mode = StaffAbilityCalculator.modeBySourceId(pending.sourceModeId());
             if (mode != null) executeStaffMode(player, mode);
         }
@@ -429,6 +434,46 @@ final class FabricPassiveEffects {
                 player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.18D, 0.18D, 0.18D, 0.01D);
     }
 
+    /** Performs the source 25-to-1 forward scan after its cast delay. */
+    private static void teleportStaffForward(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var world = player.getServerWorld();
+        Vec3d direction = player.getRotationVec(1.0F);
+        for (StaffTeleportCalculator.Candidate candidate : StaffTeleportCalculator.forwardCandidates(
+                player.getX(), player.getY(), player.getZ(), direction.x, direction.z)) {
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            BlockPos below = target.down();
+            if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
+                    || !world.isInBuildLimit(below)
+                    || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
+            if (!world.getBlockState(target).isAir() || world.getBlockState(below).isAir()) continue;
+
+            double destinationX = candidate.destinationX();
+            double destinationY = candidate.destinationY();
+            double destinationZ = candidate.destinationZ();
+            var destinationBox = player.getBoundingBox().offset(
+                    destinationX - player.getX(),
+                    destinationY - player.getY(),
+                    destinationZ - player.getZ());
+            if (!world.isSpaceEmpty(player, destinationBox)) continue;
+
+            player.teleport(world, destinationX, destinationY, destinationZ, player.getYaw(), player.getPitch());
+            StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUuid(), world.getTime() + 10L);
+            return;
+        }
+    }
+
+    /** Vanilla substitute for the missing Bedrock Apollo arrival particle. */
+    private static void playStaffTeleportArrivalFeedback(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_ENDERMAN_TELEPORT,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,
+                player.getX(), player.getY() + player.getHeight() * 0.5D, player.getZ(),
+                24, 0.35D, 0.45D, 0.35D, 0.2D);
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -456,6 +501,11 @@ final class FabricPassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.FIREBALL) {
             spawnStaffFireball(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT) {
+            teleportStaffForward(player);
             return;
         }
 

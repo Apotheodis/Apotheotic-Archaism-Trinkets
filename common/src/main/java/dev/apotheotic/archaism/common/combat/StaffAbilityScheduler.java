@@ -14,7 +14,13 @@ public final class StaffAbilityScheduler {
 
     public static synchronized void schedule(UUID playerId, long dueTick, int sourceModeId) {
         PENDING.computeIfAbsent(playerId, ignored -> new ArrayList<>())
-                .add(new PendingCast(dueTick, sourceModeId));
+                .add(new PendingCast(dueTick, sourceModeId, TaskType.STAFF_MODE));
+    }
+
+    /** Schedules the delayed portal cue after a successful forward teleport. */
+    public static synchronized void scheduleTeleportArrivalFeedback(UUID playerId, long dueTick) {
+        PENDING.computeIfAbsent(playerId, ignored -> new ArrayList<>())
+                .add(new PendingCast(dueTick, -1, TaskType.TELEPORT_ARRIVAL_FEEDBACK));
     }
 
     public static synchronized List<PendingCast> drainDue(UUID playerId, long currentTick) {
@@ -33,5 +39,10 @@ public final class StaffAbilityScheduler {
         return List.copyOf(due);
     }
 
-    public record PendingCast(long dueTick, int sourceModeId) {}
+    public enum TaskType {
+        STAFF_MODE,
+        TELEPORT_ARRIVAL_FEEDBACK
+    }
+
+    public record PendingCast(long dueTick, int sourceModeId, TaskType taskType) {}
 }

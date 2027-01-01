@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -135,6 +136,10 @@ final class ForgePassiveEffects {
         long tick = player.serverLevel().getGameTime();
         for (StaffAbilityScheduler.PendingCast pending
                 : StaffAbilityScheduler.drainDue(player.getUUID(), tick)) {
+            if (pending.taskType() == StaffAbilityScheduler.TaskType.TELEPORT_ARRIVAL_FEEDBACK) {
+                playStaffTeleportArrivalFeedback(player);
+                continue;
+            }
             StaffAbilityCalculator.Mode mode = StaffAbilityCalculator.modeBySourceId(pending.sourceModeId());
             if (mode != null) executeStaffMode(player, mode);
         }
@@ -352,6 +357,45 @@ final class ForgePassiveEffects {
                 player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.18D, 0.18D, 0.18D, 0.01D);
     }
 
+    /** Performs the source 25-to-1 forward scan after its cast delay. */
+    private static void teleportStaffForward(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var level = player.serverLevel();
+        Vec3 direction = player.getLookAngle();
+        for (StaffTeleportCalculator.Candidate candidate : StaffTeleportCalculator.forwardCandidates(
+                player.getX(), player.getY(), player.getZ(), direction.x, direction.z)) {
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            BlockPos below = target.below();
+            if (!level.isInWorldBounds(target) || !level.isInWorldBounds(target.above())
+                    || !level.isInWorldBounds(below) || !level.hasChunkAt(target)) continue;
+            if (!level.getBlockState(target).isAir() || level.getBlockState(below).isAir()) continue;
+
+            double destinationX = candidate.destinationX();
+            double destinationY = candidate.destinationY();
+            double destinationZ = candidate.destinationZ();
+            AABB destinationBox = player.getBoundingBox().move(
+                    destinationX - player.getX(),
+                    destinationY - player.getY(),
+                    destinationZ - player.getZ());
+            if (!level.noCollision(player, destinationBox)) continue;
+
+            player.teleportTo(level, destinationX, destinationY, destinationZ, player.getYRot(), player.getXRot());
+            StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUUID(), level.getGameTime() + 10L);
+            return;
+        }
+    }
+
+    /** Vanilla substitute for the missing Bedrock Apollo arrival particle. */
+    private static void playStaffTeleportArrivalFeedback(ServerPlayer player) {
+        var level = player.serverLevel();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                player.getX(), player.getY() + player.getBbHeight() * 0.5D, player.getZ(),
+                24, 0.35D, 0.45D, 0.35D, 0.2D);
+    }
+
     private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -380,6 +424,11 @@ final class ForgePassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.FIREBALL) {
             spawnStaffFireball(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT) {
+            teleportStaffForward(player);
             return;
         }
 
