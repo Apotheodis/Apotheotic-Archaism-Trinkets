@@ -132,6 +132,47 @@ def main() -> int:
                     f"expected {expected_bonus!r}"
                 )
 
+    skeleton_ranged_base = {
+        "arena:skeleton": {
+            "priority": 0, "attack_interval_min": 0.8,
+            "attack_interval_max": 2.6, "attack_radius": 16.0,
+        },
+        "arena:stray": {
+            "priority": 0, "attack_interval_min": 0.8,
+            "attack_interval_max": 2.6, "attack_radius": 16.0,
+        },
+        "arena:parched": {
+            "priority": 1, "attack_interval": 2.6, "attack_radius": 16.0,
+        },
+    }
+    ranged_minimums = [0.8, 0.8, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50, 0.45, 0.40, 0.40]
+    ranged_maximums = [2.6, 2.5, 2.4, 2.3, 2.2, 2.1, 2.0, 1.9, 1.8, 1.9, 1.8]
+    parched_intervals = [2.6, 2.5, 2.4, 2.3, 2.2, 2.1, 2.0, 1.9, 1.8, 1.7, 1.6]
+    ranged_radii = [16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 17.0, 17.0, 17.0, 17.0, 18.0]
+    for identifier, expected_base in skeleton_ranged_base.items():
+        components = entities[identifier].get("components", {})
+        base_ranged = components.get("minecraft:behavior.ranged_attack")
+        if base_ranged != expected_base:
+            raise AssertionError(
+                f"{identifier}: base ranged behavior {base_ranged!r}, expected {expected_base!r}"
+            )
+        groups = entities[identifier].get("component_groups", {})
+        for level in range(1, 11):
+            actual = groups.get(f"arena:ranged+{level}", {}).get("minecraft:behavior.ranged_attack")
+            if identifier == "arena:parched":
+                expected = {"priority": 0, "attack_interval": parched_intervals[level], "attack_radius": ranged_radii[level]}
+            else:
+                expected = {
+                    "priority": 0,
+                    "attack_interval_min": ranged_minimums[level],
+                    "attack_interval_max": ranged_maximums[level],
+                    "attack_radius": ranged_radii[level],
+                }
+            if actual != expected:
+                raise AssertionError(
+                    f"{identifier}: ranged+{level} behavior {actual!r}, expected {expected!r}"
+                )
+
     piglin = entities["arena:skeleton_piglin"]
     piglin_description = piglin.get("description", {})
     if piglin_description.get("runtime_identifier") != "minecraft:piglin":
