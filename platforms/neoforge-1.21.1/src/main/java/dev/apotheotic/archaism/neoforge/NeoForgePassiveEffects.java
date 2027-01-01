@@ -333,11 +333,11 @@ final class NeoForgePassiveEffects {
     }
 
     private static void summonVexes(ServerPlayer player) {
-        summonVexes(player, StaffSummonCalculator.VEX_BASE_COUNT);
+        summonVexes(player, StaffSummonCalculator.VEX_BASE_COUNT, "arena:vex");
     }
 
-    /** Reuses the shared source summon cap; baseCount is three for ordinary Vexes and two for Angelic Vex fallback. */
-    private static void summonVexes(ServerPlayer player, int baseCount) {
+    /** Uses source-specific summon identity so fallback attributes match the selected Bedrock entity. */
+    private static void summonVexes(ServerPlayer player, int baseCount, String sourceEntityId) {
         var level = player.serverLevel();
         List<LivingEntity> existingSummons = getOwnedStaffSummons(player);
         relocateOwnedStaffSummons(player, existingSummons);
@@ -382,10 +382,11 @@ final class NeoForgePassiveEffects {
             vex.addTag(staffOwnerTag);
             vex.addTag("archaism:staff_summon");
             var attack = vex.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (attack != null) attack.setBaseValue(4.0D + bonuses.meleeDamage());
+            if (attack != null) attack.setBaseValue(
+                    StaffSummonCalculator.sourceSummonAttackDamage(sourceEntityId) + bonuses.meleeDamage());
             var health = vex.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
-                health.setBaseValue(14.0D + bonuses.health());
+                health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(sourceEntityId, bonuses.health()));
                 vex.setHealth((float) health.getValue());
             }
             level.addFreshEntity(vex);
@@ -576,7 +577,8 @@ final class NeoForgePassiveEffects {
             if (attack != null) attack.setBaseValue(attack.getBaseValue() + bonuses.meleeDamage());
             var health = summon.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
-                health.setBaseValue(health.getBaseValue() + bonuses.health());
+                health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
+                        "arena:calamity_wither_skeleton", bonuses.health()));
                 summon.setHealth((float) health.getValue());
             }
             if (level.addFreshEntity(summon)) {
@@ -620,7 +622,7 @@ final class NeoForgePassiveEffects {
             knight.addTag(ownerTag);
             knight.addTag("archaism:staff_summon");
             var attack = knight.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (attack != null) attack.setBaseValue(attack.getBaseValue() + bonuses.meleeDamage());
+            if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
             var health = knight.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(health.getBaseValue() + bonuses.health());
@@ -984,12 +986,12 @@ final class NeoForgePassiveEffects {
         }
 
         if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_ANGELIC_VEXES) {
-            summonVexes(player, 2);
+            summonVexes(player, 2, "arena:angelic_vex");
             return;
         }
 
         if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_ARCANE_VEXES) {
-            summonVexes(player, 2);
+            summonVexes(player, 2, "arena:arcane_vex");
             return;
         }
 
