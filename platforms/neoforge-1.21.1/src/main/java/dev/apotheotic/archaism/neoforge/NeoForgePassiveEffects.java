@@ -330,7 +330,12 @@ final class NeoForgePassiveEffects {
             } else if (summon instanceof Mob mob) {
                 LivingEntity assignedTarget = target;
                 if (mob.getTags().contains("archaism:piglin_ranged") && assignedTarget != null
-                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.distanceToSqr(assignedTarget))) {
+                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(
+                                mob.distanceToSqr(assignedTarget),
+                                java.util.stream.IntStream.rangeClosed(0, 10)
+                                        .filter(candidate -> mob.getTags().contains(
+                                                StaffPiglinSummonCalculator.rangedBonusTag(candidate)))
+                                        .findFirst().orElse(0))) {
                     assignedTarget = null;
                 }
                 if (assignedTarget == null || !assignedTarget.isAlive()) mob.setTarget(null);
@@ -629,6 +634,8 @@ final class NeoForgePassiveEffects {
                     summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CROSSBOW));
                     summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW));
                     summon.addTag("archaism:piglin_ranged");
+                    summon.addTag(
+                            StaffPiglinSummonCalculator.rangedBonusTag(bonuses.rangedDamage()));
                     var movement = summon.getAttribute(Attributes.MOVEMENT_SPEED);
                     if (movement != null) {
                         movement.setBaseValue(StaffPiglinSummonCalculator.BASE_MOVEMENT_SPEED
