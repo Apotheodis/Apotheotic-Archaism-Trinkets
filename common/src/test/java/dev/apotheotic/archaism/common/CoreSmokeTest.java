@@ -17,6 +17,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
+import dev.apotheotic.archaism.common.combat.ArchaicArnoldCalculator;
 import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
@@ -767,6 +768,29 @@ public final class CoreSmokeTest {
                 || StaffSkeletonSummonCalculator.rangedAttackRadius(
                         StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 10) != 18) {
             throw new AssertionError("Source Skeleton, Parched and Stray ranged cadence/radius tiers changed");
+        }
+        if (!ArchaicArnoldCalculator.OWNER_KEY.equals("arena:archaic_arnold_archaiccharm")
+                || ArchaicArnoldCalculator.INTERVAL_TICKS != 60
+                || ArchaicArnoldCalculator.HEALTH_THRESHOLD != 20.0D
+                || ArchaicArnoldCalculator.HIGH_HEALTH_DAMAGE != 2.0D
+                || ArchaicArnoldCalculator.LOW_HEALTH_DAMAGE != 1.0D
+                || ArchaicArnoldCalculator.SOUND_VOLUME != 0.3F
+                || ArchaicArnoldCalculator.SOUND_PITCH != 0.4F
+                || ArchaicArnoldCalculator.PARTICLE_Y_OFFSET != 0.1D
+                || !ArchaicArnoldCalculator.shouldPulse(
+                        Set.of("arena:archaic_arnold_archaiccharm"), 60L)
+                || !ArchaicArnoldCalculator.shouldPulse(
+                        Set.of("arena:archaic_arnold_archaiccharm"), 120L)
+                || ArchaicArnoldCalculator.shouldPulse(
+                        Set.of("arena:archaic_arnold_archaiccharm"), 61L)
+                || ArchaicArnoldCalculator.shouldPulse(Set.of(), 60L)
+                || ArchaicArnoldCalculator.shouldPulse(
+                        Set.of("arena:archaic_arnold_archaiccharm"), 0L)
+                || ArchaicArnoldCalculator.damageForCurrentHealth(20.0D) != 2.0D
+                || ArchaicArnoldCalculator.damageForCurrentHealth(20.01D) != 2.0D
+                || ArchaicArnoldCalculator.damageForCurrentHealth(19.99D) != 1.0D
+                || ArchaicArnoldCalculator.damageForCurrentHealth(1.0D) != 1.0D) {
+            throw new AssertionError("Archaic Arnold Charm 60-tick death-mark pulse changed");
         }
         if (!HydraFireballCalculator.SOURCE_ENTITY_ID.equals("hydra:fire_ball")
                 || HydraFireballCalculator.STAFF_CAST_DELAY_TICKS != 10
