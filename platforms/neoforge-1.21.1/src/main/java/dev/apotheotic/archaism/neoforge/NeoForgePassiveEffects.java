@@ -715,19 +715,16 @@ final class NeoForgePassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
-    /** Fires the source Hydra projectile: speed 2, explosion power 3, fire, and mob-griefing-gated block damage. */
+    /** Fires the source Hydra projectile with source motion and explosion behavior. */
     private static void spawnStaffFireball(ServerPlayer player) {
         var level = player.serverLevel();
         Vec3 direction = player.getLookAngle();
-        Vec3 origin = player.getEyePosition();
-        var fireball = new net.minecraft.world.entity.projectile.LargeFireball(
-                level, player, direction, HydraFireballCalculator.EXPLOSION_POWER);
-        fireball.setDeltaMovement(direction.scale(HydraFireballCalculator.PROJECTILE_SPEED));
-        fireball.setPos(origin.x, origin.y, origin.z);
+        HydraFireballEntity fireball = new HydraFireballEntity(level, player, direction);
         level.addFreshEntity(fireball);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        Vec3 origin = player.getEyePosition();
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
                 origin.x, origin.y, origin.z, 8, 0.18D, 0.18D, 0.18D, 0.01D);
     }
