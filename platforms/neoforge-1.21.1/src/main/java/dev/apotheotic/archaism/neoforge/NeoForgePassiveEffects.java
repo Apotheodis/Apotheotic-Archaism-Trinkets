@@ -717,6 +717,9 @@ final class NeoForgePassiveEffects {
             knight.addTag("archaism:staff_summon");
             var attack = knight.getAttribute(Attributes.ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
+            var movement = knight.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (movement != null) movement.setBaseValue(
+                    StaffSummonCalculator.sourceSummonMovementSpeed("arena:calamity_wither_skeleton"));
             var health = knight.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
