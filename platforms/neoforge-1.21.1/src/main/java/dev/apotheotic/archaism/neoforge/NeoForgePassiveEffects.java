@@ -1,0 +1,1501 @@
+package dev.apotheotic.archaism.neoforge;
+import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
+import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
+import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
+import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
+import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
+import dev.apotheotic.archaism.common.combat.StaffFangPattern;
+import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportState;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+
+import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
+import dev.apotheotic.archaism.common.effects.AccessoryRuntimeData;
+import dev.apotheotic.archaism.common.effects.ManagedStatusEffectOwnership;
+import dev.apotheotic.archaism.common.effects.PassiveEffectCalculator;
+import dev.apotheotic.archaism.common.effects.SourceConditionContext;
+import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
+import dev.apotheotic.archaism.common.state.SourceDynamicPropertyStore;
+import dev.apotheotic.archaism.common.state.SourceCounterService;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Evoker;
+import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.InteractionHand;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import top.theillusivec4.curios.api.CuriosApi;
+
+import java.util.ArrayList;
+import java.util.UUID;
+import dev.apotheotic.archaism.common.stats.AccessoryAttributeProjection;
+import dev.apotheotic.archaism.common.stats.AccessoryStats;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Server-authoritative adapter from Curios 9.6 to the common source effect engine. */
+final class NeoForgePassiveEffects {
+    private static final int UPDATE_INTERVAL_TICKS = 50;
+    private static final String DASH_USES_KEY = "archaism:dash_uses";
+    private static final String DASH_LAST_TICK_KEY = "archaism:dash_last_tick";
+    private static final String JUMP_USES_KEY = "archaism:jump_uses";
+    private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
+    private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
+
+        /** Executes the source-defined Conscious Star active charm on the logical server. */
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) return;
+        performConsciousStar(player);
+        if (event.getHand() == InteractionHand.MAIN_HAND) performStaffUse(player);
+    }
+
+    private static void performStaffUse(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        ItemStack usedStack = player.getMainHandItem();
+        if (usedStack.isEmpty()) return;
+        String usedItemId = BuiltInRegistries.ITEM.getKey(usedStack.getItem()).toString();
+        String usedSourceId = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, usedItemId);
+        if (!StaffAbilityCalculator.isStaffItem(usedSourceId)) return;
+
+        String mainHandSourceId = usedSourceId;
+        String headItemId = BuiltInRegistries.ITEM.getKey(
+                player.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString();
+        String headItemSourceId = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, headItemId);
+        long tick = player.serverLevel().getGameTime();
+        StaffAbilityCalculator.UseResult result = StaffAbilityCalculator.resolveUse(
+                activeOwnerKeys(player), headItemSourceId, usedSourceId, mainHandSourceId,
+                player.isShiftKeyDown(), tick, dynamicStore(player));
+        switch (result.action()) {
+            case MODE_CHANGED -> player.displayClientMessage(Component.literal(result.mode().displayName()), true);
+            case ON_COOLDOWN -> player.displayClientMessage(Component.literal(
+                    "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
+            case ACTIVATED -> {
+                if (result.mode().sourceModeId() == 21) playStaffSupersonicCharge(player);
+                boolean ready = result.mode().sourceModeId() != 15 || captureStaffSpawnTarget(player);
+                if (ready) StaffAbilityScheduler.schedule(player.getUUID(),
+                        tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                else playStaffTeleportFailure(player);
+                damageStaffMainHand(player);
+            }
+            default -> { }
+        }
+    }
+
+    private static void damageStaffMainHand(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty() || !stack.isDamageableItem()) return;
+        int nextDamage = stack.getDamageValue() + 3;
+        if (nextDamage >= stack.getMaxDamage()) {
+            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            player.onEquippedItemBroken(stack.getItem(), EquipmentSlot.MAINHAND);
+        } else {
+            stack.setDamageValue(nextDamage);
+        }
+    }
+
+    private static void processPendingStaffCasts(ServerPlayer player) {
+        long tick = player.serverLevel().getGameTime();
+        for (StaffAbilityScheduler.PendingCast pending
+                : StaffAbilityScheduler.drainDue(player.getUUID(), tick)) {
+            if (pending.taskType() == StaffAbilityScheduler.TaskType.TELEPORT_ARRIVAL_FEEDBACK) {
+                playStaffTeleportArrivalFeedback(player);
+                continue;
+            }
+            StaffAbilityCalculator.Mode mode = StaffAbilityCalculator.modeBySourceId(pending.sourceModeId());
+            if (mode != null) executeStaffMode(player, mode);
+        }
+    }
+
+    /** Spawns source-positioned vanilla Evoker Fangs after the source cast delay. */
+    private static void spawnStaffFangs(ServerPlayer player, boolean line) {
+        Vec3 direction = player.getLookAngle();
+        var positions = line
+                ? StaffFangPattern.line(direction.x, direction.y, direction.z)
+                : StaffFangPattern.circle(direction.x, direction.z);
+        var level = player.serverLevel();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        for (StaffFangPattern.FangPosition offset : positions) {
+            double x = player.getX() + offset.x();
+            double y = player.getY() + offset.y();
+            double z = player.getZ() + offset.z();
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                    new net.minecraft.world.phys.Vec3(x, y + 1.0D, z),
+                    new net.minecraft.world.phys.Vec3(x, level.getMinBuildHeight() - 1.0D, z),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            double fangX = Math.floor(hit.getLocation().x) + 0.5D;
+            double fangZ = Math.floor(hit.getLocation().z) + 0.5D;
+            var fang = new net.minecraft.world.entity.projectile.EvokerFangs(
+                    level, fangX, hit.getLocation().y, fangZ, 0.0F, offset.warmupTicks(), player);
+            level.addFreshEntity(fang);
+        }
+    }
+
+    private static String vexOwnerTag(ServerPlayer player) { return "archaism:vex_owner:" + player.getUUID(); }
+    private static String vexControllerTag(ServerPlayer player) { return "archaism:vex_controller:" + player.getUUID(); }
+    private static String vexTeamName(ServerPlayer player) { return "avx" + player.getUUID().toString().replace("-", "").substring(0, 12); }
+
+    private static PlayerTeam ensureVexTeam(ServerPlayer player) {
+        Scoreboard scoreboard = player.getServer().getScoreboard();
+        PlayerTeam team = player.getTeam() instanceof PlayerTeam current ? current : null;
+        if (team == null) {
+            String name = vexTeamName(player);
+            team = scoreboard.getPlayerTeam(name);
+            if (team == null) team = scoreboard.addPlayerTeam(name);
+            scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+            player.addTag("archaism:vex_temp_team");
+        }
+        return team;
+    }
+
+    private static void addToVexTeam(ServerPlayer player, Entity entity) {
+        PlayerTeam team = ensureVexTeam(player);
+        player.getServer().getScoreboard().addPlayerToTeam(entity.getScoreboardName(), team);
+    }
+
+    private static Set<String> staffEquipmentSourceIds(ServerPlayer player) {
+        Set<String> ids = new HashSet<>();
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            ids.add(AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES, itemId));
+        }
+        return ids;
+    }
+
+    private static List<Vex> getOwnedVexes(ServerPlayer player) {
+        String ownerTag = vexOwnerTag(player);
+        return player.serverLevel().getEntities(EntityTypeTest.forClass(Vex.class),
+                vex -> vex.isAlive() && vex.getTags().contains(ownerTag))
+                .stream().map(Vex.class::cast).toList();
+    }
+
+    private static Evoker findOrCreateVexController(ServerPlayer player, List<Vex> vexes) {
+        var level = player.serverLevel();
+        String tag = vexControllerTag(player);
+        for (Evoker controller : level.getEntities(EntityTypeTest.forClass(Evoker.class),
+                entity -> entity.getTags().contains(tag))) {
+            controller.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            addToVexTeam(player, controller);
+            return controller;
+        }
+        if (vexes.isEmpty()) return null;
+        Evoker controller = EntityType.EVOKER.create(level);
+        if (controller == null) return null;
+        controller.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+        controller.setNoAi(true);
+        controller.setInvisible(true);
+        controller.setInvulnerable(true);
+        controller.setSilent(true);
+        controller.setNoGravity(true);
+        controller.addTag(tag);
+        level.addFreshEntity(controller);
+        addToVexTeam(player, controller);
+        for (Vex vex : vexes) vex.setOwner(controller);
+        return controller;
+    }
+
+    private static void processOwnedVexSummons(ServerPlayer player) {
+        if (!player.getTags().contains("archaism:has_vex_summons")
+                && !player.getTags().contains("archaism:vex_temp_team")) return;
+        List<Vex> vexes = getOwnedVexes(player);
+        Evoker controller = findOrCreateVexController(player, vexes);
+        if (vexes.isEmpty()) {
+            if (controller != null) controller.discard();
+            if (player.getTags().contains("archaism:vex_temp_team")) {
+                Scoreboard scoreboard = player.getServer().getScoreboard();
+                PlayerTeam team = scoreboard.getPlayerTeam(vexTeamName(player));
+                if (team != null) {
+                    scoreboard.removePlayerFromTeam(player.getScoreboardName(), team);
+                    scoreboard.removePlayerTeam(team);
+                }
+                player.removeTag("archaism:vex_temp_team");
+            }
+            player.removeTag("archaism:has_vex_summons");
+            return;
+        }
+        if (controller == null) return;
+        Monster target = player.serverLevel().getEntities(EntityTypeTest.forClass(Monster.class),
+                mob -> mob != controller && !(mob instanceof Vex)
+                        && mob.isAlive() && !mob.isAlliedTo(player))
+                .stream().min(java.util.Comparator.comparingDouble(mob -> mob.distanceToSqr(player)))
+                .filter(mob -> mob.distanceToSqr(player) <= 24.0D * 24.0D).orElse(null);
+        controller.setTarget(target);
+        for (Vex vex : vexes) {
+            addToVexTeam(player, vex);
+            if (vex.getOwner() != controller) vex.setOwner(controller);
+            if (target == null || !target.isAlive()) vex.setTarget(null);
+            else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget(target);
+        }
+    }
+
+    private static void summonVexes(ServerPlayer player) {
+        var level = player.serverLevel();
+        List<Vex> existing = getOwnedVexes(player);
+        Vec3 direction = player.getLookAngle();
+        List<StaffSummonCalculator.SummonPosition> relocation =
+                StaffSummonCalculator.ring(direction.x, direction.z, existing.size());
+        for (int index = 0; index < existing.size(); index++) {
+            Vex vex = existing.get(index);
+            if (vex.distanceToSqr(player) <= 20.0D * 20.0D) continue;
+            StaffSummonCalculator.SummonPosition offset = relocation.get(index);
+            vex.moveTo(player.getX() + offset.x(), player.getY() + offset.y(),
+                    player.getZ() + offset.z(), vex.getYRot(), vex.getXRot());
+        }
+
+        String mainHandId = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
+        String mainHandSource = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, mainHandId);
+        StaffSummonCalculator.Bonuses bonuses = StaffSummonCalculator.calculateBonuses(
+                activeOwnerKeys(player), staffEquipmentSourceIds(player), mainHandSource);
+        int count = StaffSummonCalculator.summonCount(
+                StaffSummonCalculator.VEX_BASE_COUNT, bonuses.summonCount(), existing.size());
+        if (count <= 0) return;
+
+        Evoker controller = findOrCreateVexController(player, existing);
+        if (controller == null) {
+            controller = EntityType.EVOKER.create(level);
+            if (controller == null) return;
+            controller.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            controller.setNoAi(true);
+            controller.setInvisible(true);
+            controller.setInvulnerable(true);
+            controller.setSilent(true);
+            controller.setNoGravity(true);
+            controller.addTag(vexControllerTag(player));
+            level.addFreshEntity(controller);
+            addToVexTeam(player, controller);
+        }
+
+        List<StaffSummonCalculator.SummonPosition> positions =
+                StaffSummonCalculator.ring(direction.x, direction.z, count);
+        String ownerTag = vexOwnerTag(player);
+        for (StaffSummonCalculator.SummonPosition offset : positions) {
+            Vex vex = EntityType.VEX.create(level);
+            if (vex == null) continue;
+            vex.moveTo(player.getX() + offset.x(), player.getY() + offset.y(),
+                    player.getZ() + offset.z(), player.getYRot(), player.getXRot());
+            vex.setOwner(controller);
+            vex.setLimitedLife(StaffSummonCalculator.VEX_LIFETIME_TICKS);
+            vex.addTag(ownerTag);
+            vex.addTag("archaism:staff_summon");
+            var attack = vex.getAttribute(Attributes.ATTACK_DAMAGE);
+            if (attack != null) attack.setBaseValue(4.0D + bonuses.meleeDamage());
+            var health = vex.getAttribute(Attributes.MAX_HEALTH);
+            if (health != null) {
+                health.setBaseValue(14.0D + bonuses.health());
+                vex.setHealth((float) health.getValue());
+            }
+            level.addFreshEntity(vex);
+            addToVexTeam(player, vex);
+        }
+        player.addTag("archaism:has_vex_summons");
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
+    }
+
+    /** Fires the source-delayed staff projectile using the native small-fireball behavior. */
+    private static void spawnStaffFireball(ServerPlayer player) {
+        var level = player.serverLevel();
+        Vec3 direction = player.getLookAngle();
+        var fireball = new net.minecraft.world.entity.projectile.SmallFireball(level, player, direction);
+        fireball.setDeltaMovement(direction.scale(2.0D));
+        fireball.setPos(player.getX(), player.getY() + player.getBbHeight() * 0.85D, player.getZ());
+        level.addFreshEntity(fireball);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.18D, 0.18D, 0.18D, 0.01D);
+    }
+
+    /** Performs the source 25-to-1 forward scan after its cast delay. */
+    private static void teleportStaffForward(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var level = player.serverLevel();
+        Vec3 direction = player.getLookAngle();
+        for (StaffTeleportCalculator.Candidate candidate : StaffTeleportCalculator.forwardCandidates(
+                player.getX(), player.getY(), player.getZ(), direction.x, direction.z)) {
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            BlockPos below = target.below();
+            if (!level.isInWorldBounds(target) || !level.isInWorldBounds(target.above())
+                    || !level.isInWorldBounds(below) || !level.hasChunkAt(target)) continue;
+            if (!level.getBlockState(target).isAir() || level.getBlockState(below).isAir()) continue;
+
+            double destinationX = candidate.destinationX();
+            double destinationY = candidate.destinationY();
+            double destinationZ = candidate.destinationZ();
+            AABB destinationBox = player.getBoundingBox().move(
+                    destinationX - player.getX(),
+                    destinationY - player.getY(),
+                    destinationZ - player.getZ());
+            if (!level.noCollision(player, destinationBox)) continue;
+
+            player.teleportTo(level, destinationX, destinationY, destinationZ, player.getYRot(), player.getXRot());
+            StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUUID(), level.getGameTime() + 10L);
+            return;
+        }
+    }
+
+    /** Vanilla substitute for the missing Bedrock Apollo arrival particle. */
+    private static void playStaffTeleportArrivalFeedback(ServerPlayer player) {
+        var level = player.serverLevel();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                player.getX(), player.getY() + player.getBbHeight() * 0.5D, player.getZ(),
+                24, 0.35D, 0.45D, 0.35D, 0.2D);
+    }
+
+    private static boolean captureStaffSpawnTarget(ServerPlayer player) {
+        BlockPos spawn = player.getRespawnPosition();
+        if (spawn == null) return false;
+        StaffTeleportState.recordSpawn(dynamicStore(player), spawn.getX() + 0.5D, spawn.getY() + 1.0D,
+                spawn.getZ() + 0.5D, player.getRespawnDimension().location().toString(),
+                player.getTags(), player::addTag, player::removeTag);
+        return true;
+    }
+
+    private static void teleportStaffToStoredPosition(ServerPlayer player, boolean spawnPoint) {
+        SourceDynamicPropertyStore store = dynamicStore(player);
+        StaffTeleportState.Position destination = spawnPoint
+                ? StaffTeleportState.spawn(store, player.getTags())
+                : StaffTeleportState.death(store, player.getTags());
+        if (destination == null) {
+            if (!spawnPoint) StaffAbilityScheduler.scheduleTeleportArrivalFeedback(
+                    player.getUUID(), player.serverLevel().getGameTime() + 20L);
+            else playStaffTeleportFailure(player);
+            return;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(destination.dimension());
+        if (id == null) { playStaffTeleportFailure(player); return; }
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
+        var target = player.getServer().getLevel(key);
+        if (target == null) { playStaffTeleportFailure(player); return; }
+        BlockPos block = BlockPos.containing(destination.x(), destination.y(), destination.z());
+        if (!target.isInWorldBounds(block) || !target.getWorldBorder().isWithinBounds(block)) {
+            playStaffTeleportFailure(player); return;
+        }
+        target.getChunkSource().getChunk(block.getX() >> 4, block.getZ() >> 4, ChunkStatus.FULL, true);
+        AABB box = player.getBoundingBox().move(destination.x() - player.getX(),
+                destination.y() - player.getY(), destination.z() - player.getZ());
+        if (!target.noCollision(player, box)) { playStaffTeleportFailure(player); return; }
+        player.teleportTo(target, destination.x(), destination.y(), destination.z(), player.getYRot(), player.getXRot());
+        if (spawnPoint) StaffTeleportState.clearSpawn(store, player.getTags(), player::removeTag);
+        else StaffTeleportState.clearDeath(store, player.getTags(), player::removeTag);
+        StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUUID(), target.getGameTime() + 20L);
+    }
+
+    private static void playStaffTeleportFailure(ServerPlayer player) {
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+    }
+
+    private static List<LivingEntity> staffAuraTargets(ServerPlayer player) {
+        AABB bounds = player.getBoundingBox().inflate(
+                dev.apotheotic.archaism.common.combat.StaffAuraCalculator.MAXIMUM_AURA_DISTANCE);
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class, bounds,
+                target -> target != player
+                        && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                        && dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                                .isWithinAura(target.distanceToSqr(player)));
+    }
+
+    private static boolean isStaffTargetTamed(LivingEntity target) {
+        return (target instanceof TamableAnimal tameable && tameable.isTame())
+                || (target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse
+                        && horse.isTamed());
+    }
+
+    /** Mode 18: grants Regeneration to the aura and adds source magic damage to undead. */
+    private static void executeStaffSacredAura(ServerPlayer player) {
+        var level = player.serverLevel();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+        for (LivingEntity target : targets) {
+            target.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_DURATION_TICKS,
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_AMPLIFIER));
+            if (target.getMobType() == net.minecraft.world.entity.MobType.UNDEAD) {
+                target.hurt(player.damageSources().magic(),
+                        dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_UNDEAD_DAMAGE);
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                        target.getX(), target.getY() + 1.0D, target.getZ(), 5, 0.15D, 0.25D, 0.15D, 0.02D);
+            }
+        }
+    }
+
+    private static void executeStaffLifesteal(ServerPlayer player) {
+        var level = player.serverLevel();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        float initialHealth = player.getHealth();
+        float maximumHealth = player.getMaxHealth();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+
+        int eligibleTargets = 0;
+        for (LivingEntity target : targets) {
+            if (isStaffTargetTamed(target)) continue;
+            target.hurt(player.damageSources().magic(),
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.LIFESTEAL_DAMAGE);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                    target.getX(), target.getY() + 1.0D, target.getZ(), 5, 0.15D, 0.25D, 0.15D, 0.02D);
+            eligibleTargets++;
+        }
+        player.heal(dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                .calculateHealingAmount(initialHealth, maximumHealth, eligibleTargets));
+    }
+
+    private static void executeStaffAreaFangs(ServerPlayer player) {
+        var level = player.serverLevel();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+
+        for (LivingEntity target : targets) {
+            if (isStaffTargetTamed(target)) continue;
+            double x = target.getX();
+            double z = target.getZ();
+            double rayStartY = dev.apotheotic.archaism.common.combat.StaffAuraCalculator
+                    .fangRayStartY(target.getY());
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                    new net.minecraft.world.phys.Vec3(x, rayStartY, z),
+                    new net.minecraft.world.phys.Vec3(x, level.getMinBuildHeight() - 1.0D, z),
+                    net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            double fangX = Math.floor(hit.getLocation().x) + 0.5D;
+            double fangZ = Math.floor(hit.getLocation().z) + 0.5D;
+            var fang = new net.minecraft.world.entity.projectile.EvokerFangs(
+                    level, fangX, hit.getLocation().y, fangZ, 0.0F, 0, player);
+            level.addFreshEntity(fang);
+        }
+    }
+
+    private static double staffLightningDistanceSquared(double ax, double ay, double az, double bx, double by, double bz) {
+        double dx = ax - bx;
+        double dy = ay - by;
+        double dz = az - bz;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    private static List<LivingEntity> findStaffLightningTargets(
+            ServerPlayer player, double x, double y, double z, double range, List<UUID> visited) {
+        AABB bounds = new AABB(x - range, y - range, z - range, x + range, y + range, z + range);
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class, bounds,
+                target -> target != player && target.isAlive()
+                        && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                        && !visited.contains(target.getUUID())
+                        && dev.apotheotic.archaism.common.combat.StaffLightningCalculator.isWithinRange(
+                                staffLightningDistanceSquared(target.getX(), target.getY(), target.getZ(), x, y, z), range));
+    }
+
+    private static void startStaffThunderbolt(ServerPlayer player, int sourceModeId) {
+        var level = player.serverLevel();
+        int spellLevel = sourceModeId == 20 ? 3 : 1;
+        var parameters = dev.apotheotic.archaism.common.combat.StaffLightningCalculator.initial(
+                spellLevel, StaffAbilityCalculator.calculateAmplifierBonus(activeOwnerKeys(player)));
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.TRIDENT_THUNDER,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, (float) parameters.pitch());
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 10, 0.35D, 0.35D, 0.35D, 0.04D);
+
+        List<UUID> visited = List.of(player.getUUID());
+        List<LivingEntity> targets = findStaffLightningTargets(
+                player, player.getX(), player.getY(), player.getZ(), parameters.range(), visited);
+        if (targets.isEmpty()) return;
+        LivingEntity first = targets.get(0);
+        dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.scheduleSegment(
+                player.getUUID(), level.getGameTime(), level.dimension().location().toString(), first.getUUID(),
+                player.getX(), player.getY(), player.getZ(), first.getX(), first.getY(), first.getZ(),
+                parameters.damage(), parameters.range(), parameters.pitch(), visited);
+    }
+
+    private static void processPendingStaffLightning(ServerPlayer player) {
+        var level = player.serverLevel();
+        String dimensionId = level.dimension().location().toString();
+        for (var task : dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.drainDue(
+                player.getUUID(), level.getGameTime(), dimensionId)) {
+            if (task.type() == dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.TaskType.TRAIL_PARTICLE) {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                        task.x(), task.y(), task.z(), 2, 0.0D, 0.0D, 0.0D, 0.01D);
+                continue;
+            }
+            net.minecraft.world.entity.Entity entity = level.getEntity(task.targetId());
+            if (!(entity instanceof LivingEntity target) || !target.isAlive()) continue;
+            target.hurt(player.damageSources().magic(), (float) task.damage());
+            level.playSound(null, task.x(), task.y(), task.z(),
+                    net.minecraft.sounds.SoundEvents.TRIDENT_THUNDER,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, (float) task.pitch());
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    task.x(), task.y() + 1.0D, task.z(), 12, 0.3D, 0.3D, 0.3D, 0.05D);
+
+            var next = dev.apotheotic.archaism.common.combat.StaffLightningCalculator.next(
+                    new dev.apotheotic.archaism.common.combat.StaffLightningCalculator.Parameters(
+                            task.damage(), task.range(), task.pitch()));
+            if (!dev.apotheotic.archaism.common.combat.StaffLightningCalculator.shouldContinue(next.damage())) continue;
+            List<UUID> visited = new ArrayList<>(task.visited());
+            if (!visited.contains(target.getUUID())) visited.add(target.getUUID());
+            List<LivingEntity> candidates = findStaffLightningTargets(
+                    player, task.x(), task.y(), task.z(), next.range(), visited);
+            if (candidates.isEmpty()) continue;
+            LivingEntity nextTarget = candidates.get(0);
+            dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler.scheduleSegment(
+                    player.getUUID(), level.getGameTime(), dimensionId, nextTarget.getUUID(),
+                    task.x(), task.y(), task.z(), nextTarget.getX(), nextTarget.getY(), nextTarget.getZ(),
+                    next.damage(), next.range(), next.pitch(), visited);
+        }
+    }
+
+    private static void playStaffSupersonicCharge(ServerPlayer player) {
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.WARDEN_SONIC_CHARGE,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 2.5F);
+    }
+
+    private static void executeStaffSupersonic(ServerPlayer player) {
+        var level = player.serverLevel();
+        double originX = player.getX();
+        double originY = player.getY();
+        double originZ = player.getZ();
+        Set<String> owners = activeOwnerKeys(player);
+        int amplifierBonus = StaffAbilityCalculator.calculateAmplifierBonus(owners);
+        var parameters = StaffAbilityCalculator.calculateEffectParameters(
+                StaffAbilityCalculator.modeBySourceId(21), owners);
+        double radius = dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.MAXIMUM_TARGET_DISTANCE;
+        AABB bounds = new AABB(originX - radius, originY - radius, originZ - radius,
+                originX + radius, originY + radius, originZ + radius);
+        List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, bounds,
+                target -> target != player
+                        && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                        && dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.isWithinAura(
+                                staffLightningDistanceSquared(target.getX(), target.getY(), target.getZ(),
+                                        originX, originY, originZ)));
+        level.playSound(null, originX, originY, originZ,
+                net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 2.3F);
+        level.playSound(null, originX, originY, originZ,
+                net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SONIC_BOOM,
+                originX, originY + 1.0D, originZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                originX, originY + 0.5D, originZ, 24, 1.1D, 0.35D, 1.1D, 0.08D);
+        for (LivingEntity target : targets) {
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    parameters.durationTicks(), parameters.amplifier()));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
+                    parameters.durationTicks(), parameters.amplifier()));
+            target.hurt(player.damageSources().magic(),
+                    dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.MAGIC_DAMAGE);
+            var knockback = dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.calculateKnockback(
+                    target.getX() - originX, target.getZ() - originZ, amplifierBonus);
+            target.setDeltaMovement(target.getDeltaMovement().add(
+                    knockback.directionX() * knockback.strength(),
+                    knockback.verticalStrength(),
+                    knockback.directionZ() * knockback.strength()));
+            target.hurtMarked = true;
+        }
+    }
+
+    private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
+            player.addEffect(new MobEffectInstance(MobEffects.HEAL, 1, 1));
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.DASH) {
+            Vec3 direction = player.getLookAngle();
+            double strength = StaffAbilityCalculator.calculateDashStrength(activeOwnerKeys(player));
+            player.setDeltaMovement(player.getDeltaMovement().add(
+                    direction.x * strength, 0.5D, direction.z * strength));
+            player.hurtMarked = true;
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_VEXES) {
+            summonVexes(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
+                || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
+            spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUPERSONIC) {
+            executeStaffSupersonic(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.LIGHTNING_CHAIN) {
+            startStaffThunderbolt(player, mode.sourceModeId());
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.INSTANT_HEALTH_AURA) {
+            executeStaffSacredAura(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.LIFESTEAL) {
+            executeStaffLifesteal(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.AREA_FANGS) {
+            executeStaffAreaFangs(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.FIREBALL) {
+            spawnStaffFireball(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT) {
+            teleportStaffForward(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT_LAST_DEATH) {
+            teleportStaffToStoredPosition(player, false);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT_SPAWN) {
+            teleportStaffToStoredPosition(player, true);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.WIND_KNOCKBACK) {
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+            player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                    player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.45D, 0.25D, 0.45D, 0.02D);
+            player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                    player.getX(), player.getY() + 1.2D, player.getZ(), 18, 0.55D, 0.25D, 0.55D, 0.04D);
+            AABB bounds = player.getBoundingBox().inflate(StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS);
+            for (Entity target : player.serverLevel().getEntities(player, bounds,
+                    entity -> !(entity instanceof ItemEntity) && !(entity instanceof ExperienceOrb))) {
+                double distanceSquared = target.distanceToSqr(player);
+                if (distanceSquared < 1.0D
+                        || distanceSquared > StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS
+                                * StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS) continue;
+                double dx = target.getX() - player.getX();
+                double dz = target.getZ() - player.getZ();
+                double horizontalDistance = Math.hypot(dx, dz);
+                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(horizontalDistance);
+                target.setDeltaMovement(target.getDeltaMovement().add(
+                        horizontalDistance < 1.0E-7D ? 0.0D : dx / horizontalDistance * strength,
+                        StaffAbilityCalculator.WIND_KNOCKBACK_VERTICAL_STRENGTH,
+                        horizontalDistance < 1.0E-7D ? 0.0D : dz / horizontalDistance * strength));
+                target.hurtMarked = true;
+            }
+            return;
+        }
+
+        StaffAbilityCalculator.EffectParameters parameters =
+                StaffAbilityCalculator.calculateEffectParameters(mode, activeOwnerKeys(player));
+        ResourceLocation effectId = ResourceLocation.tryParse(parameters.effectId());
+        if (effectId == null || parameters.durationTicks() <= 0) return;
+        MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(effectId);
+        if (effect == null) return;
+        Holder<MobEffect> effectHolder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
+
+        AABB searchBox = player.getBoundingBox().inflate(7.0D);
+        for (LivingEntity target : player.serverLevel().getEntitiesOfClass(
+                LivingEntity.class, searchBox, entity -> entity != player
+                        && entity.distanceToSqr(player) >= 1.0D
+                        && entity.distanceToSqr(player) <= 49.0D)) {
+            boolean eligible = mode.targetGroup() == StaffAbilityCalculator.TargetGroup.MONSTERS
+                    ? target.getType().getCategory() == MobCategory.MONSTER
+                    : target instanceof ServerPlayer
+                            || target instanceof TamableAnimal tameable && tameable.isTame()
+                            || target instanceof IronGolem;
+            if (!eligible) continue;
+            target.addEffect(new MobEffectInstance(
+                    effectHolder, parameters.durationTicks(), parameters.amplifier(), false, true, true));
+        }
+    }
+
+    private static void performConsciousStar(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        ItemStack mainHand = player.getMainHandItem();
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.serverLevel().getGameTime();
+        ConsciousStarCalculator.Result activation = ConsciousStarCalculator.resolve(
+                activeOwnerKeys(player), player.isShiftKeyDown(), !mainHand.isEmpty(),
+                player.experienceLevel, tick,
+                state.getNumber(ConsciousStarCalculator.COOLDOWN_KEY, 0.0D));
+        if (!activation.allowed()) {
+            if (activation.denial() == ConsciousStarCalculator.Denial.INSUFFICIENT_EXPERIENCE) {
+                player.displayClientMessage(Component.literal("Conscious Star requires 10 XP levels."), true);
+            }
+            return;
+        }
+
+        player.giveExperienceLevels(-activation.experienceLevelCost());
+        state.setNumber(ConsciousStarCalculator.COOLDOWN_KEY, activation.cooldownUntilTick());
+        var level = player.serverLevel();
+        var damageSource = player.damageSources().indirectMagic(player, player);
+        double range = ConsciousStarCalculator.MAXIMUM_TARGET_DISTANCE;
+        for (Entity target : level.getEntities(player, player.getBoundingBox().inflate(range))) {
+            if (target instanceof ItemEntity || target instanceof ExperienceOrb) continue;
+            double distanceSquared = target.distanceToSqr(player);
+            if (distanceSquared < ConsciousStarCalculator.MINIMUM_TARGET_DISTANCE
+                    * ConsciousStarCalculator.MINIMUM_TARGET_DISTANCE
+                    || distanceSquared > range * range) continue;
+
+            double dx = target.getX() - player.getX();
+            double dz = target.getZ() - player.getZ();
+            double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+            double scale = horizontalLength < 1.0E-7D ? 0.0D : 1.0D / horizontalLength;
+            target.hurt(damageSource, (float) ConsciousStarCalculator.DAMAGE);
+            target.setDeltaMovement(target.getDeltaMovement().add(
+                    dx * scale * ConsciousStarCalculator.HORIZONTAL_KNOCKBACK,
+                    ConsciousStarCalculator.VERTICAL_KNOCKBACK,
+                    dz * scale * ConsciousStarCalculator.HORIZONTAL_KNOCKBACK));
+            target.hurtMarked = true;
+        }
+    }
+
+static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        long gameTime = player.serverLevel().getGameTime();
+        SourceDynamicPropertyStore movementState = dynamicStore(player);
+        if (player.onGround()) {
+            if (movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
+            if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
+        }
+        updatePersistentTimers(player, gameTime);
+        processPendingStaffCasts(player);
+        processPendingStaffLightning(player);
+        processOwnedVexSummons(player);
+        reconcilePassiveEffects(player);
+        if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
+    }
+
+
+    /** Server-authoritative dash validation and impulse application. */
+    public static void performDash(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3 velocity = player.getDeltaMovement();
+        SourceDynamicPropertyStore movementState = dynamicStore(player);
+        int usedDashes = Math.max(0, movementState.getInt(DASH_USES_KEY, 0));
+        long currentTick = player.serverLevel().getGameTime();
+        if (currentTick <= (long) movementState.getNumber(DASH_LAST_TICK_KEY, -1.0D)) return;
+        boolean falling = !player.onGround() && velocity.y < -0.08D;
+        boolean cursed = player.getTags().contains("arena:cursed_active");
+        DashImpulseCalculator.Result dash = DashImpulseCalculator.resolve(
+                activeOwnerKeys(player), usedDashes, falling, cursed,
+                velocity.x, velocity.z);
+        if (!dash.allowed()) return;
+        player.setDeltaMovement(velocity.add(dash.impulseX(), dash.impulseY(), dash.impulseZ()));
+        player.hurtMarked = true;
+        movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
+        movementState.setNumber(DASH_LAST_TICK_KEY, currentTick);
+    }
+
+    /** Server-authoritative extra-jump validation and impulse application. */
+    public static void performExtraJump(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3 velocity = player.getDeltaMovement();
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.serverLevel().getGameTime();
+        if (tick <= (long) state.getNumber(JUMP_LAST_TICK_KEY, -1.0D)) return;
+        boolean falling = !player.onGround() && velocity.y < -0.08D;
+        ExtraJumpImpulseCalculator.Result jump = ExtraJumpImpulseCalculator.resolve(
+                activeOwnerKeys(player), Math.max(0, state.getInt(JUMP_USES_KEY, 0)),
+                falling, player.getTags().contains("arena:cursed_active"), velocity.x, velocity.z);
+        if (!jump.allowed()) return;
+        player.setDeltaMovement(velocity.add(jump.impulseX(), jump.impulseY(), jump.impulseZ()));
+        player.hurtMarked = true;
+        state.setInt(JUMP_USES_KEY, jump.nextUsedCount());
+        state.setNumber(JUMP_LAST_TICK_KEY, tick);
+    }
+
+    static void onLivingDamage(LivingDamageEvent.Post event) {
+        if (event.getNewDamage() <= 0 || APPLYING_SPIKES.get()) return;
+        if (event.getEntity() instanceof ServerPlayer victim
+                && !victim.getTags().contains("arena:cursed_active")) {
+            applyVictimHitEffects(victim, event.getSource().getEntity() != null);
+            if (event.getSource().getEntity() instanceof LivingEntity attacker) {
+                applyReflectiveSpikes(victim, attacker, event.getNewDamage(),
+                        event.getSource().getDirectEntity() == attacker
+                                || event.getSource().getDirectEntity() instanceof Projectile);
+                applyRetaliatoryHitEffects(victim, attacker);
+                applySacredSkullRetaliation(victim, attacker, event.getNewDamage(), event.getSource().getDirectEntity() == attacker, false);
+            }
+        }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
+            SourceCounterService.OffensiveHitOutcome outcome = recordPlayerHit(attacker);
+            applyOffensiveStatusEffects(attacker, target, outcome);
+            applySourceHitEffects(attacker, target,
+                    event.getSource().getDirectEntity() instanceof Projectile ? "projectile" : "entityAttack");
+            applySacredSkullCritical(attacker, target, event.getNewDamage());
+        }
+    }
+
+    static void onPlayerClone(PlayerEvent.Clone event) {
+        StaffTeleportState.copyPersistentTags(event.getOriginal().getTags(), event.getEntity().getTags(),
+                event.getEntity()::addTag, event.getEntity()::removeTag);
+    }
+
+    static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer victim) {
+            StaffTeleportState.recordDeath(dynamicStore(victim), victim.getX(), victim.getY(), victim.getZ(),
+                    victim.level().dimension().location().toString(), victim.getTags(), victim::addTag, victim::removeTag);
+            SourceCounterService.onPlayerDeath(dynamicStore(victim));
+        }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            applyKillAbilities(attacker, event.getEntity());
+            recordPlayerKill(attacker);
+        }
+    }
+
+    static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (event.isCanceled()) return;
+        if (event.getPlayer() instanceof ServerPlayer player) recordBlockBreak(player);
+    }
+
+    /** Applies original Bedrock active hit effects with finite source durations. */
+    private static Map<String, ActiveEffectCalculator.ActiveEffect> calculateActiveHitEffects(ServerPlayer attacker, String damageCause) {
+        return ActiveEffectCalculator.calculate(
+                AccessoryRuntimeData.ACTIVE_EFFECT_RULES,
+                activeOwnerKeys(attacker),
+                path -> {
+                    if ("damageSource.cause".equals(path)) return damageCause;
+                    if ("attacker.getComponent('minecraft:health').currentValue".equals(path)) return attacker.getHealth();
+                    if ("attacker.dimension.id".equals(path)) return attacker.level().dimension().location().toString();
+                    throw new IllegalArgumentException("Unsupported source active-effect path: " + path);
+                });
+    }
+
+    private static void applySourceHitEffects(ServerPlayer attacker, LivingEntity target, String damageCause) {
+        if (attacker == target) return;
+        Map<String, ActiveEffectCalculator.ActiveEffect> effects = calculateActiveHitEffects(attacker, damageCause);
+        for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
+            int amplifier = Math.max(0, active.amplifierLevel() - 1);
+            int duration = active.durationTicks();
+            if ("freezing".equals(active.effectId())) {
+                target.setTicksFrozen(Math.min(140, Math.max(target.getTicksFrozen(), duration)));
+                continue;
+            }
+            ResourceLocation id = ResourceLocation.tryParse(active.effectId().indexOf(':') >= 0 ? active.effectId() : "minecraft:" + active.effectId());
+            if (id == null) continue;
+            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
+            if (effect == null) continue;
+            target.addEffect(new MobEffectInstance(effect, duration, amplifier, false, true, true));
+        }
+    }
+    private static void applyOffensiveStatusEffects(ServerPlayer attacker, LivingEntity target,
+                                                        SourceCounterService.OffensiveHitOutcome outcome) {
+        if (attacker == target) return;
+        if (outcome.demonMask()) target.igniteForSeconds(10.0F);
+        if (outcome.tripleEdged()) target.igniteForSeconds(4.0F);
+        else if (outcome.doubleEdged()) target.igniteForSeconds(2.0F);
+        if (outcome.cherrySword()) {
+            for (TamableAnimal ally : attacker.serverLevel().getEntitiesOfClass(
+                    TamableAnimal.class, attacker.getBoundingBox().inflate(4.0), TamableAnimal::isTame)) {
+                ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 180, 0));
+            }
+        }
+    }
+
+    private static SourceCounterService.OffensiveHitOutcome recordPlayerHit(ServerPlayer player) {
+        return SourceCounterService.resolvePlayerHit(
+                dynamicStore(player),
+                activeOwnerKeys(player),
+                player.getTags(),
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { player.addTag(tag); }
+                    @Override public void remove(String tag) { player.removeTag(tag); }
+                }
+        );
+    }
+
+    private static void applyKillAbilities(ServerPlayer attacker, LivingEntity killedEntity) {
+        awardKillExperience(attacker, killedEntity);
+        KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
+                activeOwnerKeys(attacker), killedEntity.getType().getCategory() == MobCategory.MONSTER,
+                Set.of("minecraft:pillager", "minecraft:evoker", "minecraft:vindicator",
+                        "minecraft:illusioner", "minecraft:ravager").contains(BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString()),
+                BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString());
+        for (KillAbilityCalculator.DropGrant drop : outcome.drops()) {
+            ResourceLocation itemId = ResourceLocation.tryParse(drop.itemId());
+            if (itemId == null || attacker.getRandom().nextFloat() >= drop.chance()) continue;
+            var soulItem = BuiltInRegistries.ITEM.get(itemId);
+            if (soulItem != null && !soulItem.equals(net.minecraft.world.item.Items.AIR)) {
+                killedEntity.spawnAtLocation(new ItemStack(soulItem));
+            }
+        }
+        for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
+            ResourceLocation id = ResourceLocation.tryParse(grant.effectId());
+            if (id == null) continue;
+            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
+            if (effect != null) {
+                attacker.addEffect(new MobEffectInstance(effect, grant.durationTicks(),
+                        grant.amplifier(), false, true, true));
+            }
+        }
+        if (outcome.regenerateNearbyNonMonsters()) {
+            for (LivingEntity nearby : attacker.serverLevel().getEntitiesOfClass(
+                    LivingEntity.class, attacker.getBoundingBox().inflate(4.0D),
+                    target -> target.getType().getCategory() != MobCategory.MONSTER
+                            && target.distanceToSqr(attacker) <= 16.0D)) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 0,
+                        false, true, true));
+            }
+        }
+        if (outcome.buryNearbyMonsters()) {
+            for (LivingEntity nearby : killedEntity.level().getEntitiesOfClass(
+                    LivingEntity.class, killedEntity.getBoundingBox().inflate(2.0D),
+                    target -> target != killedEntity
+                            && target.getType().getCategory() == MobCategory.MONSTER
+                            && target.distanceToSqr(killedEntity) <= 4.0D)) {
+                nearby.teleportTo(nearby.getX(), nearby.getY() - 2.0D, nearby.getZ());
+            }
+        }
+        if (outcome.activateSkullKill()) attacker.addTag("skull_kill");
+        if (outcome.activateBloodEmblem()) {
+            SourceCounterService.activateBloodEmblem(dynamicStore(attacker), attacker.level().getGameTime(),
+                    new SourceCounterService.ConsumerTagAccess() {
+                        @Override public void add(String tag) { attacker.addTag(tag); }
+                        @Override public void remove(String tag) { attacker.removeTag(tag); }
+                    });
+        }
+    }
+
+    private static void awardKillExperience(ServerPlayer attacker, LivingEntity killedEntity) {
+        if (attacker.getTags().contains("arena:cursed_active")) return;
+        Set<String> owners = activeOwnerKeys(attacker);
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString();
+        boolean boss = Set.of("minecraft:wither", "minecraft:ender_dragon", "minecraft:warden").contains(entityId);
+        boolean brute = Set.of("minecraft:piglin_brute", "minecraft:ravager").contains(entityId);
+        boolean special = Set.of("minecraft:elder_guardian", "minecraft:evocation_illager",
+                "minecraft:guardian", "minecraft:enderman").contains(entityId);
+        boolean normalMob = killedEntity.getType().getCategory() == MobCategory.MONSTER;
+        boolean passive = killedEntity instanceof Mob && !normalMob;
+        double bonus = KillExperienceCalculator.calculateBonus(
+                owners, passive, normalMob, special, brute, boss);
+        int points = SourceCounterService.accrueExperienceBonus(dynamicStore(attacker), bonus);
+        if (points > 0) attacker.giveExperiencePoints(points);
+    }
+
+    private static void recordPlayerKill(ServerPlayer player) {
+        Set<String> owners = activeOwnerKeys(player);
+        String mainHandId = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
+        SourceCounterService.onPlayerKill(
+                dynamicStore(player), owners, mainHandId.equals(SourceCounterService.FALLEN_SCYTHE_JAVA_ITEM_ID),
+                player.level().getGameTime());
+    }
+
+    /** Source-backed retaliation effects granted by accessories on the victim. */
+    private static void applyVictimHitEffects(ServerPlayer victim, boolean attackerPresent) {
+        VictimHitAbilityCalculator.Outcome abilities =
+                VictimHitAbilityCalculator.calculate(activeOwnerKeys(victim), attackerPresent);
+        if (abilities.grantSpeedToVictim()) {
+            Holder<MobEffect> speed = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.tryParse("minecraft:speed")).orElse(null);
+            if (speed != null) victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
+        }
+        if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
+                && !abilities.applyEndOfTimeSlow() && !abilities.applySculkBeltAura()) return;
+        for (LivingEntity nearby : victim.serverLevel().getEntitiesOfClass(
+                LivingEntity.class, victim.getBoundingBox().inflate(5.0D),
+                target -> target != victim && !(target instanceof AbstractVillager)
+                            && target.distanceToSqr(victim) >= 1.0D
+                            && target.distanceToSqr(victim) <= 25.0D)) {
+            if (abilities.igniteNearbyEntities()) nearby.igniteForSeconds(4.0F);
+            if (abilities.applyFrozenShieldSlow()) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 180, 1, false, true, true));
+            }
+            if (abilities.applyEndOfTimeSlow()) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1, false, true, true));
+            }
+            if (abilities.applySculkBeltAura()) {
+                boolean isPlayer = nearby instanceof ServerPlayer;
+                boolean isTamed = nearby instanceof TamableAnimal tameable && tameable.isTame();
+                boolean isMonster = nearby.getType().getCategory() == MobCategory.MONSTER;
+                if (isPlayer || isTamed) {
+                    nearby.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 150, 0, false, true, true));
+                }
+                if (nearby instanceof ServerPlayer nearbyPlayer) {
+                    nearbyPlayer.giveExperiencePoints(-20);
+                    victim.giveExperiencePoints(-20);
+                }
+                if (isMonster) {
+                    nearby.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 0, false, true, true));
+                    nearby.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 0, false, true, true));
+                }
+            }
+        }
+    }
+
+    private static void applyRetaliatoryHitEffects(ServerPlayer victim, LivingEntity attacker) {
+        Set<String> ownerKeys = activeOwnerKeys(victim);
+        if (VictimHitAbilityCalculator.calculate(ownerKeys).igniteAttacker()) attacker.igniteForSeconds(5.0F);
+        Map<String, ActiveEffectCalculator.ActiveEffect> effects = ActiveEffectCalculator.calculate(
+                AccessoryRuntimeData.RETALIATORY_EFFECT_RULES, ownerKeys, path -> null);
+        for (ActiveEffectCalculator.ActiveEffect active : effects.values()) {
+            ResourceLocation id = ResourceLocation.tryParse(active.effectId().indexOf(':') >= 0 ? active.effectId() : "minecraft:" + active.effectId());
+            if (id == null) continue;
+            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
+            if (effect == null) continue;
+            attacker.addEffect(new MobEffectInstance(effect, active.durationTicks(),
+                    Math.max(0, active.amplifierLevel() - 1), false, false, true));
+        }
+    }
+    private static void applySacredSkullCritical(ServerPlayer attacker, LivingEntity target, double baseDamage) {
+        String heldItemId = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem()).toString();
+        if (attacker == target || baseDamage <= 0.0D
+                || attacker.getTags().contains("arena:cursed_active")
+                || java.util.Set.of("minecraft:wind_charge", "minecraft:egg", "minecraft:brown_egg",
+                        "minecraft:blue_egg", "minecraft:snowball", "minecraft:ice_ball").contains(heldItemId)
+                || !attacker.getTags().contains("skull_kill")) return;
+        int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 101);
+        SacredSkullCalculator.OffensiveOutcome outcome = SacredSkullCalculator.offensive(true, roll);
+        if (!outcome.consumeStoredCharge()) return;
+        attacker.removeTag("skull_kill");
+        APPLYING_SPIKES.set(true);
+        try {
+            target.hurt(attacker.damageSources().playerAttack(attacker), (float) baseDamage);
+        } finally {
+            APPLYING_SPIKES.set(false);
+        }
+    }
+
+    private static void applySacredSkullRetaliation(ServerPlayer victim, LivingEntity attacker,
+            double incomingDamage, boolean directAttacker, boolean deferUntilAfterDamage) {
+        if (attacker == victim || incomingDamage <= 0.0D
+                || !victim.getTags().contains("skull_kill")) return;
+        int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 101);
+        if (!SacredSkullCalculator.defensive(true, directAttacker, roll)) return;
+        Runnable retaliation = () -> {
+            if (!victim.isAlive() || !attacker.isAlive()) return;
+            APPLYING_SPIKES.set(true);
+            try {
+                victim.heal((float) incomingDamage);
+                attacker.hurt(victim.damageSources().magic(), (float) incomingDamage);
+            } finally {
+                APPLYING_SPIKES.set(false);
+            }
+        };
+        if (deferUntilAfterDamage && victim.getServer() != null) {
+            victim.getServer().execute(retaliation);
+        } else {
+            retaliation.run();
+        }
+    }
+
+    private static void applyReflectiveSpikes(ServerPlayer victim, LivingEntity attacker,
+            double incomingDamage, boolean entityAttackOrProjectile) {
+        if (attacker == victim) return;
+        Set<String> owners = activeOwnerKeys(victim);
+        int counterDamage = SourceCounterService.onPlayerDamaged(dynamicStore(victim), owners, true);
+        String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                BuiltInRegistries.ITEM.getKey(victim.getMainHandItem().getItem()).toString());
+        String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString());
+        RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
+                incomingDamage, owners, mainHandId, feetItemId, victim.isCrouching(), entityAttackOrProjectile);
+        double reflectedDamage = entityAttackOrProjectile ? outcome.totalDamage() + counterDamage : 0.0;
+        if (reflectedDamage <= 0.0) return;
+        APPLYING_SPIKES.set(true);
+        try {
+            attacker.hurt(victim.damageSources().playerAttack(victim), (float) reflectedDamage);
+        } finally {
+            APPLYING_SPIKES.set(false);
+        }
+    }
+
+    private static void recordBlockBreak(ServerPlayer player) {
+        Set<String> owners = activeOwnerKeys(player);
+        TaggedSourceDynamicPropertyStore store = dynamicStore(player);
+        long gameTime = player.level().getGameTime();
+        if (owners.contains("arena:tool_belt_body") && SourceCounterService.onBlockBroken(store, gameTime)) {
+            repairEquippedEquipment(player, true);
+        }
+        SourceCounterService.onMomentumBlockBroken(store, owners, gameTime);
+    }
+
+    private static TaggedSourceDynamicPropertyStore dynamicStore(ServerPlayer player) {
+        return new TaggedSourceDynamicPropertyStore(player::getTags, player::addTag, player::removeTag);
+    }
+
+    private static Set<String> activeOwnerKeys(ServerPlayer player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.getCurios().forEach((slotId, stacksHandler) -> {
+                    if (!slotId.startsWith("archaism_")) return;
+                    var stacks = stacksHandler.getStacks();
+                    for (int index = 0; index < stacks.getSlots(); index++) {
+                        ItemStack stack = stacks.getStackInSlot(index);
+                        if (stack.isEmpty()) continue;
+                        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                        equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, slotId));
+                    }
+                })
+        );
+        Set<String> runtime = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
+        return AccessoryEffectService.collectActiveOwnerKeys(AccessoryRuntimeData.ACCESSORIES, equipped, runtime);
+    }
+
+    private static void updatePersistentTimers(ServerPlayer player, long gameTime) {
+
+
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
+        SourceCounterService.expireBloodEmblem(dynamic, gameTime, new SourceCounterService.ConsumerTagAccess() {
+            @Override public void add(String tag) { player.addTag(tag); }
+            @Override public void remove(String tag) { player.removeTag(tag); }
+        });
+        SourceCounterService.expireTimedCounters(dynamic, gameTime);
+        SourceCounterService.expireMomentumCounter(dynamic, gameTime);
+        SourceCounterService.expireBeltBreakerCounter(dynamic, gameTime);
+    }
+
+    private static void reconcilePassiveEffects(ServerPlayer player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.getCurios().forEach((slotId, stacksHandler) -> {
+                    if (!slotId.startsWith("archaism_")) return;
+                    var stacks = stacksHandler.getStacks();
+                    for (int slotIndex = 0; slotIndex < stacks.getSlots(); slotIndex++) {
+                        ItemStack stack = stacks.getStackInSlot(slotIndex);
+                        if (stack.isEmpty()) continue;
+                        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                        equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, slotId));
+                    }
+                })
+        );
+        Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
+        SourceDynamicPropertyStore dynamic = dynamicStore(player);
+        SourceConditionContext context = createContext(player);
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects =
+                AccessoryEffectService.calculatePassiveEffects(
+                        AccessoryRuntimeData.ACCESSORIES,
+                        equipped,
+                        runtimeOwnerKeys,
+                        AccessoryRuntimeData.PASSIVE_RULES,
+                        AccessoryRuntimeData.IMMUNITIES,
+                        path -> resolveSourcePath(path, context, player, dynamic)
+                );
+        applyEffects(player, effects);
+        applyAccessoryAttributes(player, equipped);
+    }
+
+    private static void updatePlayer(ServerPlayer player) {
+        List<AccessoryEffectService.EquippedAccessory> equipped = new ArrayList<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.getCurios().forEach((slotId, stacksHandler) -> {
+                    if (!slotId.startsWith("archaism_")) return;
+                    var stacks = stacksHandler.getStacks();
+                    for (int index = 0; index < stacks.getSlots(); index++) {
+                        ItemStack stack = stacks.getStackInSlot(index);
+                        if (stack.isEmpty()) continue;
+                        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                        equipped.add(new AccessoryEffectService.EquippedAccessory(itemId, slotId));
+                    }
+                })
+        );
+        Set<String> runtimeOwnerKeys = AccessoryRuntimeData.collectRuntimeOwnerKeys(player.getTags());
+        SourceDynamicPropertyStore dynamic = new TaggedSourceDynamicPropertyStore(player::getTags, player::addTag, player::removeTag);
+        long currentGameTick = player.level().getGameTime();
+        Set<String> activeOwnerKeys = AccessoryEffectService.collectActiveOwnerKeys(
+                AccessoryRuntimeData.ACCESSORIES, equipped, runtimeOwnerKeys);
+        long timeOfDay = Math.floorMod(player.level().getDayTime(), 24000L);
+        boolean isNight = timeOfDay >= 13000 && timeOfDay <= 23000;
+        SourceCounterService.updateNightCounter(
+                dynamic,
+                player.getTags(),
+                activeOwnerKeys.contains("arena:nights_devouring_mask_face"),
+                player.isSleeping(),
+                isNight,
+                Math.floorMod(currentGameTick, 1200L) == 0,
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { player.addTag(tag); }
+                    @Override public void remove(String tag) { player.removeTag(tag); }
+                }
+        );
+        SourceCounterService.resetUnequippedCounters(
+                dynamic, activeOwnerKeys, player.getTags(),
+                new SourceCounterService.ConsumerTagAccess() {
+                    @Override public void add(String tag) { player.addTag(tag); }
+                    @Override public void remove(String tag) { player.removeTag(tag); }
+                });
+        boolean hasMenderPendant = activeOwnerKeys.contains("twm:mender_pendant_necklace");
+        boolean hasRepairTalisman = activeOwnerKeys.contains("twm:repair_talis_necklace");
+        if (hasMenderPendant || hasRepairTalisman) repairEquippedEquipment(player, hasMenderPendant);
+        SourceConditionContext context = createContext(player);
+        Map<String, PassiveEffectCalculator.ActiveEffect> effects =
+                AccessoryEffectService.calculatePassiveEffects(
+                        AccessoryRuntimeData.ACCESSORIES,
+                        equipped,
+                        runtimeOwnerKeys,
+                        AccessoryRuntimeData.PASSIVE_RULES,
+                        AccessoryRuntimeData.IMMUNITIES,
+                        path -> resolveSourcePath(path, context, player, dynamic)
+                );
+        applyEffects(player, effects);
+    }
+
+
+    /** Applies source static stats as transient vanilla attribute modifiers. */
+    private static void applyAccessoryAttributes(ServerPlayer player,
+            List<AccessoryEffectService.EquippedAccessory> equipped) {
+        var definitions = AccessoryEffectService.resolveEquippedDefinitions(AccessoryRuntimeData.ACCESSORIES, equipped);
+        var stats = AccessoryStats.calculate(definitions, player.getTags().contains("rush_of_fear_on"));
+        var deltas = AccessoryAttributeProjection.from(stats);
+        applyAttributeModifier(player.getAttribute(Attributes.MAX_HEALTH),
+                ResourceLocation.fromNamespaceAndPath("archaism_trinkets", "accessory_max_health"), deltas.maxHealth());
+        applyAttributeModifier(player.getAttribute(Attributes.ATTACK_DAMAGE),
+                ResourceLocation.fromNamespaceAndPath("archaism_trinkets", "accessory_attack_damage"), deltas.attackDamage());
+        applyAttributeModifier(player.getAttribute(Attributes.MOVEMENT_SPEED),
+                ResourceLocation.fromNamespaceAndPath("archaism_trinkets", "accessory_movement_speed"), deltas.movementSpeed());
+        // Removing a health bonus must not leave current health above the new maximum.
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
+    }
+
+    private static void applyAttributeModifier(AttributeInstance instance, ResourceLocation id, double amount) {
+        if (instance == null) return;
+        AttributeModifier current = instance.getModifier(id);
+        if (current != null && Math.abs(current.amount() - amount) < 1.0e-9) return;
+        instance.removeModifier(id);
+        if (Math.abs(amount) > 1.0e-9) {
+            instance.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    private static void repairEquippedEquipment(ServerPlayer player, boolean includeArmorAndOffhand) {
+        repairSlot(player, EquipmentSlot.MAINHAND);
+        if (!includeArmorAndOffhand) return;
+        for (EquipmentSlot slot : new EquipmentSlot[]{
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                EquipmentSlot.FEET, EquipmentSlot.OFFHAND
+        }) {
+            repairSlot(player, slot);
+        }
+    }
+
+    private static void repairSlot(ServerPlayer player, EquipmentSlot slot) {
+        ItemStack stack = player.getItemBySlot(slot);
+        if (!stack.isEmpty() && stack.isDamageableItem() && stack.getDamageValue() > 0) {
+            stack.setDamageValue(stack.getDamageValue() - 1);
+        }
+    }
+
+    private static SourceConditionContext createContext(ServerPlayer player) {
+        BlockPos feet = player.blockPosition();
+        BlockPos below = feet.below();
+        BlockPos head = feet.above();
+        Vec3 velocity = player.getDeltaMovement();
+        ItemStack mainHand = player.getMainHandItem();
+        ItemStack offHand = player.getOffhandItem();
+        ItemStack headItem = player.getItemBySlot(EquipmentSlot.HEAD);
+        ItemStack chestItem = player.getItemBySlot(EquipmentSlot.CHEST);
+        ItemStack legsItem = player.getItemBySlot(EquipmentSlot.LEGS);
+        ItemStack feetItem = player.getItemBySlot(EquipmentSlot.FEET);
+
+        return SourceConditionContext.builder()
+                .put("player.dimension.id", player.level().dimension().location().toString())
+                .put("belowBlock?.typeId", blockId(player.level().getBlockState(below).getBlock()))
+                .put("feetBlock?.typeId", blockId(player.level().getBlockState(feet).getBlock()))
+                .put("headBlock.typeId", blockId(player.level().getBlockState(head).getBlock()))
+                .put("player.getComponent('minecraft:health').currentValue", (double) player.getHealth())
+                .put("player.getComponent('equippable').getEquipment('Head')?.typeId", itemId(headItem))
+                .put("player.getComponent('equippable').getEquipment('Offhand')?.typeId", itemId(offHand))
+                .put("mainhand?.typeId", itemId(mainHand))
+                .put("mainhand?.amount", (double) mainHand.getCount())
+                .put("headItem?.typeId", itemId(headItem))
+                .put("chestItem?.typeId", itemId(chestItem))
+                .put("legsItem?.typeId", itemId(legsItem))
+                .put("feetItem?.typeId", itemId(feetItem))
+                .put("player.isSleeping", player.isSleeping())
+                .put("player.isSneaking", player.isShiftKeyDown())
+                .put("player.isFalling", !player.onGround() && velocity.y < -0.08)
+                .put("player.level", (double) player.experienceLevel)
+                .put("world.getTimeOfDay()", (double) Math.floorMod(player.level().getDayTime(), 24000L))
+                .put("player.getVelocity().x", velocity.x)
+                .put("player.getVelocity().y", velocity.y)
+                .put("player.getVelocity().z", velocity.z)
+                .build();
+    }
+
+    private static Object resolveSourcePath(String path, SourceConditionContext context, ServerPlayer player, SourceDynamicPropertyStore dynamic) {
+        if (path.startsWith("player.hasTag(")) {
+            String tag = quotedArgument(path);
+            return tag != null && player.getTags().contains(tag);
+        }
+        if (path.startsWith("player.getDynamicProperty(")) {
+            String property = quotedArgument(path);
+            return property == null ? null : dynamic.getNumberOrNull(property);
+        }
+        return context.resolve(path);
+    }
+
+    private static String quotedArgument(String expression) {
+        int first = expression.indexOf('(');
+        int last = expression.lastIndexOf(')');
+        if (first < 0 || last <= first + 2) return null;
+        String value = expression.substring(first + 1, last).trim();
+        if (value.length() < 2) return null;
+        char quote = value.charAt(0);
+        if ((quote != '\'' && quote != '"') || value.charAt(value.length() - 1) != quote) return null;
+        return value.substring(1, value.length() - 1);
+    }
+
+    private static String blockId(Block block) {
+        return BuiltInRegistries.BLOCK.getKey(block).toString();
+    }
+
+    private static String itemId(ItemStack stack) {
+        return stack.isEmpty() ? "minecraft:air" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    private static void applyEffects(
+            ServerPlayer player,
+            Map<String, PassiveEffectCalculator.ActiveEffect> effects
+    ) {
+        long currentTick = player.level().getGameTime();
+        Set<String> desiredEffectIds = new HashSet<>();
+        for (PassiveEffectCalculator.ActiveEffect active : effects.values()) {
+            String namespaced = active.effectId().indexOf(':') >= 0
+                    ? active.effectId() : "minecraft:" + active.effectId();
+            ResourceLocation id = ResourceLocation.tryParse(namespaced);
+            if (id == null) continue;
+            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
+            if (effect == null) continue;
+
+            String effectId = id.toString();
+            int amplifier = Math.max(0, active.amplifierLevel() - 1);
+            desiredEffectIds.add(effectId);
+            ManagedStatusEffectOwnership.Ownership ownership =
+                    ManagedStatusEffectOwnership.find(player.getTags(), effectId).orElse(null);
+            MobEffectInstance current = player.getEffect(effect);
+            if (ownership == null) {
+                ownership = current == null
+                        ? new ManagedStatusEffectOwnership.Ownership(
+                                effectId, false, -1, 0, false, false, false, currentTick, amplifier)
+                        : new ManagedStatusEffectOwnership.Ownership(
+                                effectId, true, current.getAmplifier(), current.getDuration(),
+                                current.isAmbient(), current.isVisible(), current.showIcon(),
+                                currentTick, amplifier);
+                player.addTag(ManagedStatusEffectOwnership.encode(ownership));
+            } else if (ownership.appliedAmplifier() != amplifier) {
+                player.removeTag(ManagedStatusEffectOwnership.encode(ownership));
+                ownership = ownership.withAppliedAmplifier(amplifier);
+                player.addTag(ManagedStatusEffectOwnership.encode(ownership));
+            }
+
+            current = player.getEffect(effect);
+            if (current == null || current.getDuration() != -1 || current.getAmplifier() != amplifier
+                    || current.isAmbient() || current.isVisible() || current.showIcon()) {
+                player.removeEffect(effect);
+                player.addEffect(new MobEffectInstance(effect, -1, amplifier, false, false, false));
+            }
+        }
+
+        for (ManagedStatusEffectOwnership.Ownership ownership
+                : ManagedStatusEffectOwnership.readAll(player.getTags())) {
+            if (desiredEffectIds.contains(ownership.effectId())) continue;
+            String namespaced = ownership.effectId().indexOf(':') >= 0
+                    ? ownership.effectId() : "minecraft:" + ownership.effectId();
+            ResourceLocation id = ResourceLocation.tryParse(namespaced);
+            if (id != null) {
+                Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
+                if (effect != null) {
+                    MobEffectInstance current = player.getEffect(effect);
+                    if (current != null && current.getDuration() == -1
+                            && current.getAmplifier() == ownership.appliedAmplifier()
+                            && !current.isAmbient() && !current.isVisible() && !current.showIcon()) {
+                        player.removeEffect(effect);
+                        if (ownership.hadPreviousEffect()) {
+                            int remaining = ManagedStatusEffectOwnership.remainingPreviousDuration(ownership, currentTick);
+                            if (remaining == -1 || remaining > 0) {
+                                player.addEffect(new MobEffectInstance(
+                                        effect, remaining, ownership.previousAmplifier(),
+                                        ownership.previousAmbient(), ownership.previousShowParticles(),
+                                        ownership.previousShowIcon()));
+                            }
+                        }
+                    }
+                }
+            }
+            player.removeTag(ManagedStatusEffectOwnership.encode(ownership));
+        }
+    }
+
+
+}

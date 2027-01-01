@@ -1,0 +1,12 @@
+plugins { id 'base' }
+
+allprojects {
+    group = 'dev.apotheotic.archaism'
+    version = '0.1.0-dev'
+}
+
+tasks.register('generateAccessoryCatalog', Exec) {
+    group = 'source analysis'
+    description = 'Extracts and converts all supplied Bedrock accessory packs.'
+    commandLine 'python3', 'tools/generate_full_catalog.py'
+}
