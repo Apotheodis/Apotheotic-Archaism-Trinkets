@@ -603,11 +603,17 @@ final class ForgePassiveEffects {
             summon.moveTo(x, y, z, player.getYRot(), player.getXRot());
             summon.addTag(ownerTag);
             summon.addTag("archaism:staff_summon");
+            if (variant == StaffSkeletonSummonCalculator.SourceVariant.STRAY) {
+                summon.addTag(StaffSummonCalculator.STRAY_SUMMON_TAG);
+                summon.addTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
+            }
             summon.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER, false, false, false));
             var attack = summon.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (attack != null) attack.setBaseValue(attack.getBaseValue() + bonuses.meleeDamage());
+            if (attack != null) attack.setBaseValue(
+                    StaffSummonCalculator.sourceSummonAttackDamage(
+                            StaffSkeletonSummonCalculator.sourceEntityId(variant)) + bonuses.meleeDamage());
             var health = summon.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
