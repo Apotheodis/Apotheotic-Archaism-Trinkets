@@ -449,9 +449,9 @@ public final class CoreSmokeTest {
         }
         List<StaffTeleportCalculator.Candidate> steppedTeleportCandidates =
                 StaffTeleportCalculator.forwardCandidates(0.0D, 70.0D, 0.0D, 1.0D, 0.0D, 25, 2);
-        if (steppedTeleportCandidates.size() != 13
+        if (steppedTeleportCandidates.size() != 12
                 || steppedTeleportCandidates.get(0).distance() != 25
-                || steppedTeleportCandidates.get(12).distance() != 1
+                || steppedTeleportCandidates.get(11).distance() != 3
                 || !StaffTeleportCalculator.forwardCandidates(0.0D, 64.0D, 0.0D,
                         Double.NaN, 0.0D).isEmpty()
                 || !StaffTeleportCalculator.forwardCandidates(0.0D, 64.0D, 0.0D,
