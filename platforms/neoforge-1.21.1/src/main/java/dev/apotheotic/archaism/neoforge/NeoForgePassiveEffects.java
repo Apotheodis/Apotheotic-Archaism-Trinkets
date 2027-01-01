@@ -328,6 +328,38 @@ final class NeoForgePassiveEffects {
             } else if (summon instanceof Mob mob) {
                 if (target == null || !target.isAlive()) mob.setTarget(null);
                 else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(target);
+                updateOwnedSummonFollow(player, mob);
+            }
+        }
+    }
+
+    /**
+     * Bedrock owner-follow equivalent: start beyond 8 blocks, stop inside 4,
+     * and let the mob's combat target take precedence over owner navigation.
+     */
+    private static void updateOwnedSummonFollow(ServerPlayer player, Mob mob) {
+        boolean following = mob.getTags().contains(StaffSummonCalculator.OWNER_FOLLOW_TAG);
+        if (mob.getTarget() != null && mob.getTarget().isAlive()) {
+            if (following) {
+                mob.getNavigation().stop();
+                mob.removeTag(StaffSummonCalculator.OWNER_FOLLOW_TAG);
+            }
+            return;
+        }
+
+        double distanceSquared = mob.distanceToSqr(player);
+        if (StaffSummonCalculator.shouldStopOwnerFollow(distanceSquared)) {
+            if (following) {
+                mob.getNavigation().stop();
+                mob.removeTag(StaffSummonCalculator.OWNER_FOLLOW_TAG);
+            }
+            return;
+        }
+
+        if ((StaffSummonCalculator.shouldStartOwnerFollow(distanceSquared) || following)
+                && (!following || mob.getNavigation().isDone())) {
+            if (mob.getNavigation().moveTo(player, StaffSummonCalculator.OWNER_FOLLOW_SPEED)) {
+                mob.addTag(StaffSummonCalculator.OWNER_FOLLOW_TAG);
             }
         }
     }
