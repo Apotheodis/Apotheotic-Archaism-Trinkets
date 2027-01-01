@@ -578,7 +578,7 @@ final class NeoForgePassiveEffects {
             var health = summon.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
-                        "arena:calamity_wither_skeleton", bonuses.health()));
+                        StaffSkeletonSummonCalculator.sourceEntityId(variant), bonuses.health()));
                 summon.setHealth((float) health.getValue());
             }
             if (level.addFreshEntity(summon)) {
@@ -625,7 +625,8 @@ final class NeoForgePassiveEffects {
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
             var health = knight.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
-                health.setBaseValue(health.getBaseValue() + bonuses.health());
+                health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
+                        "arena:calamity_wither_skeleton", bonuses.health()));
                 knight.setHealth((float) health.getValue());
             }
             level.addFreshEntity(knight);
