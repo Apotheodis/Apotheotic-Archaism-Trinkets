@@ -611,9 +611,13 @@ final class ForgePassiveEffects {
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER, false, false, false));
             var attack = summon.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (attack != null) attack.setBaseValue(
-                    StaffSummonCalculator.sourceSummonAttackDamage(
-                            StaffSkeletonSummonCalculator.sourceEntityId(variant)) + bonuses.meleeDamage());
+            if (attack != null) {
+                double baseAttack = variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN
+                        ? attack.getBaseValue()
+                        : StaffSummonCalculator.sourceSummonAttackDamage(
+                                StaffSkeletonSummonCalculator.sourceEntityId(variant));
+                attack.setBaseValue(baseAttack + bonuses.meleeDamage());
+            }
             var health = summon.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
