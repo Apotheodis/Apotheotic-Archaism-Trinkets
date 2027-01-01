@@ -697,6 +697,9 @@ public final class CoreSmokeTest {
                         StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN).equals("minecraft:wither_skeleton")) {
             throw new AssertionError("Summon Skeletons source gate, timing, context variants or fallback mapping changed");
         }
+        if (StaffSkeletonSummonCalculator.PARCHED_MOVEMENT_SPEED != 0.26D) {
+            throw new AssertionError("Source Parched movement speed changed");
+        }
         if (!StaffSkeletonSummonCalculator.sourceEntityId(StaffSkeletonSummonCalculator.SourceVariant.SKELETON)
                         .equals("arena:skeleton")
                 || !StaffSkeletonSummonCalculator.sourceEntityId(StaffSkeletonSummonCalculator.SourceVariant.PARCHED)
