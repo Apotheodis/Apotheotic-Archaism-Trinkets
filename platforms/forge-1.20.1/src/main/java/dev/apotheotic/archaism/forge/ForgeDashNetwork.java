@@ -32,11 +32,26 @@ public final class ForgeDashNetwork {
                     context.setPacketHandled(true);
                 },
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(1, ExtraJumpRequest.class,
+                (message, buffer) -> { },
+                buffer -> new ExtraJumpRequest(),
+                (message, contextSupplier) -> {
+                    NetworkEvent.Context context = contextSupplier.get();
+                    context.enqueueWork(() -> {
+                        ServerPlayer player = context.getSender();
+                        if (player != null) ForgePassiveEffects.performExtraJump(player);
+                    });
+                    context.setPacketHandled(true);
+                },
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
+
+    public static void sendExtraJump() { CHANNEL.sendToServer(new ExtraJumpRequest()); }
 
     public static void sendDash() {
         CHANNEL.sendToServer(new DashRequest());
     }
 
     private record DashRequest() {}
+    private record ExtraJumpRequest() {}
 }
