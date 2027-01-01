@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
+import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
@@ -61,6 +62,9 @@ final class FabricPassiveEffects {
     private static final Identifier DASH_PACKET = new Identifier("archaism_trinkets", "dash");
     private static final String DASH_USES_KEY = "archaism:dash_uses";
     private static final String DASH_LAST_TICK_KEY = "archaism:dash_last_tick";
+    private static final Identifier EXTRA_JUMP_PACKET = new Identifier("archaism_trinkets", "extra_jump");
+    private static final String JUMP_USES_KEY = "archaism:jump_uses";
+    private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     private FabricPassiveEffects() {}
@@ -69,6 +73,8 @@ final class FabricPassiveEffects {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
         ServerPlayNetworking.registerGlobalReceiver(DASH_PACKET, (server, player, handler, buf, responseSender) ->
                 server.execute(() -> performDash(player)));
+        ServerPlayNetworking.registerGlobalReceiver(EXTRA_JUMP_PACKET, (server, player, handler, buf, responseSender) ->
+                server.execute(() -> performExtraJump(player)));
         // Fabric API 1.20.1 has no post-damage callback. ALLOW_DAMAGE is the closest
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
@@ -142,6 +148,25 @@ final class FabricPassiveEffects {
         player.velocityModified = true;
         movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
         movementState.setNumber(DASH_LAST_TICK_KEY, currentTick);
+    }
+
+    /** Server-authoritative extra-jump validation and impulse application. */
+    private static void performExtraJump(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3d velocity = player.getVelocity();
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.getWorld().getTime();
+        if (tick <= (long) state.getNumber(JUMP_LAST_TICK_KEY, -1.0D)) return;
+        boolean falling = !player.isOnGround() && velocity.y < -0.08D;
+        ExtraJumpImpulseCalculator.Result jump = ExtraJumpImpulseCalculator.resolve(
+                activeOwnerKeys(player), Math.max(0, state.getInt(JUMP_USES_KEY, 0)),
+                falling, player.getCommandTags().contains("arena:cursed_active"),
+                velocity.x, velocity.z);
+        if (!jump.allowed()) return;
+        player.addVelocity(jump.impulseX(), jump.impulseY(), jump.impulseZ());
+        player.velocityModified = true;
+        state.setInt(JUMP_USES_KEY, jump.nextUsedCount());
+        state.setNumber(JUMP_LAST_TICK_KEY, tick);
     }
 
     private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
