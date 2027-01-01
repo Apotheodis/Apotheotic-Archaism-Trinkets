@@ -795,6 +795,9 @@ public final class CoreSmokeTest {
         if (!HydraFireballCalculator.SOURCE_ENTITY_ID.equals("hydra:fire_ball")
                 || HydraFireballCalculator.STAFF_CAST_DELAY_TICKS != 10
                 || HydraFireballCalculator.PROJECTILE_SPEED != 2.0D
+                || HydraFireballCalculator.FORWARD_OFFSET != 1.0D
+                || HydraFireballCalculator.forwardOffsetComponent(1.0D) != 1.0D
+                || HydraFireballCalculator.forwardOffsetComponent(-0.5D) != -0.5D
                 || HydraFireballCalculator.GRAVITY != 0.005D
                 || HydraFireballCalculator.INERTIA != 1.0D
                 || HydraFireballCalculator.LIQUID_INERTIA != 1.0D
