@@ -265,7 +265,16 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
                 activeOwnerKeys(attacker), killedEntity.getType().getCategory() == MobCategory.MONSTER,
                 Set.of("minecraft:pillager", "minecraft:evoker", "minecraft:vindicator",
-                        "minecraft:illusioner", "minecraft:ravager").contains(BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString()));
+                        "minecraft:illusioner", "minecraft:ravager").contains(BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString()),
+                BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString());
+        for (KillAbilityCalculator.DropGrant drop : outcome.drops()) {
+            ResourceLocation itemId = ResourceLocation.tryParse(drop.itemId());
+            if (itemId == null || attacker.getRandom().nextFloat() >= drop.chance()) continue;
+            var soulItem = BuiltInRegistries.ITEM.get(itemId);
+            if (soulItem != null && !soulItem.equals(net.minecraft.world.item.Items.AIR)) {
+                killedEntity.spawnAtLocation(new ItemStack(soulItem));
+            }
+        }
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             ResourceLocation id = ResourceLocation.tryParse(grant.effectId());
             if (id == null) continue;
