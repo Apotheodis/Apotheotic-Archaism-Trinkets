@@ -28,13 +28,14 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 - Persistent player counters for hit/kill/mining/momentum/night state, source timeout handling and defensive third-hit retaliation.
 - Source kill-triggered status/area abilities and kill XP bonuses across all four loader adapters; fractional XP bonus remainders persist in player tags.
 - Sacred Skull offensive critical proc and defensive heal/reflect proc are integrated into all four damage adapters with common deterministic 20%/30% threshold tests; Fabric 1.20.1 defers the defensive follow-up because its available event is pre-damage.
+- Conscious Star is the first source-backed active-use action on all four loaders: sneak + item use, 10-level XP cost, a 1–7 block radius, 10 magic damage, 2.0/0.5 knockback, and persistent 400-tick cooldown. It leaves normal item use uncancelled and validates/effects on the logical server.
 - CI checks for generated resources, common invariants and independent loader builds.
 
 ## Remaining development sequence
 
 1. Finish CI validation of the generated item profile changes and all four loaders; publish the four JAR artifacts.
-2. Verify the dedicated unbound-by-default Dash key and ordinary-Jump extra-jump input adapters on all four loaders. Dash uses a configurable key mapping; extra jumps use the vanilla Jump key while airborne and falling. Both send empty client-to-server requests. All four server adapters independently validate equipped accessory owners, falling state, curse state and charges, apply source-derived impulses, throttle duplicate requests per tick and reset their separate charge counters on landing. Complete CI, client-controls and multiplayer validation.
-3. Implement source-specific item classes and use actions, attack attributes, glint, offhand and wearable behavior.
+2. Complete client-controls, gameplay and multiplayer validation for the dedicated unbound-by-default Dash key and ordinary-Jump extra-jump adapters on all four loaders. Both remain server-authoritative, with independent source-derived charge counters and landing resets.
+3. Expand the source-specific active-use framework beyond Conscious Star, then implement item attack attributes, glint, offhand and wearable behavior. Validate each ability against the Bedrock script before porting it.
 4. Apply static accessory stats as Minecraft attributes and damage/resistance hooks without duplicate application.
 5. Port remaining event abilities, cooldowns, death/drop, kill, movement, sleep and player-use behavior.
 6. Port recipes, loot, crafting stations, supporting blocks/entities and projectiles required by accessories.
