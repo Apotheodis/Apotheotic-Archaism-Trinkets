@@ -360,6 +360,27 @@ public final class CoreSmokeTest {
         if (StaffAbilityCalculator.calculateCooldownTicks(900, cooldownBonusOwners, "arena:hemlock_staff") != 225) {
             throw new AssertionError("Staff cooldown modifiers must stack additively, including Hemlock Staff's reduction");
         }
+        Set<String> evokerMaskOwners = Set.of(StaffAbilityCalculator.EVOKER_MASK_OWNER);
+        List<StaffAbilityCalculator.Mode> evokerModes = StaffAbilityCalculator.availableModes(evokerMaskOwners);
+        if (evokerModes.size() != 1
+                || evokerModes.get(0).sourceModeId() != 11
+                || !evokerModes.get(0).abilityId().equals("wind_knockback")
+                || evokerModes.get(0).baseCooldownTicks() != 400
+                || evokerModes.get(0).delayTicks() != 16
+                || StaffAbilityCalculator.modeBySourceId(11) == null
+                || StaffAbilityCalculator.calculateWindKnockbackStrength(1.0D) != 4.0D
+                || StaffAbilityCalculator.calculateWindKnockbackStrength(4.0D) != 1.0D
+                || StaffAbilityCalculator.calculateWindKnockbackStrength(9.0D) != 1.0D) {
+            throw new AssertionError("Evoker Mask Wind Knockback mode, source timing, or distance-scaled impulse changed");
+        }
+        StaffAbilityCalculator.UseResult windCast = StaffAbilityCalculator.resolveUse(
+                evokerMaskOwners, "arena:marble_staff", "arena:marble_staff", false, 2000L, staffState);
+        if (windCast.action() != StaffAbilityCalculator.UseAction.ACTIVATED
+                || windCast.mode().sourceModeId() != 11
+                || windCast.cooldownUntilTick() != 2400L) {
+            throw new AssertionError("Evoker Mask Wind Knockback activation or 400-tick cooldown changed");
+        }
+
         java.util.UUID staffTestPlayer = java.util.UUID.fromString("00000000-0000-0000-0000-000000000007");
         StaffAbilityScheduler.schedule(staffTestPlayer, 216L, 1);
         if (!StaffAbilityScheduler.drainDue(staffTestPlayer, 215L).isEmpty()
