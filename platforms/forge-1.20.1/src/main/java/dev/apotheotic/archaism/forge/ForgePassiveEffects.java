@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.forge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
+import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
@@ -59,6 +60,8 @@ final class ForgePassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
     private static final String DASH_USES_KEY = "archaism:dash_uses";
     private static final String DASH_LAST_TICK_KEY = "archaism:dash_last_tick";
+    private static final String JUMP_USES_KEY = "archaism:jump_uses";
+    private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     @SubscribeEvent
@@ -67,7 +70,10 @@ final class ForgePassiveEffects {
         if (!(event.player instanceof ServerPlayer player)) return;
         long gameTime = player.serverLevel().getGameTime();
         SourceDynamicPropertyStore movementState = dynamicStore(player);
-        if (player.onGround() && movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
+        if (player.onGround()) {
+            if (movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
+            if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
+        }
         updatePersistentTimers(player, gameTime);
         reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
@@ -92,6 +98,24 @@ final class ForgePassiveEffects {
         player.hurtMarked = true;
         movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
         movementState.setNumber(DASH_LAST_TICK_KEY, currentTick);
+    }
+
+    /** Server-authoritative extra-jump validation and impulse application. */
+    public static void performExtraJump(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3 velocity = player.getDeltaMovement();
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.serverLevel().getGameTime();
+        if (tick <= (long) state.getNumber(JUMP_LAST_TICK_KEY, -1.0D)) return;
+        boolean falling = !player.onGround() && velocity.y < -0.08D;
+        ExtraJumpImpulseCalculator.Result jump = ExtraJumpImpulseCalculator.resolve(
+                activeOwnerKeys(player), Math.max(0, state.getInt(JUMP_USES_KEY, 0)),
+                falling, player.getTags().contains("arena:cursed_active"), velocity.x, velocity.z);
+        if (!jump.allowed()) return;
+        player.setDeltaMovement(velocity.add(jump.impulseX(), jump.impulseY(), jump.impulseZ()));
+        player.hurtMarked = true;
+        state.setInt(JUMP_USES_KEY, jump.nextUsedCount());
+        state.setNumber(JUMP_LAST_TICK_KEY, tick);
     }
 
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
