@@ -622,6 +622,74 @@ final class FabricPassiveEffects {
                 dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator.BASE_AMPLIFIER));
     }
 
+    /** Source mode7: spawn four-plus owned skeleton fallbacks on the source radial formation. */
+    private static void summonStaffSkeletons(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        List<LivingEntity> existingSummons = getOwnedStaffSummons(player);
+        relocateOwnedStaffSummons(player, existingSummons);
+        String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
+        String mainHandSource = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, mainHandId);
+        StaffSummonCalculator.Bonuses bonuses = StaffSummonCalculator.calculateBonuses(
+                activeOwnerKeys(player), staffEquipmentSourceIds(player), mainHandSource);
+        int count = StaffSummonCalculator.summonCount(
+                StaffSkeletonSummonCalculator.BASE_COUNT, bonuses.summonCount(), existingSummons.size());
+        if (count <= 0) return;
+
+        StaffSkeletonSummonCalculator.SourceVariant variant = StaffSkeletonSummonCalculator.resolveVariant(
+                world.getRegistryKey().getValue().toString(), world.getTimeOfDay());
+        net.minecraft.entity.EntityType<? extends net.minecraft.entity.mob.AbstractSkeletonEntity> type =
+                switch (variant) {
+                    case STRAY -> net.minecraft.entity.EntityType.STRAY;
+                    case SKELETON_PIGLIN -> net.minecraft.entity.EntityType.WITHER_SKELETON;
+                    case SKELETON, PARCHED -> net.minecraft.entity.EntityType.SKELETON;
+                };
+        Vec3d direction = player.getRotationVec(1.0F);
+        List<StaffSummonCalculator.SummonPosition> positions =
+                StaffSummonCalculator.ring(direction.x, direction.z, count);
+        String ownerTag = staffSummonOwnerTag(player);
+        int spawned = 0;
+        for (StaffSummonCalculator.SummonPosition offset : positions) {
+            double x = player.getX() + offset.x();
+            double y = player.getY() + offset.y();
+            double z = player.getZ() + offset.z();
+            var ground = world.raycast(new net.minecraft.world.RaycastContext(
+                    new Vec3d(x, y + 1.0D, z),
+                    new Vec3d(x, world.getBottomY() - 1.0D, z),
+                    net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
+                    net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+            if (ground.getType() == net.minecraft.util.hit.HitResult.Type.MISS) continue;
+            var summon = type.create(world);
+            if (summon == null) continue;
+            summon.refreshPositionAndAngles(x, y, z, player.getYaw(), player.getPitch());
+            summon.addCommandTag(ownerTag);
+            summon.addCommandTag("archaism:staff_summon");
+            summon.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,
+                    StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS,
+                    StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER, false, false, false));
+            var attack = summon.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+            if (attack != null) attack.setBaseValue(attack.getBaseValue() + bonuses.meleeDamage());
+            var health = summon.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+            if (health != null) {
+                health.setBaseValue(health.getBaseValue() + bonuses.health());
+                summon.setHealth((float) health.getValue());
+            }
+            if (world.spawnEntity(summon)) {
+                addToVexTeam(player, summon);
+                spawned++;
+            }
+        }
+        if (spawned > 0) {
+            player.addCommandTag("archaism:has_staff_summons");
+            world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                    net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                    player.getX(), player.getY() + 1.0D, player.getZ(), 12,
+                    0.4D, 0.25D, 0.4D, 0.02D);
+        }
+    }
+
     /** Source custom Calamity entity is unavailable; use a native Wither Skeleton fallback with shared ownership/cap. */
     private static void summonCalamitySkeletons(ServerPlayerEntity player) {
         var world = player.getServerWorld();
@@ -992,6 +1060,10 @@ final class FabricPassiveEffects {
             return;
         }
 
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_SKELETONS) {
+            summonStaffSkeletons(player);
+            return;
+        }
         if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_VEXES) {
             summonVexes(player);
             return;

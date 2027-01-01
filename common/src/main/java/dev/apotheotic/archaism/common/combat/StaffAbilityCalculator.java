@@ -14,6 +14,7 @@ import java.util.Set;
  */
 public final class StaffAbilityCalculator {
     public static final String WITCH_MASK_OWNER = "arena:witch_mask_face";
+    public static final String BEWITCHED_PENDANT_OWNER = "arena:bewitched_pendant_necklace";
     public static final String EVOKER_MASK_OWNER = "arena:evoker_mask_face";
     public static final String SPELL_TELEPORT_OWNER = "arena:spell_teleport_book";
     public static final String SPELL_DEAD_TELEPORT_OWNER = "arena:spell_dead_teleport_book";
@@ -58,6 +59,8 @@ public final class StaffAbilityCalculator {
                     900, 16, "minecraft:wither", 300, 1, TargetGroup.MONSTERS)
     );
 
+    private static final Mode SUMMON_SKELETONS = new Mode(7, "summon_skeletons", "Summon Skeletons",
+            Kind.SUMMON_SKELETONS, 1200, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode EVOKER_SUMMON_VEXES = new Mode(8, "summon_vexes", "Summon Vexes",
             Kind.SUMMON_VEXES, 2400, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode EVOKER_CIRCLE_FANGS = new Mode(9, "fang_aura", "Circle of Fangs",
@@ -114,6 +117,7 @@ public final class StaffAbilityCalculator {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         List<Mode> available = new java.util.ArrayList<>();
         if (owners.contains(WITCH_MASK_OWNER)) available.addAll(WITCH_MASK_MODES);
+        if (owners.contains(BEWITCHED_PENDANT_OWNER)) available.add(SUMMON_SKELETONS);
         if (owners.contains(EVOKER_MASK_OWNER)) {
             available.add(EVOKER_SUMMON_VEXES);
             available.add(EVOKER_CIRCLE_FANGS);
@@ -144,6 +148,7 @@ public final class StaffAbilityCalculator {
     }
 
     public static Mode modeBySourceId(int sourceModeId) {
+        if (SUMMON_SKELETONS.sourceModeId() == sourceModeId) return SUMMON_SKELETONS;
         if (EVOKER_SUMMON_VEXES.sourceModeId() == sourceModeId) return EVOKER_SUMMON_VEXES;
         if (EVOKER_CIRCLE_FANGS.sourceModeId() == sourceModeId) return EVOKER_CIRCLE_FANGS;
         if (EVOKER_LINE_FANGS.sourceModeId() == sourceModeId) return EVOKER_LINE_FANGS;
@@ -302,6 +307,7 @@ public final class StaffAbilityCalculator {
 
     public enum Kind {
         SELF_HEAL,
+        SUMMON_SKELETONS,
         POSITIVE_AURA,
         NEGATIVE_AURA,
         DASH,

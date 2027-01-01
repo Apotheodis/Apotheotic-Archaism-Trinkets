@@ -16,6 +16,7 @@ import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
 import dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
@@ -662,6 +663,38 @@ public final class CoreSmokeTest {
 
 
 
+
+        List<StaffAbilityCalculator.Mode> skeletonModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.BEWITCHED_PENDANT_OWNER));
+        StaffAbilityCalculator.Mode skeletonMode = skeletonModes.size() == 1 ? skeletonModes.get(0) : null;
+        if (skeletonMode == null
+                || skeletonMode.sourceModeId() != 7
+                || !skeletonMode.abilityId().equals("summon_skeletons")
+                || skeletonMode.kind() != StaffAbilityCalculator.Kind.SUMMON_SKELETONS
+                || skeletonMode.baseCooldownTicks() != StaffSkeletonSummonCalculator.BASE_COOLDOWN_TICKS
+                || skeletonMode.delayTicks() != StaffSkeletonSummonCalculator.CAST_DELAY_TICKS
+                || StaffAbilityCalculator.modeBySourceId(7) != skeletonMode
+                || StaffSkeletonSummonCalculator.BASE_COUNT != 4
+                || StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS != 30
+                || StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER != 10
+                || StaffSkeletonSummonCalculator.resolveVariant("minecraft:overworld", 11999L)
+                        != StaffSkeletonSummonCalculator.SourceVariant.PARCHED
+                || StaffSkeletonSummonCalculator.resolveVariant("minecraft:overworld", 12000L)
+                        != StaffSkeletonSummonCalculator.SourceVariant.SKELETON
+                || StaffSkeletonSummonCalculator.resolveVariant("minecraft:the_end", 0L)
+                        != StaffSkeletonSummonCalculator.SourceVariant.STRAY
+                || StaffSkeletonSummonCalculator.resolveVariant("minecraft:the_nether", 0L)
+                        != StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN
+                || StaffSkeletonSummonCalculator.resolveVariant("mod:dimension", 0L)
+                        != StaffSkeletonSummonCalculator.SourceVariant.SKELETON
+                || !StaffSkeletonSummonCalculator.javaFallbackEntityId(
+                        StaffSkeletonSummonCalculator.SourceVariant.PARCHED).equals("minecraft:skeleton")
+                || !StaffSkeletonSummonCalculator.javaFallbackEntityId(
+                        StaffSkeletonSummonCalculator.SourceVariant.STRAY).equals("minecraft:stray")
+                || !StaffSkeletonSummonCalculator.javaFallbackEntityId(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN).equals("minecraft:wither_skeleton")) {
+            throw new AssertionError("Summon Skeletons source gate, timing, context variants or fallback mapping changed");
+        }
 
         List<StaffAbilityCalculator.Mode> maskChargeModes =
                 StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.FALLEN_MARBLE_MASK_OWNER));
