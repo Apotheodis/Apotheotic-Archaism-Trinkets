@@ -14,7 +14,7 @@ import net.minecraft.world.World;
  */
 final class HydraFireballEntity extends FireballEntity {
     HydraFireballEntity(World world, LivingEntity owner, Vec3d direction) {
-        super(world, owner, 0.0D, 0.0D, 0.0D, HydraFireballCalculator.EXPLOSION_POWER);
+        super(world, owner, Vec3d.ZERO, HydraFireballCalculator.EXPLOSION_POWER);
         setVelocity(direction.multiply(HydraFireballCalculator.PROJECTILE_SPEED));
         Vec3d origin = owner.getCameraPosVec(1.0F);
         setPosition(origin.x, origin.y, origin.z);
