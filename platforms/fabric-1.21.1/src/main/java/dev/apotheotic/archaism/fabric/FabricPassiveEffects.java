@@ -432,6 +432,39 @@ final class FabricPassiveEffects {
             } else if (summon instanceof net.minecraft.entity.mob.MobEntity mob) {
                 if (target == null || !target.isAlive()) mob.setTarget(null);
                 else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(target);
+                updateOwnedSummonFollow(player, mob);
+            }
+        }
+    }
+
+    /**
+     * Bedrock owner-follow equivalent: start beyond 8 blocks, stop inside 4,
+     * and let the mob's combat target take precedence over owner navigation.
+     */
+    private static void updateOwnedSummonFollow(ServerPlayerEntity player,
+            net.minecraft.entity.mob.MobEntity mob) {
+        boolean following = mob.getCommandTags().contains(StaffSummonCalculator.OWNER_FOLLOW_TAG);
+        if (mob.getTarget() != null && mob.getTarget().isAlive()) {
+            if (following) {
+                mob.getNavigation().stop();
+                mob.getCommandTags().remove(StaffSummonCalculator.OWNER_FOLLOW_TAG);
+            }
+            return;
+        }
+
+        double distanceSquared = mob.squaredDistanceTo(player);
+        if (StaffSummonCalculator.shouldStopOwnerFollow(distanceSquared)) {
+            if (following) {
+                mob.getNavigation().stop();
+                mob.getCommandTags().remove(StaffSummonCalculator.OWNER_FOLLOW_TAG);
+            }
+            return;
+        }
+
+        if ((StaffSummonCalculator.shouldStartOwnerFollow(distanceSquared) || following)
+                && (!following || mob.getNavigation().isIdle())) {
+            if (mob.getNavigation().startMovingTo(player, StaffSummonCalculator.OWNER_FOLLOW_SPEED)) {
+                mob.addCommandTag(StaffSummonCalculator.OWNER_FOLLOW_TAG);
             }
         }
     }
