@@ -9,6 +9,7 @@ import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
+import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -362,23 +363,48 @@ public final class CoreSmokeTest {
         }
         Set<String> evokerMaskOwners = Set.of(StaffAbilityCalculator.EVOKER_MASK_OWNER);
         List<StaffAbilityCalculator.Mode> evokerModes = StaffAbilityCalculator.availableModes(evokerMaskOwners);
-        if (evokerModes.size() != 1
-                || evokerModes.get(0).sourceModeId() != 11
-                || !evokerModes.get(0).abilityId().equals("wind_knockback")
-                || evokerModes.get(0).baseCooldownTicks() != 400
-                || evokerModes.get(0).delayTicks() != 16
+        if (evokerModes.size() != 3
+                || evokerModes.get(0).sourceModeId() != 9
+                || evokerModes.get(0).baseCooldownTicks() != 300
+                || evokerModes.get(0).delayTicks() != 15
+                || !evokerModes.get(0).abilityId().equals("fang_aura")
+                || evokerModes.get(1).sourceModeId() != 10
+                || evokerModes.get(1).baseCooldownTicks() != 340
+                || evokerModes.get(1).delayTicks() != 15
+                || !evokerModes.get(1).abilityId().equals("fang_line")
+                || evokerModes.get(2).sourceModeId() != 11
+                || evokerModes.get(2).baseCooldownTicks() != 400
+                || evokerModes.get(2).delayTicks() != 16
+                || !evokerModes.get(2).abilityId().equals("wind_knockback")
+                || StaffAbilityCalculator.modeBySourceId(9) == null
+                || StaffAbilityCalculator.modeBySourceId(10) == null
                 || StaffAbilityCalculator.modeBySourceId(11) == null
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(1.0D) != 4.0D
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(4.0D) != 1.0D
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(9.0D) != 1.0D) {
-            throw new AssertionError("Evoker Mask Wind Knockback mode, source timing, or distance-scaled impulse changed");
+            throw new AssertionError("Evoker Mask mode gating, source IDs, cooldowns, or timings changed");
         }
         StaffAbilityCalculator.UseResult windCast = StaffAbilityCalculator.resolveUse(
                 evokerMaskOwners, "arena:marble_staff", "arena:marble_staff", false, 2000L, staffState);
         if (windCast.action() != StaffAbilityCalculator.UseAction.ACTIVATED
-                || windCast.mode().sourceModeId() != 11
-                || windCast.cooldownUntilTick() != 2400L) {
-            throw new AssertionError("Evoker Mask Wind Knockback activation or 400-tick cooldown changed");
+                || windCast.mode().sourceModeId() != 9
+                || windCast.cooldownUntilTick() != 2300L) {
+            throw new AssertionError("Evoker Mask selected-mode activation or Circle of Fangs cooldown changed");
+        }
+        List<StaffFangPattern.FangPosition> circleFangs = StaffFangPattern.circle(0.0D, 1.0D);
+        if (circleFangs.size() != 8
+                || Math.abs(circleFangs.get(0).x()) > 1.0E-9D
+                || Math.abs(circleFangs.get(0).z() - 2.0D) > 1.0E-9D
+                || circleFangs.stream().anyMatch(position -> position.warmupTicks() != 0)) {
+            throw new AssertionError("Circle of Fangs must produce eight simultaneous positions on a radius-2 ring");
+        }
+        List<StaffFangPattern.FangPosition> lineFangs = StaffFangPattern.line(0.0D, 0.0D, 1.0D);
+        if (lineFangs.size() != 9
+                || Math.abs(lineFangs.get(0).z() - 1.0D) > 1.0E-9D
+                || Math.abs(lineFangs.get(8).z() - 9.8D) > 1.0E-9D
+                || lineFangs.get(0).warmupTicks() != 0
+                || lineFangs.get(8).warmupTicks() != 16) {
+            throw new AssertionError("Line of Fangs must produce nine 1.1-spaced fangs with 2-tick stagger");
         }
 
         java.util.UUID staffTestPlayer = java.util.UUID.fromString("00000000-0000-0000-0000-000000000007");
