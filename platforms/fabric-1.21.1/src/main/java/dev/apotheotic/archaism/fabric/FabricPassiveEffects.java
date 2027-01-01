@@ -118,7 +118,26 @@ final class FabricPassiveEffects {
         ServerPlayNetworking.registerGlobalReceiver(DashPayload.ID, (payload, context) -> performDash(context.player()));
         PayloadTypeRegistry.playC2S().register(ExtraJumpPayload.ID, ExtraJumpPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ExtraJumpPayload.ID, (payload, context) -> performExtraJump(context.player()));
+    private static void applyStraySummonMeleeEffect(LivingEntity attacker, LivingEntity target) {
+        if (!attacker.getCommandTags().contains(StaffSummonCalculator.STRAY_SUMMON_TAG)) return;
+        int meleeBonus = 0;
+        for (int candidate = 1; candidate <= 10; candidate++) {
+            if (attacker.getCommandTags().contains(StaffSummonCalculator.strayMeleeBonusTag(candidate))) {
+                meleeBonus = candidate;
+                break;
+            }
+        }
+        target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,
+                StaffSummonCalculator.strayMeleeSlownessDurationTicks(meleeBonus),
+                0, false, true, true));
+    }
+
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (damageTaken > 0 && !APPLYING_SPIKES.get()
+                    && source.getAttacker() instanceof LivingEntity attacker
+                    && source.getSource() == attacker) {
+                applyStraySummonMeleeEffect(attacker, entity);
+            }
             if (damageTaken > 0 && !APPLYING_SPIKES.get()
                     && source.getAttacker() instanceof LivingEntity attacker
                     && source.getSource() == attacker
