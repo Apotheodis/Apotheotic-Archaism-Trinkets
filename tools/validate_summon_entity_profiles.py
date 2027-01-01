@@ -132,6 +132,43 @@ def main() -> int:
                     f"expected {expected_bonus!r}"
                 )
 
+    piglin = entities["arena:skeleton_piglin"]
+    piglin_description = piglin.get("description", {})
+    if piglin_description.get("runtime_identifier") != "minecraft:piglin":
+        raise AssertionError("Skeleton Piglin must use the native Piglin runtime")
+    piglin_groups = piglin.get("component_groups", {})
+    ranged_unit = piglin_groups.get("ranged_unit", {})
+    ranged_attack = ranged_unit.get("minecraft:behavior.ranged_attack", {})
+    if (
+        ranged_attack.get("priority") != 8
+        or ranged_attack.get("attack_interval_min") != 1
+        or ranged_attack.get("attack_interval_max") != 1
+        or ranged_attack.get("attack_radius") != 8
+        or ranged_attack.get("attack_radius_min") != 4
+        or ranged_attack.get("speed_multiplier") != 1.0
+        or ranged_attack.get("target_in_sight_time") != 0.1
+        or ranged_unit.get("minecraft:shooter", {}).get("def") != "minecraft:arrow"
+        or ranged_unit.get("minecraft:equipment", {}).get("table") != "loot_tables/entities/piglin_gear_ranged.json"
+    ):
+        raise AssertionError("Skeleton Piglin ranged-unit source profile changed")
+
+    melee_unit = piglin_groups.get("melee_unit", {})
+    if (
+        melee_unit.get("minecraft:attack", {}).get("damage") != 5
+        or "minecraft:behavior.use_kinetic_weapon" not in melee_unit
+        or "minecraft:behavior.melee_box_attack" not in melee_unit
+        or melee_unit.get("minecraft:equipment", {}).get("table") != "loot_tables/entities/piglin_gear_melee.json"
+    ):
+        raise AssertionError("Skeleton Piglin melee-unit source profile changed")
+
+    spawn_variants = piglin.get("events", {}).get("spawn_adult", {}).get("randomize", [])
+    spawn_targets = {
+        entry.get("trigger"): entry.get("weight")
+        for entry in spawn_variants
+    }
+    if spawn_targets != {"spawn_adult_ranged": 1, "spawn_adult_melee": 1}:
+        raise AssertionError("Skeleton Piglin source must choose ranged/melee profiles with equal weight")
+
     calamity_attack = entities["arena:calamity_wither_skeleton"]["components"]["minecraft:attack"]
     if (calamity_attack.get("effect_name"), calamity_attack.get("effect_duration")) != ("wither", 14):
         raise AssertionError("Calamity Knight must apply 14 seconds of Wither on melee attack")
