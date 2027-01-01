@@ -418,6 +418,21 @@ final class FabricPassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
+    /** Fires the source-delayed staff projectile using the native small-fireball behavior. */
+    private static void spawnStaffFireball(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        Vec3d velocity = player.getRotationVec(1.0F).multiply(2.0D);
+        var fireball = new net.minecraft.entity.projectile.SmallFireballEntity(
+                world, player, velocity.x, velocity.y, velocity.z);
+        fireball.setPosition(player.getX(), player.getY() + player.getHeight() * 0.85D, player.getZ());
+        world.spawnEntity(fireball);
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
+                player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.18D, 0.18D, 0.18D, 0.01D);
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -440,6 +455,11 @@ final class FabricPassiveEffects {
         if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
                 || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
             spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.FIREBALL) {
+            spawnStaffFireball(player);
             return;
         }
 
