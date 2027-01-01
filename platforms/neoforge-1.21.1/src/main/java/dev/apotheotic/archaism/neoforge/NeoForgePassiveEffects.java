@@ -639,8 +639,8 @@ final class NeoForgePassiveEffects {
                 summon.goalSelector.removeAllGoals(goal -> goal instanceof net.minecraft.world.entity.ai.goal.RangedBowAttackGoal<?>);
                 summon.goalSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.RangedBowAttackGoal<>(
                         skeleton, 1.0D,
-                        StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(variant, bonuses.rangedDamage()),
-                        StaffSkeletonSummonCalculator.rangedAttackRadius(variant, bonuses.rangedDamage())));
+                        StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(variant, bonuses.rangedAttackBonus()),
+                        StaffSkeletonSummonCalculator.rangedAttackRadius(variant, bonuses.rangedAttackBonus())));
             }
             if (variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN) {
                 piglinStyle = StaffPiglinSummonCalculator.resolveSpawnStyle(level.random.nextBoolean());
@@ -649,11 +649,11 @@ final class NeoForgePassiveEffects {
                     summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW));
                     summon.addTag("archaism:piglin_ranged");
                     summon.addTag(
-                            StaffPiglinSummonCalculator.rangedBonusTag(bonuses.rangedDamage()));
+                            StaffPiglinSummonCalculator.rangedBonusTag(bonuses.rangedAttackBonus()));
                     var movement = summon.getAttribute(Attributes.MOVEMENT_SPEED);
                     if (movement != null) {
                         movement.setBaseValue(StaffPiglinSummonCalculator.BASE_MOVEMENT_SPEED
-                                * StaffPiglinSummonCalculator.rangedSpeedMultiplier(bonuses.rangedDamage()));
+                                * StaffPiglinSummonCalculator.rangedSpeedMultiplier(bonuses.rangedAttackBonus()));
                     }
                 } else {
                     summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_SWORD));
