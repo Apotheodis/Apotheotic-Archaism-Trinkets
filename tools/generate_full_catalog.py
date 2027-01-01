@@ -357,10 +357,21 @@ def main() -> int:
             "    private GeneratedItemProfiles() {}",
             "    public static final List<ItemProfile> PROFILES = List.of("
         ]
-        local_items = [item for item in items if item["definition_status"] == "local_item_definition"]
+        # Register every source-defined item, not only items that appear in the
+        # accessory slot registry. Active abilities also produce/use ordinary
+        # items (for example Soul Taker drops and staff items).
+        registered_item_paths = {}
+        for source_id in sorted(definitions):
+            java_path = java_id(source_id).split(":", 1)[1]
+            previous = registered_item_paths.setdefault(java_path, source_id)
+            if previous != source_id:
+                raise RuntimeError(
+                    f"Java item path collision: {java_path} maps both {previous} and {source_id}"
+                )
+        all_item_paths = sorted(registered_item_paths)
         profile_strings = []
-        for item in local_items:
-            source_id = item["source_identifier"]
+        for java_path in all_item_paths:
+            source_id = registered_item_paths[java_path]
             components = definitions[source_id].get("components", {})
             stack_size = int(unwrap_component(components.get("minecraft:max_stack_size"), 64))
             durability = components.get("minecraft:durability", {})
@@ -378,7 +389,7 @@ def main() -> int:
             wearable_protection = int(wearable.get("protection", 0)) if isinstance(wearable, dict) else 0
             if max_damage > 0:
                 stack_size = 1
-            path = item["java_identifier"].split(":", 1)[1]
+            path = java_path
             profile_strings.append(
                 "        new ItemProfile(" + ", ".join([
                     json.dumps(path),
@@ -547,26 +558,32 @@ def main() -> int:
             "key.archaism_trinkets.dash": "Dash",
             "key.categories.archaism_trinkets": "Apotheotic Archaism Trinkets",
         }; copied=0
-        for item in items:
-            if item["definition_status"]!="local_item_definition": continue
-            source_id=item["source_identifier"]; path=item["java_identifier"].split(":",1)[1]
-            lang[f"item.archaism_trinkets.{path}"]=item["display_name"]
+        for source_id in sorted(definitions):
+            path = java_id(source_id).split(":", 1)[1]
+            lang[f"item.archaism_trinkets.{path}"] = (
+                language.get(source_id) or source_id.split(":", 1)[1].replace("_", " ").title()
+            )
             if source_id in texture_sources:
-                zf,source_path=texture_sources[source_id]
-                target=texture_dir/f"{path}.png"; target.parent.mkdir(parents=True,exist_ok=True)
-                target.write_bytes(zf.read(source_path)); copied+=1
-            components = item.get("item_definition", {}).get("components", {})
+                zf, source_path = texture_sources[source_id]
+                target = texture_dir / f"{path}.png"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(source_path))
+                copied += 1
+            components = definitions[source_id].get("components", {})
             hand_equipped = bool(unwrap_component(components.get("minecraft:hand_equipped"), False))
             parent = "minecraft:item/handheld" if hand_equipped else "minecraft:item/generated"
-            json_write(model_dir/f"{path}.json",{"parent":parent,"textures":{"layer0":f"archaism_trinkets:item/{path}"}})
+            json_write(model_dir / f"{path}.json", {
+                "parent": parent,
+                "textures": {"layer0": f"archaism_trinkets:item/{path}"}
+            })
         for slot in slots:
             display=slot.replace("_"," ").replace("down"," down").title()
             lang[f"curios.identifier.archaism_{slot}"]=f"Archaism {display}"
             lang[f"trinkets.slot.archaism.{slot}"]=f"Archaism {display}"
         json_write(assets/"lang/en_us.json",lang)
         print(f"Registry: {len(items)} unique accessories / {raw_count} raw entries from four packages.")
-        print(f"Registered local items: {len(local_paths)}; optional/unresolved references: {len(items)-len(local_paths)}.")
-        print(f"Native slot definitions: {len(slots)}; original item textures copied: {copied}.")
+        print(f"Registered accessory definitions: {len(local_paths)}; optional/unresolved references: {len(items)-len(local_paths)}.")
+        print(f"Registered all source-defined items: {len(all_item_paths)}; original item textures copied: {copied}.")
         return 0
     finally:
         for _,zf in archives: zf.close()
