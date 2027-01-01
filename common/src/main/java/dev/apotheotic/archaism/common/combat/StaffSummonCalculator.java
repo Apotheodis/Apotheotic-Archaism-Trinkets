@@ -11,7 +11,8 @@ public final class StaffSummonCalculator {
     public static final int VEX_CAST_DELAY_TICKS = 15;
     public static final double VEX_RING_RADIUS = 2.5D;
     public static final double VEX_VERTICAL_OFFSET = 1.2D;
-    public static final int VEX_LIFETIME_TICKS = 1200;
+    public static final String CALAMITY_KNIGHT_TAG = "archaism:calamity_knight";
+    public static final int CALAMITY_WITHER_DURATION_TICKS = 14 * 20;
 
     private StaffSummonCalculator() {}
 
