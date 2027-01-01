@@ -16,7 +16,7 @@ import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkStatus;
-net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
@@ -664,7 +664,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
                 event.getEntity()::addTag, event.getEntity()::removeTag);
     }
 
-    static void onLivingDeath(LivingDeathEvent event) {    static void onLivingDeath(LivingDeathEvent event) {
+    static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer victim) {
             StaffTeleportState.recordDeath(dynamicStore(victim), victim.getX(), victim.getY(), victim.getZ(),
                     victim.level().dimension().location().toString(), victim.getTags(), victim::addTag, victim::removeTag);
