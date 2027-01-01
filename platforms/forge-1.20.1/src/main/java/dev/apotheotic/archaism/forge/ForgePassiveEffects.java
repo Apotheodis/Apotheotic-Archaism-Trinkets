@@ -614,6 +614,16 @@ final class ForgePassiveEffects {
                 summon.addTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
             }
             StaffPiglinSummonCalculator.CombatStyle piglinStyle = null;
+            if (summon instanceof net.minecraft.world.entity.monster.AbstractSkeleton skeleton) {
+                summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW));
+                skeleton.reassessWeaponGoal();
+                summon.goalSelector.removeAllGoals(goal -> goal instanceof net.minecraft.world.entity.ai.goal.RangedBowAttackGoal<?>);
+                summon.goalSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.RangedBowAttackGoal<>(
+                        skeleton, 1.0D,
+                        StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(variant, bonuses.rangedDamage()),
+                        StaffSkeletonSummonCalculator.rangedAttackRadius(variant, bonuses.rangedDamage())));
+            }
             if (variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN) {
                 piglinStyle = StaffPiglinSummonCalculator.resolveSpawnStyle(level.random.nextBoolean());
                 if (piglinStyle == StaffPiglinSummonCalculator.CombatStyle.RANGED) {
