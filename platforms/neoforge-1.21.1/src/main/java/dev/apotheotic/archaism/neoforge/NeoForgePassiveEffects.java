@@ -128,6 +128,34 @@ final class NeoForgePassiveEffects {
         }
     }
 
+    /** Spawns source-positioned vanilla Evoker Fangs after the source cast delay. */
+    private static void spawnStaffFangs(ServerPlayer player, boolean line) {
+        Vec3 direction = player.getLookAngle();
+        var positions = line
+                ? StaffFangPattern.line(direction.x, direction.y, direction.z)
+                : StaffFangPattern.circle(direction.x, direction.z);
+        var level = player.serverLevel();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        for (StaffFangPattern.FangPosition offset : positions) {
+            double x = player.getX() + offset.x();
+            double y = player.getY() + offset.y();
+            double z = player.getZ() + offset.z();
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                    new net.minecraft.world.phys.Vec3(x, y + 1.0D, z),
+                    new net.minecraft.world.phys.Vec3(x, level.getMinBuildHeight() - 1.0D, z),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            double fangX = Math.floor(hit.getLocation().x) + 0.5D;
+            double fangZ = Math.floor(hit.getLocation().z) + 0.5D;
+            var fang = new net.minecraft.world.entity.projectile.EvokerFangs(
+                    level, fangX, hit.getLocation().y, fangZ, 0.0F, offset.warmupTicks(), player);
+            level.addFreshEntity(fang);
+        }
+    }
+
     private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -140,6 +168,12 @@ final class NeoForgePassiveEffects {
             player.setDeltaMovement(player.getDeltaMovement().add(
                     direction.x * strength, 0.5D, direction.z * strength));
             player.hurtMarked = true;
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
+                || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
+            spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
             return;
         }
 
