@@ -731,6 +731,23 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.shouldStopOwnerFollow(16.01D)) {
             throw new AssertionError("Summon owner-follow start/stop thresholds or speed changed");
         }
+        if (!StaffSummonCalculator.STRAY_SUMMON_TAG.equals("archaism:stray_summon")
+                || !StaffSummonCalculator.strayMeleeBonusTag(0).equals("archaism:stray_summon_attack_0")
+                || !StaffSummonCalculator.strayMeleeBonusTag(5).equals("archaism:stray_summon_attack_5")
+                || !StaffSummonCalculator.strayMeleeBonusTag(10).equals("archaism:stray_summon_attack_10")
+                || !StaffSummonCalculator.strayMeleeBonusTag(99).equals("archaism:stray_summon_attack_10")
+                || StaffSummonCalculator.strayMeleeSlownessDurationTicks(0) != 200
+                || StaffSummonCalculator.strayMeleeSlownessDurationTicks(1) != 220
+                || StaffSummonCalculator.strayMeleeSlownessDurationTicks(5) != 220
+                || StaffSummonCalculator.strayMeleeSlownessDurationTicks(6) != 240
+                || StaffSummonCalculator.strayMeleeSlownessDurationTicks(10) != 240) {
+            throw new AssertionError("Source Stray melee Slowness tier mapping changed");
+        }
+        if (StaffSummonCalculator.sourceSummonAttackDamage("arena:skeleton") != 2.0D
+                || StaffSummonCalculator.sourceSummonAttackDamage("arena:parched") != 2.0D
+                || StaffSummonCalculator.sourceSummonAttackDamage("arena:stray") != 3.0D) {
+            throw new AssertionError("Source skeleton-family melee base damage changed");
+        }
         if (!StaffSummonCalculator.CALAMITY_KNIGHT_TAG.equals("archaism:calamity_knight")
                 || StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS != 280) {
             throw new AssertionError("Calamity source melee marker or 14-second Wither duration changed");
