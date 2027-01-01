@@ -92,6 +92,18 @@ public final class StaffSummonCalculator {
         return baseHealth + (eventLevel * 2.0D) + angelicOffset;
     }
 
+    /** Base movement speed declared by the Bedrock summon entity definition. */
+    public static double sourceSummonMovementSpeed(String sourceEntityId) {
+        return switch (sourceEntityId) {
+            case "arena:vex" -> 1.0D;
+            case "arena:arcane_vex" -> 0.5D;
+            case "arena:angelic_vex" -> 1.35D;
+            case "arena:calamity_wither_skeleton" -> 0.19D;
+            default -> throw new IllegalArgumentException(
+                    "No source movement-speed profile for: " + sourceEntityId);
+        };
+    }
+
     /** Base melee damage declared by the Bedrock entity definition. */
     public static double sourceSummonAttackDamage(String sourceEntityId) {
         return switch (sourceEntityId) {
