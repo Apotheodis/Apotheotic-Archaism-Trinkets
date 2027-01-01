@@ -732,6 +732,38 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.shouldStopOwnerFollow(16.01D)) {
             throw new AssertionError("Summon owner-follow start/stop thresholds or speed changed");
         }
+        if (StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 0) != 34
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 1) != 33
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 2) != 32
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 6) != 26
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 10) != 22
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.STRAY, 0) != 34
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.STRAY, 10) != 22
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.PARCHED, 0) != 52
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.PARCHED, 1) != 50
+                || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
+                        StaffSkeletonSummonCalculator.SourceVariant.PARCHED, 10) != 32
+                || StaffSkeletonSummonCalculator.rangedAttackRadius(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 0) != 16
+                || StaffSkeletonSummonCalculator.rangedAttackRadius(
+                        StaffSkeletonSummonCalculator.SourceVariant.STRAY, 5) != 16
+                || StaffSkeletonSummonCalculator.rangedAttackRadius(
+                        StaffSkeletonSummonCalculator.SourceVariant.PARCHED, 6) != 17
+                || StaffSkeletonSummonCalculator.rangedAttackRadius(
+                        StaffSkeletonSummonCalculator.SourceVariant.STRAY, 9) != 17
+                || StaffSkeletonSummonCalculator.rangedAttackRadius(
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 10) != 18) {
+            throw new AssertionError("Source Skeleton, Parched and Stray ranged cadence/radius tiers changed");
+        }
         if (StaffPiglinSummonCalculator.resolveSpawnStyle(true)
                         != StaffPiglinSummonCalculator.CombatStyle.RANGED
                 || StaffPiglinSummonCalculator.resolveSpawnStyle(false)
