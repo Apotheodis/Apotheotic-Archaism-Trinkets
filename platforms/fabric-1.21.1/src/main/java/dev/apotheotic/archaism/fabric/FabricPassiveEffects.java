@@ -71,6 +71,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import dev.apotheotic.archaism.common.stats.AccessoryAttributeProjection;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
 import net.minecraft.entity.attribute.EntityAttributeInstance;

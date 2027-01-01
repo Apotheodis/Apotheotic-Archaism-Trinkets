@@ -71,6 +71,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import dev.apotheotic.archaism.common.stats.AccessoryAttributeProjection;
 import dev.apotheotic.archaism.common.stats.AccessoryStats;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
