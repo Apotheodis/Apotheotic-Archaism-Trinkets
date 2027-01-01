@@ -417,7 +417,9 @@ final class NeoForgePassiveEffects {
         String ownerTag = vexOwnerTag(player);
         String staffOwnerTag = staffSummonOwnerTag(player);
         for (StaffSummonCalculator.SummonPosition offset : positions) {
-            Vex vex = EntityType.VEX.create(level);
+            ArchaismVexEntity vex = new ArchaismVexEntity(level);
+            vex.setIncomingDamageMultiplier(
+                    StaffSummonCalculator.sourceSummonIncomingDamageMultiplier(sourceEntityId));
             if (vex == null) continue;
             vex.moveTo(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYRot(), player.getXRot());
@@ -708,7 +710,7 @@ final class NeoForgePassiveEffects {
                 StaffSummonCalculator.ring(direction.x, direction.z, count);
         String ownerTag = staffSummonOwnerTag(player);
         for (StaffSummonCalculator.SummonPosition offset : positions) {
-            WitherSkeleton knight = EntityType.WITHER_SKELETON.create(level);
+            ArchaismCalamityWitherSkeleton knight = new ArchaismCalamityWitherSkeleton(level);
             if (knight == null) continue;
             knight.moveTo(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYRot(), player.getXRot());
