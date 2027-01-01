@@ -207,6 +207,32 @@ final class FabricPassiveEffects {
             return;
         }
 
+        if (mode.kind() == StaffAbilityCalculator.Kind.WIND_KNOCKBACK) {
+            var bounds = player.getBoundingBox().expand(StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS);
+            for (net.minecraft.entity.Entity target : player.getWorld().getOtherEntities(player, bounds,
+                    entity -> !(entity instanceof net.minecraft.entity.ItemEntity)
+                            && !(entity instanceof net.minecraft.entity.ExperienceOrb))) {
+                double distanceSquared = target.squaredDistanceTo(player);
+                if (distanceSquared < 1.0D
+                        || distanceSquared > StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS
+                                * StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS) continue;
+                double distance = Math.sqrt(distanceSquared);
+                double dx = target.getX() - player.getX();
+                double dz = target.getZ() - player.getZ();
+                double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+                if (horizontalLength < 1.0E-7D) {
+                    dx = -player.getRotationVec(1.0F).x;
+                    dz = -player.getRotationVec(1.0F).z;
+                    horizontalLength = Math.sqrt(dx * dx + dz * dz);
+                }
+                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(distance);
+                target.addVelocity(dx / horizontalLength * strength,
+                        StaffAbilityCalculator.WIND_KNOCKBACK_VERTICAL_STRENGTH,
+                        dz / horizontalLength * strength);
+            }
+            return;
+        }
+
         StaffAbilityCalculator.EffectParameters parameters =
                 StaffAbilityCalculator.calculateEffectParameters(mode, activeOwnerKeys(player));
         Identifier effectId = Identifier.tryParse(parameters.effectId());
