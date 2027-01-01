@@ -13,6 +13,7 @@ import org.lwjgl.glfw.GLFW;
 /** Client-only dash input. UNKNOWN deliberately leaves the key unbound by default. */
 public final class ArchaismTrinketsFabricClient implements ClientModInitializer {
     private static final Identifier DASH_PACKET = new Identifier("archaism_trinkets", "dash");
+    private static final Identifier EXTRA_JUMP_PACKET = new Identifier("archaism_trinkets", "extra_jump");
     private static KeyBinding dashKey;
 
     @Override
@@ -27,6 +28,12 @@ public final class ArchaismTrinketsFabricClient implements ClientModInitializer 
             while (dashKey.wasPressed()) {
                 if (client.player != null && client.getNetworkHandler() != null) {
                     ClientPlayNetworking.send(DASH_PACKET, PacketByteBufs.empty());
+                }
+            }
+            while (client.options.jumpKey.wasPressed()) {
+                if (client.player != null && client.getNetworkHandler() != null
+                        && !client.player.isOnGround() && client.player.getVelocity().y < -0.08D) {
+                    ClientPlayNetworking.send(EXTRA_JUMP_PACKET, PacketByteBufs.empty());
                 }
             }
         });
