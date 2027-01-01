@@ -379,7 +379,6 @@ final class ForgePassiveEffects {
             vex.moveTo(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYRot(), player.getXRot());
             vex.setOwner(controller);
-            vex.setLimitedLife(StaffSummonCalculator.VEX_LIFETIME_TICKS);
             vex.addTag(ownerTag);
             vex.addTag(staffOwnerTag);
             vex.addTag("archaism:staff_summon");
@@ -622,6 +621,7 @@ final class ForgePassiveEffects {
             knight.moveTo(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYRot(), player.getXRot());
             knight.addTag(ownerTag);
+            knight.addTag(StaffSummonCalculator.CALAMITY_KNIGHT_TAG);
             knight.addTag("archaism:staff_summon");
             var attack = knight.getAttribute(Attributes.ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
@@ -1213,6 +1213,12 @@ final class ForgePassiveEffects {
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
     public static void onLivingDamage(LivingDamageEvent event) {
         if (event.getAmount() <= 0 || APPLYING_SPIKES.get()) return;
+        if (event.getSource().getEntity() instanceof LivingEntity attacker
+                && event.getSource().getDirectEntity() == attacker
+                && attacker.getTags().contains(StaffSummonCalculator.CALAMITY_KNIGHT_TAG)) {
+            event.getEntity().addEffect(new MobEffectInstance(MobEffects.WITHER,
+                    StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS, 0, false, true, true));
+        }
         if (event.getEntity() instanceof ServerPlayer victim
                 && !victim.getTags().contains("arena:cursed_active")) {
             applyVictimHitEffects(victim, event.getSource().getEntity() != null);
