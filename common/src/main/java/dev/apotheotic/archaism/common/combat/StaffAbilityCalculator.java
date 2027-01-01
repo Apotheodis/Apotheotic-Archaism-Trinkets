@@ -14,6 +14,9 @@ import java.util.Set;
  */
 public final class StaffAbilityCalculator {
     public static final String WITCH_MASK_OWNER = "arena:witch_mask_face";
+    public static final String EVOKER_MASK_OWNER = "arena:evoker_mask_face";
+    public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
+    public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
     public static final String MODE_PROPERTY = "arena:witch_staff_mode";
     public static final String LAST_USE_TICK_PROPERTY = "archaism:staff_last_use_tick";
     private static final String COOLDOWN_PREFIX = "arena:staff_";
@@ -42,6 +45,9 @@ public final class StaffAbilityCalculator {
                     900, 16, "minecraft:wither", 300, 1, TargetGroup.MONSTERS)
     );
 
+    private static final Mode EVOKER_WIND_KNOCKBACK = new Mode(11, "wind_knockback", "Wind Knockback",
+            Kind.WIND_KNOCKBACK, 400, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
+
     private StaffAbilityCalculator() {}
 
     public static boolean isStaffItem(String sourceItemId) {
@@ -50,10 +56,14 @@ public final class StaffAbilityCalculator {
 
     public static List<Mode> availableModes(Set<String> activeOwnerKeys) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
-        return owners.contains(WITCH_MASK_OWNER) ? WITCH_MASK_MODES : List.of();
+        List<Mode> available = new java.util.ArrayList<>();
+        if (owners.contains(WITCH_MASK_OWNER)) available.addAll(WITCH_MASK_MODES);
+        if (owners.contains(EVOKER_MASK_OWNER)) available.add(EVOKER_WIND_KNOCKBACK);
+        return List.copyOf(available);
     }
 
     public static Mode modeBySourceId(int sourceModeId) {
+        if (EVOKER_WIND_KNOCKBACK.sourceModeId() == sourceModeId) return EVOKER_WIND_KNOCKBACK;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -173,17 +183,24 @@ public final class StaffAbilityCalculator {
         ACTIVATED
     }
 
+    public static double calculateWindKnockbackStrength(double distance) {
+        if (!Double.isFinite(distance) || distance < 0.0D) return 1.0D;
+        return Math.max(1.0D, 5.0D - distance);
+    }
+
     public enum Kind {
         SELF_HEAL,
         POSITIVE_AURA,
         NEGATIVE_AURA,
-        DASH
+        DASH,
+        WIND_KNOCKBACK
     }
 
     public enum TargetGroup {
         SELF,
         PLAYERS_TAMED_AND_GOLEMS,
-        MONSTERS
+        MONSTERS,
+        ALL_ENTITIES
     }
 
     public record Mode(
