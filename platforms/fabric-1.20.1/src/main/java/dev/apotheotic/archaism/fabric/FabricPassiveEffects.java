@@ -197,6 +197,34 @@ final class FabricPassiveEffects {
         }
     }
 
+    /** Spawns source-positioned vanilla Evoker Fangs after the source cast delay. */
+    private static void spawnStaffFangs(ServerPlayerEntity player, boolean line) {
+        Vec3d direction = player.getRotationVec(1.0F);
+        var positions = line
+                ? StaffFangPattern.line(direction.x, direction.y, direction.z)
+                : StaffFangPattern.circle(direction.x, direction.z);
+        var world = player.getServerWorld();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        for (StaffFangPattern.FangPosition offset : positions) {
+            double x = player.getX() + offset.x();
+            double y = player.getY() + offset.y();
+            double z = player.getZ() + offset.z();
+            var hit = world.raycast(new net.minecraft.world.RaycastContext(
+                    new Vec3d(x, y + 1.0D, z),
+                    new Vec3d(x, world.getBottomY() - 1.0D, z),
+                    net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                    net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+            if (hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS) continue;
+            double fangX = Math.floor(hit.getPos().x) + 0.5D;
+            double fangZ = Math.floor(hit.getPos().z) + 0.5D;
+            var fang = new net.minecraft.entity.mob.EvokerFangsEntity(
+                    world, fangX, hit.getPos().y, fangZ, 0.0F, offset.warmupTicks(), player);
+            world.spawnEntity(fang);
+        }
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -208,6 +236,12 @@ final class FabricPassiveEffects {
             double strength = StaffAbilityCalculator.calculateDashStrength(activeOwnerKeys(player));
             player.addVelocity(direction.x * strength, 0.5D, direction.z * strength);
             player.velocityModified = true;
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
+                || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
+            spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
             return;
         }
 
