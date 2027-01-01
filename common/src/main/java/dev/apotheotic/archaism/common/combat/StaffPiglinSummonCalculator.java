@@ -21,9 +21,27 @@ public final class StaffPiglinSummonCalculator {
         return BASE_MELEE_DAMAGE + clampBonus(meleeBonus);
     }
 
-    /** Source ranged_attack has an 8-block maximum attack radius. */
-    public static boolean canAcquireRangedTarget(double distanceSquared) {
-        return distanceSquared <= RANGED_ATTACK_RADIUS * RANGED_ATTACK_RADIUS;
+    /** Persist the source ranged-bonus tier on each spawned Piglin. */
+    public static String rangedBonusTag(int rangedBonus) {
+        return "archaism:piglin_ranged_bonus_" + clampBonus(rangedBonus);
+    }
+
+    /**
+     * Source ranged_attack uses both attack_radius_min and attack_radius.
+     * The target must be inside the outer radius but beyond the inner radius.
+     */
+    public static boolean canAcquireRangedTarget(double distanceSquared, int rangedBonus) {
+        int minimum = rangedMinimumAttackRadius(rangedBonus);
+        return distanceSquared >= minimum * minimum
+                && distanceSquared <= RANGED_ATTACK_RADIUS * RANGED_ATTACK_RADIUS;
+    }
+
+    public static int rangedBonusFromTagSuffix(String suffix) {
+        try {
+            return clampBonus(Integer.parseInt(suffix));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     /** Source ranged+1..+10 groups increase the ranged goal's speed multiplier by 0.05 each. */
