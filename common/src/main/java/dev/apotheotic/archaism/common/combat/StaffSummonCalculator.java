@@ -170,6 +170,6 @@ public final class StaffSummonCalculator {
         return List.copyOf(positions);
     }
 
-    public record Bonuses(int summonCount, int meleeDamage, int rangedDamage, int health) {}
+    public record Bonuses(int summonCount, int meleeDamage, int rangedAttackBonus, int health) {}
     public record SummonPosition(double x, double y, double z) {}
 }
