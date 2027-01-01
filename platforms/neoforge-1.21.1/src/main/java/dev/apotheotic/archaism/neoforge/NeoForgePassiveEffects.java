@@ -121,10 +121,14 @@ final class NeoForgePassiveEffects {
             case ON_COOLDOWN -> player.displayClientMessage(Component.literal(
                     "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
             case ACTIVATED -> {
-                if (result.mode().sourceModeId() == 21) playStaffSupersonicCharge(player);
                 boolean ready = result.mode().sourceModeId() != 15 || captureStaffSpawnTarget(player);
-                if (ready) StaffAbilityScheduler.schedule(player.getUUID(),
-                        tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                if (ready) {
+                    if (result.mode().kind() == StaffAbilityCalculator.Kind.SUPERSONIC) {
+                        playStaffSupersonicCharge(player);
+                    }
+                    StaffAbilityScheduler.schedule(player.getUUID(),
+                            tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                }
                 else playStaffTeleportFailure(player);
                 damageStaffMainHand(player);
             }
@@ -490,6 +494,55 @@ final class NeoForgePassiveEffects {
         }
     }
 
+    /** Plays the source's immediate supersonic charge cue before its ten-tick cast delay. */
+    private static void playStaffSupersonicCharge(ServerPlayer player) {
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.WARDEN_SONIC_CHARGE,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 2.5F);
+    }
+
+    /** Mode 21: radial sonic pulse with source duration/amplifier and outward knockback. */
+    private static void executeStaffSupersonic(ServerPlayer player) {
+        var level = player.serverLevel();
+        double x = player.getX();
+        double y = player.getY();
+        double z = player.getZ();
+        Set<String> owners = activeOwnerKeys(player);
+        int duration = dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator
+                .effectDurationTicks(owners);
+        int amplifier = dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator
+                .effectAmplifier(owners);
+        int amplifierBonus = StaffAbilityCalculator.calculateAmplifierBonus(owners);
+
+        level.playSound(null, x, y, z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 2.3F);
+        level.playSound(null, x, y, z, net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SONIC_BOOM,
+                x, y + 1.0D, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                x, y + 1.0D, z, 18, 0.8D, 0.55D, 0.8D, 0.035D);
+
+        AABB bounds = player.getBoundingBox().inflate(
+                dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator.MAXIMUM_TARGET_DISTANCE);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, bounds,
+                entity -> entity != player
+                        && !(entity instanceof net.minecraft.world.entity.decoration.ArmorStand)
+                        && dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator
+                                .isWithinRange(entity.distanceToSqr(player)))) {
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
+            target.hurt(player.damageSources().magic(),
+                    dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator.MAGIC_DAMAGE);
+            var impulse = dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator.resolveKnockback(
+                    target.getX() - x, target.getZ() - z, amplifierBonus);
+            target.setDeltaMovement(target.getDeltaMovement().add(impulse.x(),
+                    dev.apotheotic.archaism.common.combat.StaffSonicBoomCalculator.VERTICAL_KNOCKBACK_STRENGTH,
+                    impulse.z()));
+            target.hurtMarked = true;
+        }
+    }
+
     private static void executeStaffLifesteal(ServerPlayer player) {
         var level = player.serverLevel();
         List<LivingEntity> targets = staffAuraTargets(player);
@@ -619,57 +672,6 @@ final class NeoForgePassiveEffects {
         }
     }
 
-    private static void playStaffSupersonicCharge(ServerPlayer player) {
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                net.minecraft.sounds.SoundEvents.WARDEN_SONIC_CHARGE,
-                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 2.5F);
-    }
-
-    private static void executeStaffSupersonic(ServerPlayer player) {
-        var level = player.serverLevel();
-        double originX = player.getX();
-        double originY = player.getY();
-        double originZ = player.getZ();
-        Set<String> owners = activeOwnerKeys(player);
-        int amplifierBonus = StaffAbilityCalculator.calculateAmplifierBonus(owners);
-        var parameters = StaffAbilityCalculator.calculateEffectParameters(
-                StaffAbilityCalculator.modeBySourceId(21), owners);
-        double radius = dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.MAXIMUM_TARGET_DISTANCE;
-        AABB bounds = new AABB(originX - radius, originY - radius, originZ - radius,
-                originX + radius, originY + radius, originZ + radius);
-        List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, bounds,
-                target -> target != player
-                        && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)
-                        && dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.isWithinAura(
-                                staffLightningDistanceSquared(target.getX(), target.getY(), target.getZ(),
-                                        originX, originY, originZ)));
-        level.playSound(null, originX, originY, originZ,
-                net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
-                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 2.3F);
-        level.playSound(null, originX, originY, originZ,
-                net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,
-                net.minecraft.sounds.SoundSource.PLAYERS, 1.5F, 1.0F);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SONIC_BOOM,
-                originX, originY + 1.0D, originZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
-                originX, originY + 0.5D, originZ, 24, 1.1D, 0.35D, 1.1D, 0.08D);
-        for (LivingEntity target : targets) {
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
-                    parameters.durationTicks(), parameters.amplifier()));
-            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
-                    parameters.durationTicks(), parameters.amplifier()));
-            target.hurt(player.damageSources().magic(),
-                    dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.MAGIC_DAMAGE);
-            var knockback = dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.calculateKnockback(
-                    target.getX() - originX, target.getZ() - originZ, amplifierBonus);
-            target.setDeltaMovement(target.getDeltaMovement().add(
-                    knockback.directionX() * knockback.strength(),
-                    knockback.verticalStrength(),
-                    knockback.directionZ() * knockback.strength()));
-            target.hurtMarked = true;
-        }
-    }
-
     private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -696,11 +698,6 @@ final class NeoForgePassiveEffects {
             return;
         }
 
-        if (mode.kind() == StaffAbilityCalculator.Kind.SUPERSONIC) {
-            executeStaffSupersonic(player);
-            return;
-        }
-
         if (mode.kind() == StaffAbilityCalculator.Kind.LIGHTNING_CHAIN) {
             startStaffThunderbolt(player, mode.sourceModeId());
             return;
@@ -716,6 +713,10 @@ final class NeoForgePassiveEffects {
         }
         if (mode.kind() == StaffAbilityCalculator.Kind.AREA_FANGS) {
             executeStaffAreaFangs(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUPERSONIC) {
+            executeStaffSupersonic(player);
             return;
         }
 

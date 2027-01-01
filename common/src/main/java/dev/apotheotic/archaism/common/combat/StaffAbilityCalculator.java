@@ -80,7 +80,7 @@ public final class StaffAbilityCalculator {
     private static final Mode THUNDER_BOLT_CHAIN = new Mode(20, "thunderboltChain", "Thunder Bolt Chain",
             Kind.LIGHTNING_CHAIN, 800, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode SUPERSONIC = new Mode(21, "supersonic", "Supersonic",
-            Kind.SUPERSONIC, 600, 10, "minecraft:slowness", 60, 1, TargetGroup.ALL_ENTITIES);
+            Kind.SUPERSONIC, 600, 10, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 

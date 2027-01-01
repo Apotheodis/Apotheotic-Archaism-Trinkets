@@ -10,7 +10,6 @@ import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAuraCalculator;
 import dev.apotheotic.archaism.common.combat.StaffLightningCalculator;
-import dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator;
 import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
@@ -605,55 +604,6 @@ public final class CoreSmokeTest {
         if (!StaffLightningChainScheduler.drainDue(lightningCaster, 201L, "minecraft:the_nether").isEmpty()
                 || StaffLightningChainScheduler.pendingCount(lightningCaster) != 0) {
             throw new AssertionError("Thunder Bolt tasks must clear on dimension change");
-        }
-
-        List<StaffAbilityCalculator.Mode> supersonicModes =
-                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.SPELL_SUPERSONIC_OWNER));
-        StaffAbilityCalculator.Mode supersonicMode = supersonicModes.size() == 1 ? supersonicModes.get(0) : null;
-        StaffAbilityCalculator.EffectParameters supersonicBase =
-                StaffAbilityCalculator.calculateEffectParameters(supersonicMode, Set.of());
-        StaffAbilityCalculator.EffectParameters supersonicBoosted =
-                StaffAbilityCalculator.calculateEffectParameters(supersonicMode,
-                        Set.of("arena:spell_duration_engine_amulet", "arena:sorcerer_emblem_amulet"));
-        StaffSupersonicCalculator.Knockback supersonicNear =
-                StaffSupersonicCalculator.calculateKnockback(1.0D, 0.0D, 0);
-        StaffSupersonicCalculator.Knockback supersonicBoostedKnockback =
-                StaffSupersonicCalculator.calculateKnockback(1.0D, 0.0D, 2);
-        StaffSupersonicCalculator.Knockback supersonicZeroVector =
-                StaffSupersonicCalculator.calculateKnockback(0.0D, 0.0D, 0);
-        StaffSupersonicCalculator.Knockback supersonicFar =
-                StaffSupersonicCalculator.calculateKnockback(10.0D, 0.0D, 0);
-        if (supersonicMode == null
-                || supersonicMode.sourceModeId() != 21
-                || !supersonicMode.abilityId().equals("supersonic")
-                || supersonicMode.kind() != StaffAbilityCalculator.Kind.SUPERSONIC
-                || supersonicMode.baseCooldownTicks() != 600
-                || supersonicMode.delayTicks() != 10
-                || StaffAbilityCalculator.modeBySourceId(21) != supersonicMode
-                || supersonicBase.durationTicks() != 60
-                || supersonicBase.amplifier() != 1
-                || supersonicBoosted.durationTicks() != 72
-                || supersonicBoosted.amplifier() != 2
-                || supersonicMode.effectId() == null
-                || !supersonicMode.effectId().equals("minecraft:slowness")) {
-            throw new AssertionError("Supersonic source gate, ID, delay, cooldown or spell-effect modifiers changed");
-        }
-        if (!StaffSupersonicCalculator.isWithinAura(1.0D)
-                || !StaffSupersonicCalculator.isWithinAura(30.25D)
-                || StaffSupersonicCalculator.isWithinAura(0.999D)
-                || StaffSupersonicCalculator.isWithinAura(30.25001D)
-                || StaffSupersonicCalculator.isWithinAura(Double.NaN)
-                || StaffSupersonicCalculator.MAGIC_DAMAGE != 14.0F) {
-            throw new AssertionError("Supersonic source spherical aura or magic damage changed");
-        }
-        if (supersonicNear.directionX() != 1.0D || supersonicNear.directionZ() != 0.0D
-                || supersonicNear.strength() != 3.0D || supersonicNear.verticalStrength() != 0.45D
-                || supersonicBoostedKnockback.strength() != 5.0D
-                || supersonicZeroVector.directionX() != 0.0D
-                || supersonicZeroVector.directionZ() != 0.0D
-                || supersonicZeroVector.strength() != 3.0D
-                || supersonicFar.strength() != 1.0D) {
-            throw new AssertionError("Supersonic source horizontal knockback falloff changed");
         }
 
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
@@ -1284,6 +1234,37 @@ public final class CoreSmokeTest {
                 || !heroRingWrongTarget.effects().isEmpty()
                 || !sacredSkull.activateSkullKill()) {
             throw new AssertionError("Hero Ring illager trigger or Sacred Skull stored kill state was not preserved");
+        }
+
+        StaffAbilityCalculator.Mode supersonicMode = StaffAbilityCalculator.availableModes(
+                Set.of(StaffAbilityCalculator.SPELL_SUPERSONIC_OWNER)).get(0);
+        if (supersonicMode.sourceModeId() != 21
+                || !supersonicMode.abilityId().equals("supersonic")
+                || supersonicMode.kind() != StaffAbilityCalculator.Kind.SUPERSONIC
+                || supersonicMode.baseCooldownTicks() != StaffSonicBoomCalculator.BASE_COOLDOWN_TICKS
+                || supersonicMode.delayTicks() != StaffSonicBoomCalculator.CAST_DELAY_TICKS
+                || StaffAbilityCalculator.modeBySourceId(21) != supersonicMode) {
+            throw new AssertionError("Supersonic mode gating, ID, cooldown, or cast delay changed");
+        }
+        if (!StaffSonicBoomCalculator.isWithinRange(1.0D)
+                || !StaffSonicBoomCalculator.isWithinRange(30.25D)
+                || StaffSonicBoomCalculator.isWithinRange(0.99D)
+                || StaffSonicBoomCalculator.isWithinRange(30.2501D)
+                || StaffSonicBoomCalculator.effectDurationTicks(Set.of()) != 60
+                || StaffSonicBoomCalculator.effectDurationTicks(Set.of("arena:spell_duration_engine_amulet")) != 72
+                || StaffSonicBoomCalculator.effectAmplifier(Set.of(
+                        "arena:sorcerer_emblem_amulet", "arena:avenger_emblem_amulet")) != 3) {
+            throw new AssertionError("Supersonic source radius, duration or amplifier modifiers changed");
+        }
+        StaffSonicBoomCalculator.Knockback sonicKnockback =
+                StaffSonicBoomCalculator.resolveKnockback(3.0D, 4.0D, 3);
+        StaffSonicBoomCalculator.Knockback stationarySonicKnockback =
+                StaffSonicBoomCalculator.resolveKnockback(0.0D, 0.0D, 0);
+        if (Math.abs(sonicKnockback.x() - 1.2D) > 1.0E-9
+                || Math.abs(sonicKnockback.z() - 1.6D) > 1.0E-9
+                || stationarySonicKnockback.x() != 0.0D
+                || stationarySonicKnockback.z() != 0.0D) {
+            throw new AssertionError("Supersonic knockback direction or center-point behavior changed");
         }
 
         boolean rejected = false;
