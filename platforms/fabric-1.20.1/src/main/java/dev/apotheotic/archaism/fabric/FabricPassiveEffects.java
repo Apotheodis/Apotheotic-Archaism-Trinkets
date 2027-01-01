@@ -33,6 +33,7 @@ import dev.emi.trinkets.api.TrinketsApi;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -97,6 +98,8 @@ final class FabricPassiveEffects {
 
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                StaffAbilityScheduler.clear(handler.player.getUuid()));
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) ->
                 StaffTeleportState.copyPersistentTags(oldPlayer.getCommandTags(), newPlayer.getCommandTags(),
                         newPlayer::addCommandTag, newPlayer::removeScoreboardTag));
@@ -143,6 +146,7 @@ final class FabricPassiveEffects {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayerEntity player) {
+                StaffAbilityScheduler.clear(player.getUuid());
                 StaffTeleportState.recordDeath(dynamicStore(player), player.getX(), player.getY(), player.getZ(),
                         player.getWorld().getRegistryKey().getValue().toString(), player.getCommandTags(),
                         player::addCommandTag, player::removeScoreboardTag);

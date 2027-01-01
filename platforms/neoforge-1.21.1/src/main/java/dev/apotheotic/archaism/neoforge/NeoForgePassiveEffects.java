@@ -1098,6 +1098,12 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
         }
     }
 
+    static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            StaffAbilityScheduler.clear(player.getUUID());
+        }
+    }
+
     static void onPlayerClone(PlayerEvent.Clone event) {
         StaffTeleportState.copyPersistentTags(event.getOriginal().getTags(), event.getEntity().getTags(),
                 event.getEntity()::addTag, event.getEntity()::removeTag);
@@ -1105,6 +1111,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
 
     static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer victim) {
+            StaffAbilityScheduler.clear(victim.getUUID());
             StaffTeleportState.recordDeath(dynamicStore(victim), victim.getX(), victim.getY(), victim.getZ(),
                     victim.level().dimension().location().toString(), victim.getTags(), victim::addTag, victim::removeTag);
             SourceCounterService.onPlayerDeath(dynamicStore(victim));

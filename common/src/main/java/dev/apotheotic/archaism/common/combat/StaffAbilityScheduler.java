@@ -12,6 +12,11 @@ public final class StaffAbilityScheduler {
 
     private StaffAbilityScheduler() {}
 
+    /** Drops every pending delayed cast and feedback task when a player dies or disconnects. */
+    public static synchronized void clear(UUID playerId) {
+        if (playerId != null) PENDING.remove(playerId);
+    }
+
     public static synchronized void schedule(UUID playerId, long dueTick, int sourceModeId) {
         PENDING.computeIfAbsent(playerId, ignored -> new ArrayList<>())
                 .add(new PendingCast(dueTick, sourceModeId, TaskType.STAFF_MODE));

@@ -785,6 +785,13 @@ public final class CoreSmokeTest {
             throw new AssertionError("Teleport arrival feedback must drain as a feedback task, not recast the staff mode");
         }
 
+        StaffAbilityScheduler.schedule(staffTestPlayer, 240L, 2);
+        StaffAbilityScheduler.scheduleTeleportArrivalFeedback(staffTestPlayer, 240L);
+        StaffAbilityScheduler.clear(staffTestPlayer);
+        if (!StaffAbilityScheduler.drainDue(staffTestPlayer, 240L).isEmpty()) {
+            throw new AssertionError("Disconnect/death cleanup must discard delayed casts and arrival feedback");
+        }
+
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
                 "arena:blaze_skull_mask_face", "arena:regeneration_necklace_necklace"));
         if (!victimAbilities.igniteAttacker() || !victimAbilities.grantSpeedToVictim()) {

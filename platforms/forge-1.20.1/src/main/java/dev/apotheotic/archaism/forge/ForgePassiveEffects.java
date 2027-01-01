@@ -1105,6 +1105,13 @@ final class ForgePassiveEffects {
     }
 
     @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            StaffAbilityScheduler.clear(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
         StaffTeleportState.copyPersistentTags(event.getOriginal().getTags(), event.getEntity().getTags(),
                 event.getEntity()::addTag, event.getEntity()::removeTag);
@@ -1113,6 +1120,7 @@ final class ForgePassiveEffects {
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer victim) {
+            StaffAbilityScheduler.clear(victim.getUUID());
             StaffTeleportState.recordDeath(dynamicStore(victim), victim.getX(), victim.getY(), victim.getZ(),
                     victim.level().dimension().location().toString(), victim.getTags(), victim::addTag, victim::removeTag);
             SourceCounterService.onPlayerDeath(dynamicStore(victim));
