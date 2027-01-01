@@ -371,7 +371,14 @@ final class FabricPassiveEffects {
         KillAbilityCalculator.Outcome outcome = KillAbilityCalculator.calculate(
                 activeOwnerKeys(attacker), killedEntity.getType().getSpawnGroup() == SpawnGroup.MONSTER,
                 Set.of("minecraft:pillager", "minecraft:evoker", "minecraft:vindicator",
-                        "minecraft:illusioner", "minecraft:ravager").contains(Registries.ENTITY_TYPE.getId(killedEntity.getType()).toString()));
+                        "minecraft:illusioner", "minecraft:ravager").contains(Registries.ENTITY_TYPE.getId(killedEntity.getType()).toString()),
+                Registries.ENTITY_TYPE.getId(killedEntity.getType()).toString());
+        for (KillAbilityCalculator.DropGrant drop : outcome.drops()) {
+            Identifier itemId = Identifier.tryParse(drop.itemId());
+            if (itemId == null || attacker.getRandom().nextFloat() >= drop.chance()) continue;
+            var soulItem = Registries.ITEM.getOrEmpty(itemId).orElse(null);
+            if (soulItem != null) killedEntity.dropStack(new ItemStack(soulItem));
+        }
         for (KillAbilityCalculator.EffectGrant grant : outcome.effects()) {
             Identifier id = parseEffectId(grant.effectId());
             if (id == null) continue;
