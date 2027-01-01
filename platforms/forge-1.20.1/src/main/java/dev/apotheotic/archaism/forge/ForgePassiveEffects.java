@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
 import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
@@ -716,20 +717,22 @@ final class ForgePassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
-    /** Fires the source-delayed staff projectile using the native small-fireball behavior. */
+    /** Fires the source Hydra projectile: speed 2, explosion power 3, fire, and mob-griefing-gated block damage. */
     private static void spawnStaffFireball(ServerPlayer player) {
         var level = player.serverLevel();
         Vec3 direction = player.getLookAngle();
-        var fireball = new net.minecraft.world.entity.projectile.SmallFireball(
-                level, player, direction.x, direction.y, direction.z);
-        fireball.setDeltaMovement(direction.scale(2.0D));
-        fireball.setPos(player.getX(), player.getY() + player.getBbHeight() * 0.85D, player.getZ());
+        Vec3 origin = player.getEyePosition();
+        var fireball = new net.minecraft.world.entity.projectile.LargeFireball(
+                level, player, direction.x, direction.y, direction.z,
+                HydraFireballCalculator.EXPLOSION_POWER);
+        fireball.setDeltaMovement(direction.scale(HydraFireballCalculator.PROJECTILE_SPEED));
+        fireball.setPos(origin.x, origin.y, origin.z);
         level.addFreshEntity(fireball);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
-                player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.18D, 0.18D, 0.18D, 0.01D);
+                origin.x, origin.y, origin.z, 8, 0.18D, 0.18D, 0.18D, 0.01D);
     }
 
     /** Performs the source 25-to-1 forward scan after its cast delay. */
