@@ -808,6 +808,8 @@ public final class CoreSmokeTest {
                 || HydraFireballCalculator.shouldBreakBlocks(false)
                 || HydraFireballCalculator.COLLISION_WIDTH != 0.31D
                 || HydraFireballCalculator.COLLISION_HEIGHT != 0.31D
+                || HydraFireballCalculator.FORWARD_OFFSET != 1.0D
+                || HydraFireballCalculator.ON_HIT_FIRE_SECONDS != 5
                 || HydraFireballCalculator.launchComponent(1.0D) != 2.0D
                 || HydraFireballCalculator.launchComponent(-0.5D) != -1.0D) {
             throw new AssertionError("Source Hydra Fireball projectile profile changed");

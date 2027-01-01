@@ -5,6 +5,8 @@ public final class HydraFireballCalculator {
     public static final String SOURCE_ENTITY_ID = "hydra:fire_ball";
     public static final int STAFF_CAST_DELAY_TICKS = 10;
     public static final double PROJECTILE_SPEED = 2.0D;
+    public static final double FORWARD_OFFSET = 1.0D;
+    public static final int ON_HIT_FIRE_SECONDS = 5;
     public static final double GRAVITY = 0.005D;
     public static final double INERTIA = 1.0D;
     public static final double LIQUID_INERTIA = 1.0D;

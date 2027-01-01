@@ -2,10 +2,13 @@ package dev.apotheotic.archaism.forge;
 
 import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.projectile.LargeFireball;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,14 +21,25 @@ import net.minecraft.world.phys.Vec3;
 final class HydraFireballEntity extends LargeFireball {
     HydraFireballEntity(ServerLevel level, LivingEntity owner, Vec3 direction) {
         super(level, owner, 0.0D, 0.0D, 0.0D, HydraFireballCalculator.EXPLOSION_POWER);
-        setDeltaMovement(direction.scale(HydraFireballCalculator.PROJECTILE_SPEED));
-        Vec3 origin = owner.getEyePosition();
+        Vec3 look = direction.normalize();
+        setDeltaMovement(look.scale(HydraFireballCalculator.PROJECTILE_SPEED));
+        Vec3 origin = owner.getEyePosition().add(look.scale(HydraFireballCalculator.FORWARD_OFFSET));
         setPos(origin.x, origin.y, origin.z);
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return EntityDimensions.fixed(
+                (float) HydraFireballCalculator.COLLISION_WIDTH,
+                (float) HydraFireballCalculator.COLLISION_HEIGHT);
     }
 
     @Override
     protected void onHit(HitResult hitResult) {
         if (level().isClientSide) return;
+        if (hitResult instanceof EntityHitResult entityHitResult) {
+            entityHitResult.getEntity().setSecondsOnFire(HydraFireballCalculator.ON_HIT_FIRE_SECONDS);
+        }
         boolean mobGriefing = level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         level().explode(this, getX(), getY(), getZ(),
                 HydraFireballCalculator.EXPLOSION_POWER,
