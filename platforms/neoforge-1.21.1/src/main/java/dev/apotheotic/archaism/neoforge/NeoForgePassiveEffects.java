@@ -1244,8 +1244,26 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
         state.setNumber(JUMP_LAST_TICK_KEY, tick);
     }
 
+    private static void applyStraySummonMeleeEffect(LivingEntity attacker, LivingEntity target) {
+        if (!attacker.getTags().contains(StaffSummonCalculator.STRAY_SUMMON_TAG)) return;
+        int meleeBonus = 0;
+        for (int candidate = 1; candidate <= 10; candidate++) {
+            if (attacker.getTags().contains(StaffSummonCalculator.strayMeleeBonusTag(candidate))) {
+                meleeBonus = candidate;
+                break;
+            }
+        }
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                StaffSummonCalculator.strayMeleeSlownessDurationTicks(meleeBonus),
+                0, false, true, true));
+    }
+
     static void onLivingDamage(LivingDamageEvent.Post event) {
         if (event.getNewDamage() <= 0 || APPLYING_SPIKES.get()) return;
+        if (event.getSource().getEntity() instanceof LivingEntity attacker
+                && event.getSource().getDirectEntity() == attacker) {
+            applyStraySummonMeleeEffect(attacker, event.getEntity());
+        }
         if (event.getSource().getEntity() instanceof LivingEntity attacker
                 && event.getSource().getDirectEntity() == attacker
                 && attacker.getTags().contains(StaffSummonCalculator.CALAMITY_KNIGHT_TAG)) {
