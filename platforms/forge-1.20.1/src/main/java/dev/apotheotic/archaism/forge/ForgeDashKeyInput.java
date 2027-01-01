@@ -16,5 +16,12 @@ public final class ForgeDashKeyInput {
         while (ForgeDashKeyMapping.DASH.consumeClick()) {
             if (Minecraft.getInstance().getConnection() != null) ForgeDashNetwork.sendDash();
         }
+        Minecraft minecraft = Minecraft.getInstance();
+        while (minecraft.options.keyJump.consumeClick()) {
+            if (minecraft.player != null && minecraft.getConnection() != null
+                    && !minecraft.player.onGround() && minecraft.player.getDeltaMovement().y < -0.08D) {
+                ForgeDashNetwork.sendExtraJump();
+            }
+        }
     }
 }
