@@ -14,9 +14,9 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 ## Implemented foundation and runtime slice
 
 - 857 unique source accessory IDs from 1,766 registry entries across all four Bedrock archives.
-- 621 local item definitions registered as Java items; 236 unresolved IDs remain optional references indexed by their original IDs for companion-mod recognition.
+- 621 local accessory item definitions are present in the equipment registry; 236 unresolved accessory IDs remain optional references indexed by their original IDs for companion-mod recognition. Separately, the generator registers all 1,098 locally defined item IDs across the four source archives, including ordinary ability items that are not accessories.
 - 21 native Curios slots and 21 native Trinkets slots with player assignments and matching item tags.
-- Original item textures, language names, generated flat/handheld models and source slot glyphs.
+- Original item textures, language names, generated flat/handheld models and source slot glyphs for all 1,098 locally defined items, including Soul Taker's six soul items and the four staff items.
 - Item profile extraction for source stack size, durability, base damage, fire resistance, rarity, glint, hand-equipped flag, offhand allowance and wearable metadata.
 - Loader registration applies stack size, durability, rarity and fire resistance; hand-equipped items receive handheld models. Item-specific damage, glint, offhand and wearable semantics still need platform implementations.
 - Common slot/definition registry indexed by Bedrock source ID and Java item ID, including external optional IDs.
@@ -34,9 +34,9 @@ Each target is an isolated Gradle build under `platforms/`, sharing common sourc
 
 ## Remaining development sequence
 
-1. Finish CI validation of the generated item profile changes and all four loaders; publish the four JAR artifacts.
+1. DONE — run #317 passed common-core smoke tests and all four loader builds on commit `c375c8d77140e754997bc449efd711776a888639`; four JAR artifacts were inspected for loader metadata and all six soul-item plus four staff-item model/texture pairs.
 2. Complete client-controls, gameplay and multiplayer validation for the dedicated unbound-by-default Dash key and ordinary-Jump extra-jump adapters on all four loaders. Both remain server-authoritative, with independent source-derived charge counters and landing resets.
-3. Expand the source-specific active-use framework beyond Conscious Star, then implement item attack attributes, glint, offhand and wearable behavior. Validate each ability against the Bedrock script before porting it.
+3. Expand the source-specific active-use framework beyond Conscious Star. The next vertical slice is the staff mode system (four staff item IDs are now registered); implement modes and cooldown modifiers from `staff.js`/`staffAbilities.js` in source-backed increments, then finish item attack attributes, glint, offhand and wearable behavior.
 4. Apply static accessory stats as Minecraft attributes and damage/resistance hooks without duplicate application.
 5. Port remaining event abilities, cooldowns, death/drop, kill, movement, sleep and player-use behavior.
 6. Port recipes, loot, crafting stations, supporting blocks/entities and projectiles required by accessories.
