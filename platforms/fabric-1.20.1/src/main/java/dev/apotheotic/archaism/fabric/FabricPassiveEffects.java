@@ -194,6 +194,7 @@ final class FabricPassiveEffects {
             case ON_COOLDOWN -> player.sendMessage(Text.literal(
                     "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
             case ACTIVATED -> {
+                if (result.mode().sourceModeId() == 21) playStaffSupersonicCharge(player);
                 boolean ready = result.mode().sourceModeId() != 15 || captureStaffSpawnTarget(player);
                 if (ready) StaffAbilityScheduler.schedule(player.getUuid(),
                         tick + result.mode().delayTicks(), result.mode().sourceModeId());
@@ -707,6 +708,55 @@ final class FabricPassiveEffects {
         }
     }
 
+    private static void playStaffSupersonicCharge(ServerPlayerEntity player) {
+        player.getServerWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_WARDEN_SONIC_CHARGE,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.5F, 2.5F);
+    }
+
+    private static void executeStaffSupersonic(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        double originX = player.getX();
+        double originY = player.getY();
+        double originZ = player.getZ();
+        Set<String> owners = activeOwnerKeys(player);
+        int amplifierBonus = StaffAbilityCalculator.calculateAmplifierBonus(owners);
+        var parameters = StaffAbilityCalculator.calculateEffectParameters(
+                StaffAbilityCalculator.modeBySourceId(21), owners);
+        double radius = dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.MAXIMUM_TARGET_DISTANCE;
+        Box bounds = new Box(originX - radius, originY - radius, originZ - radius,
+                originX + radius, originY + radius, originZ + radius);
+        List<LivingEntity> targets = world.getEntitiesByClass(LivingEntity.class, bounds,
+                target -> target != player
+                        && !(target instanceof net.minecraft.entity.decoration.ArmorStandEntity)
+                        && dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.isWithinAura(
+                                staffLightningDistanceSquared(target.getX(), target.getY(), target.getZ(),
+                                        originX, originY, originZ)));
+        world.playSound(null, originX, originY, originZ,
+                net.minecraft.sound.SoundEvents.ENTITY_GENERIC_EXPLODE,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.5F, 2.3F);
+        world.playSound(null, originX, originY, originZ,
+                net.minecraft.sound.SoundEvents.ENTITY_WARDEN_SONIC_BOOM,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.5F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.SONIC_BOOM,
+                originX, originY + 1.0D, originZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.CLOUD,
+                originX, originY + 0.5D, originZ, 24, 1.1D, 0.35D, 1.1D, 0.08D);
+        for (LivingEntity target : targets) {
+            target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,
+                    parameters.durationTicks(), parameters.amplifier()));
+            target.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS,
+                    parameters.durationTicks(), parameters.amplifier()));
+            target.damage(player.getDamageSources().magic(),
+                    dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.MAGIC_DAMAGE);
+            var knockback = dev.apotheotic.archaism.common.combat.StaffSupersonicCalculator.calculateKnockback(
+                    target.getX() - originX, target.getZ() - originZ, amplifierBonus);
+            target.addVelocity(knockback.directionX() * knockback.strength(),
+                    knockback.verticalStrength(), knockback.directionZ() * knockback.strength());
+            target.velocityModified = true;
+        }
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -729,6 +779,11 @@ final class FabricPassiveEffects {
         if (mode.kind() == StaffAbilityCalculator.Kind.CIRCLE_FANGS
                 || mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS) {
             spawnStaffFangs(player, mode.kind() == StaffAbilityCalculator.Kind.LINE_FANGS);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUPERSONIC) {
+            executeStaffSupersonic(player);
             return;
         }
 

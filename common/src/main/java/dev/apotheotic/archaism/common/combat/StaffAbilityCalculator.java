@@ -21,6 +21,7 @@ public final class StaffAbilityCalculator {
     public static final String SPELL_EVOCATION_OWNER = "arena:spell_evocation_book";
     public static final String SPELL_LIGHTNING_BOLT_OWNER = "arena:spell_lightning_bolt_book";
     public static final String SPELL_LIGHT_BOLT_OWNER = "arena:spell_light_bolt_book";
+    public static final String SPELL_SUPERSONIC_OWNER = "arena:spell_supersonic_book";
     public static final String SACRED_AURA_HEAD_ITEM_SOURCE_ID = "arena:aureola_helmet";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
@@ -78,6 +79,8 @@ public final class StaffAbilityCalculator {
             Kind.LIGHTNING_CHAIN, 400, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode THUNDER_BOLT_CHAIN = new Mode(20, "thunderboltChain", "Thunder Bolt Chain",
             Kind.LIGHTNING_CHAIN, 800, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode SUPERSONIC = new Mode(21, "supersonic", "Supersonic",
+            Kind.SUPERSONIC, 600, 10, "minecraft:slowness", 60, 1, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -111,6 +114,7 @@ public final class StaffAbilityCalculator {
         if (SACRED_AURA_HEAD_ITEM_SOURCE_ID.equals(equippedHeadItemSourceId)) available.add(SACRED_AURA);
         if (owners.contains(SPELL_LIGHTNING_BOLT_OWNER)) available.add(THUNDER_BOLT);
         if (owners.contains(SPELL_LIGHT_BOLT_OWNER)) available.add(THUNDER_BOLT_CHAIN);
+        if (owners.contains(SPELL_SUPERSONIC_OWNER)) available.add(SUPERSONIC);
         return List.copyOf(available);
     }
 
@@ -128,6 +132,7 @@ public final class StaffAbilityCalculator {
         if (SACRED_AURA.sourceModeId() == sourceModeId) return SACRED_AURA;
         if (THUNDER_BOLT.sourceModeId() == sourceModeId) return THUNDER_BOLT;
         if (THUNDER_BOLT_CHAIN.sourceModeId() == sourceModeId) return THUNDER_BOLT_CHAIN;
+        if (SUPERSONIC.sourceModeId() == sourceModeId) return SUPERSONIC;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -278,6 +283,7 @@ public final class StaffAbilityCalculator {
         AREA_FANGS,
         INSTANT_HEALTH_AURA,
         LIGHTNING_CHAIN,
+        SUPERSONIC,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES
