@@ -52,6 +52,13 @@ public final class StaffAbilityCalculator {
         return owners.contains(WITCH_MASK_OWNER) ? WITCH_MASK_MODES : List.of();
     }
 
+    public static Mode modeBySourceId(int sourceModeId) {
+        return WITCH_MASK_MODES.stream()
+                .filter(mode -> mode.sourceModeId() == sourceModeId)
+                .findFirst()
+                .orElse(null);
+    }
+
     /**
      * Resolves a staff item-use event. Sneaking cycles the currently implemented
      * modes; ordinary use activates the selected mode. Cooldowns are stored under
@@ -143,7 +150,6 @@ public final class StaffAbilityCalculator {
     }
 
     public static double calculateDashStrength(Set<String> activeOwnerKeys) {
-        EffectParameters unused = null;
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         int amplifierBonus = 0;
         if (owners.contains("arena:sorcerer_emblem_amulet")) amplifierBonus += 1;
