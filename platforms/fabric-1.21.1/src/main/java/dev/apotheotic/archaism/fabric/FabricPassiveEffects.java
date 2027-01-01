@@ -563,7 +563,7 @@ final class FabricPassiveEffects {
             target.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION,
                     dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_DURATION_TICKS,
                     dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_AMPLIFIER));
-            if (target.getGroup() == net.minecraft.entity.EntityGroup.UNDEAD) {
+            if (target.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD)) {
                 target.damage(player.getDamageSources().magic(),
                         dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_UNDEAD_DAMAGE);
                 world.spawnParticles(net.minecraft.particle.ParticleTypes.CRIT,
