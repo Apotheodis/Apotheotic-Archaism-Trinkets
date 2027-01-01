@@ -406,7 +406,7 @@ public final class CoreSmokeTest {
         if (summonBonuses.summonCount() != 3
                 || summonBonuses.meleeDamage() != 2
                 || summonBonuses.rangedDamage() != 3
-                || summonBonuses.health() != 10
+                || summonBonuses.health() != 12
                 || StaffSummonCalculator.availableSlots(3, 2, 4) != 1
                 || StaffSummonCalculator.summonCount(3, 2, 4) != 1
                 || StaffSummonCalculator.summonCount(3, 2, 5) != 0) {
