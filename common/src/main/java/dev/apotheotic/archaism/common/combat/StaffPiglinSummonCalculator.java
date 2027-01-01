@@ -51,7 +51,8 @@ public final class StaffPiglinSummonCalculator {
 
     /** Source ranged+N groups step the minimum attack radius from 4 to 8 in four increments. */
     public static int rangedMinimumAttackRadius(int rangedBonus) {
-        return RANGED_ATTACK_MIN_RADIUS + (clampBonus(rangedBonus) * 4 / 10);
+        int bonus = clampBonus(rangedBonus);
+        return RANGED_ATTACK_MIN_RADIUS + (bonus == 0 ? 0 : (bonus - 1) / 2);
     }
 
     private static int clampBonus(int bonus) {
