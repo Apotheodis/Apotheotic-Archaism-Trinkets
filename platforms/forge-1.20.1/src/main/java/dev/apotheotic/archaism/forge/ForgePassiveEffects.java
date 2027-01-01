@@ -16,7 +16,7 @@ import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkStatus;
-net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraft.core.registries.Registries;
 
 
@@ -673,7 +673,6 @@ final class ForgePassiveEffects {
     }
 
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
-    public static void onLivingDeath    @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer victim) {
             StaffTeleportState.recordDeath(dynamicStore(victim), victim.getX(), victim.getY(), victim.getZ(),
