@@ -12,6 +12,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
+import dev.apotheotic.archaism.common.combat.ArchaicArnoldCalculator;
 import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
@@ -181,6 +182,7 @@ final class FabricPassiveEffects {
         long tick = server.getOverworld().getTime();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             SourceDynamicPropertyStore movementState = dynamicStore(player);
+            applyArchaicArnoldDeathMark(player, tick);
             if (player.isOnGround()) {
                 if (movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
                 if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
@@ -1355,6 +1357,23 @@ final class FabricPassiveEffects {
         player.velocityModified = true;
         state.setInt(JUMP_USES_KEY, jump.nextUsedCount());
         state.setNumber(JUMP_LAST_TICK_KEY, tick);
+    }
+
+    /** Executes the Bedrock death_mark.js self-damage pulse every 60 server ticks. */
+    private static void applyArchaicArnoldDeathMark(ServerPlayerEntity player, long gameTime) {
+        if (!player.isAlive()
+                || !ArchaicArnoldCalculator.shouldPulse(activeOwnerKeys(player), gameTime)) return;
+        var world = player.getWorld();
+        double x = player.getX();
+        double y = player.getY();
+        double z = player.getZ();
+        float damage = (float) ArchaicArnoldCalculator.damageForCurrentHealth(player.getHealth());
+        player.damage(player.getDamageSources().outOfWorld(), damage);
+        world.playSound(null, x, y, z, net.minecraft.sound.SoundEvents.ENTITY_WITHER_AMBIENT,
+                net.minecraft.sound.SoundCategory.PLAYERS, ArchaicArnoldCalculator.SOUND_VOLUME,
+                ArchaicArnoldCalculator.SOUND_PITCH);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.SOUL, x,
+                y + ArchaicArnoldCalculator.PARTICLE_Y_OFFSET, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
     }
 
     private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
