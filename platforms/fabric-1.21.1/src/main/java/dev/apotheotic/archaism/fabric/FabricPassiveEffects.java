@@ -11,6 +11,8 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
+import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
