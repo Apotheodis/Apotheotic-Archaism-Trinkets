@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -21,6 +22,7 @@ import dev.emi.trinkets.api.SlotReference;
 import dev.emi.trinkets.api.TrinketComponent;
 import dev.emi.trinkets.api.TrinketsApi;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -29,6 +31,8 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.Npc;
 import net.minecraft.entity.effect.StatusEffect;
@@ -72,6 +76,12 @@ final class FabricPassiveEffects {
 
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (!world.isClient && player instanceof ServerPlayerEntity serverPlayer) {
+                performConsciousStar(serverPlayer);
+            }
+            return TypedActionResult.pass(player.getStackInHand(hand));
+        });
         PayloadTypeRegistry.playC2S().register(DashPayload.ID, DashPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(DashPayload.ID, (payload, context) -> performDash(context.player()));
         PayloadTypeRegistry.playC2S().register(ExtraJumpPayload.ID, ExtraJumpPayload.CODEC);
@@ -240,6 +250,48 @@ final class FabricPassiveEffects {
                         path -> resolveSourcePath(path, context, player, dynamic)
                 );
         applyEffects(player, effects);
+    }
+
+    /** Executes the source-defined Conscious Star active charm on the logical server. */
+    private static void performConsciousStar(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        ItemStack mainHand = player.getStackInHand(Hand.MAIN_HAND);
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.getWorld().getTime();
+        ConsciousStarCalculator.Result activation = ConsciousStarCalculator.resolve(
+                activeOwnerKeys(player), player.isSneaking(), !mainHand.isEmpty(),
+                player.experienceLevel, tick,
+                state.getNumber(ConsciousStarCalculator.COOLDOWN_KEY, 0.0D));
+        if (!activation.allowed()) {
+            if (activation.denial() == ConsciousStarCalculator.Denial.INSUFFICIENT_EXPERIENCE) {
+                player.sendMessage(net.minecraft.text.Text.literal("Conscious Star requires 10 XP levels."), true);
+            }
+            return;
+        }
+
+        player.addExperienceLevels(-activation.experienceLevelCost());
+        state.setNumber(ConsciousStarCalculator.COOLDOWN_KEY, activation.cooldownUntilTick());
+        var world = player.getWorld();
+        var damageSource = world.getDamageSources().indirectMagic(player, player);
+        double range = ConsciousStarCalculator.MAXIMUM_TARGET_DISTANCE;
+        for (var target : world.getOtherEntities(player, player.getBoundingBox().expand(range))) {
+            if (target instanceof net.minecraft.entity.ItemEntity
+                    || target instanceof net.minecraft.entity.ExperienceOrbEntity) continue;
+            double distanceSquared = target.squaredDistanceTo(player);
+            if (distanceSquared < ConsciousStarCalculator.MINIMUM_TARGET_DISTANCE
+                    * ConsciousStarCalculator.MINIMUM_TARGET_DISTANCE
+                    || distanceSquared > range * range) continue;
+
+            double dx = target.getX() - player.getX();
+            double dz = target.getZ() - player.getZ();
+            double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+            double scale = horizontalLength < 1.0E-7D ? 0.0D : 1.0D / horizontalLength;
+            target.damage(damageSource, (float) ConsciousStarCalculator.DAMAGE);
+            target.addVelocity(
+                    dx * scale * ConsciousStarCalculator.HORIZONTAL_KNOCKBACK,
+                    ConsciousStarCalculator.VERTICAL_KNOCKBACK,
+                    dz * scale * ConsciousStarCalculator.HORIZONTAL_KNOCKBACK);
+        }
     }
 
     private static TaggedSourceDynamicPropertyStore dynamicStore(ServerPlayerEntity player) {
