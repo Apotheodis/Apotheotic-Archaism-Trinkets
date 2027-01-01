@@ -401,16 +401,16 @@ final class FabricPassiveEffects {
                 .stream().min(java.util.Comparator.comparingDouble(
                         mob -> mob.squaredDistanceTo(player)))
                 .filter(mob -> mob.squaredDistanceTo(player) <= 24.0D * 24.0D).orElse(null);
-        if (controller != null) controller.setTarget((Monster) target);
+        if (controller != null) controller.setTarget(target);
         for (LivingEntity summon : summons) {
             addToVexTeam(player, summon);
             if (summon instanceof VexEntity vex) {
                 if (controller != null && vex.getOwner() != controller) vex.setOwner(controller);
                 if (target == null || !target.isAlive()) vex.setTarget(null);
-                else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget((Monster) target);
+                else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget(target);
             } else if (summon instanceof net.minecraft.entity.mob.MobEntity mob) {
                 if (target == null || !target.isAlive()) mob.setTarget(null);
-                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget((Monster) target);
+                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(target);
             }
         }
     }
