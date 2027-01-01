@@ -13,11 +13,21 @@ public final class NeoForgeDashNetwork {
                 NeoForgeDashPayload.TYPE,
                 NeoForgeDashPayload.STREAM_CODEC,
                 NeoForgeDashNetwork::handleDash);
+        event.registrar("1").playToServer(
+                NeoForgeExtraJumpPayload.TYPE,
+                NeoForgeExtraJumpPayload.STREAM_CODEC,
+                NeoForgeDashNetwork::handleExtraJump);
     }
 
     private static void handleDash(NeoForgeDashPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             NeoForgePassiveEffects.performDash(player);
+        }
+    }
+
+    private static void handleExtraJump(NeoForgeExtraJumpPayload payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            NeoForgePassiveEffects.performExtraJump(player);
         }
     }
 }
