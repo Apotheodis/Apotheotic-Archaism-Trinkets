@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
 import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
@@ -840,19 +841,21 @@ final class FabricPassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
-    /** Fires the source-delayed staff projectile using the native small-fireball behavior. */
+    /** Fires the source Hydra projectile: speed 2, explosion power 3, fire, and mob-griefing-gated block damage. */
     private static void spawnStaffFireball(ServerPlayerEntity player) {
         var world = player.getServerWorld();
         Vec3d direction = player.getRotationVec(1.0F);
-        var fireball = new net.minecraft.entity.projectile.SmallFireballEntity(world, player, direction);
-        fireball.setVelocity(direction.multiply(2.0D));
-        fireball.setPosition(player.getX(), player.getY() + player.getHeight() * 0.85D, player.getZ());
+        Vec3d origin = player.getCameraPosVec(1.0F);
+        var fireball = new net.minecraft.entity.projectile.FireballEntity(world, player,
+                direction.x, direction.y, direction.z, HydraFireballCalculator.EXPLOSION_POWER);
+        fireball.setVelocity(direction.multiply(HydraFireballCalculator.PROJECTILE_SPEED));
+        fireball.setPosition(origin.x, origin.y, origin.z);
         world.spawnEntity(fireball);
         world.playSound(null, player.getX(), player.getY(), player.getZ(),
                 net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
         world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
-                player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.18D, 0.18D, 0.18D, 0.01D);
+                origin.x, origin.y, origin.z, 8, 0.18D, 0.18D, 0.18D, 0.01D);
     }
 
     /** Performs the source 25-to-1 forward scan after its cast delay. */
