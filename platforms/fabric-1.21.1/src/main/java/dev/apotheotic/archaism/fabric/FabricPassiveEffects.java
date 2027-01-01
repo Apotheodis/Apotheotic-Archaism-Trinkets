@@ -522,9 +522,10 @@ final class FabricPassiveEffects {
         player.removeStatusEffect(StatusEffects.FIRE_RESISTANCE);
         player.removeStatusEffect(StatusEffects.RESISTANCE);
         long nextDamageTick = (long) state.getNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY, 0.0D);
-        if (player.getCommandTags().contains("arena:cursed_active") || now < nextDamageTick) return;
+        if (now < nextDamageTick) return;
         state.setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY,
                 dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.nextDamageTick(now));
+        if (player.getCommandTags().contains("arena:cursed_active")) return;
         var world = player.getServerWorld();
         var fireType = world.getRegistryManager().get(net.minecraft.registry.RegistryKeys.DAMAGE_TYPE)
                 .entryOf(net.minecraft.entity.damage.DamageTypes.ON_FIRE);

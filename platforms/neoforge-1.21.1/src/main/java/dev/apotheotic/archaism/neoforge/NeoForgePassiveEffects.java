@@ -430,9 +430,10 @@ final class NeoForgePassiveEffects {
         player.removeEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE);
         player.removeEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
         long nextDamageTick = (long) state.getNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY, 0.0D);
-        if (player.getTags().contains("arena:cursed_active") || now < nextDamageTick) return;
+        if (now < nextDamageTick) return;
         state.setNumber(INFERNAL_CHARGE_NEXT_DAMAGE_KEY,
                 dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.nextDamageTick(now));
+        if (player.getTags().contains("arena:cursed_active")) return;
         var level = player.serverLevel();
         var fireType = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
                 .getHolderOrThrow(net.minecraft.world.damagesource.DamageTypes.ON_FIRE);
