@@ -608,7 +608,15 @@ final class NeoForgePassiveEffects {
                     net.minecraft.world.level.ClipContext.Block.OUTLINE,
                     net.minecraft.world.level.ClipContext.Fluid.NONE, player));
             if (ground.getType() == net.minecraft.world.phys.HitResult.Type.MISS) continue;
-            var summon = type.create(level);
+            net.minecraft.world.entity.Mob summon;
+            if (variant == StaffSkeletonSummonCalculator.SourceVariant.PARCHED) {
+                summon = new ArchaismParchedSkeleton(level);
+                summon.addTag("archaism:parched_summon");
+                var parchedMovement = summon.getAttribute(Attributes.MOVEMENT_SPEED);
+                if (parchedMovement != null) parchedMovement.setBaseValue(0.26D);
+            } else {
+                summon = type.create(level);
+            }
             if (summon == null) continue;
             summon.moveTo(x, y, z, player.getYRot(), player.getXRot());
             summon.addTag(ownerTag);
