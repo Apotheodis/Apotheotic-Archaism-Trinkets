@@ -104,6 +104,17 @@ public final class StaffSummonCalculator {
         };
     }
 
+    /** Incoming damage multipliers from the source damage_sensor component. */
+    public static double sourceSummonIncomingDamageMultiplier(String sourceEntityId) {
+        return switch (sourceEntityId) {
+            case "arena:arcane_vex" -> 0.7D;
+            case "arena:calamity_wither_skeleton" -> 0.4D;
+            case "arena:vex", "arena:angelic_vex" -> 1.0D;
+            default -> throw new IllegalArgumentException(
+                    "No source incoming-damage profile for: " + sourceEntityId);
+        };
+    }
+
     /** Base melee damage declared by the Bedrock entity definition. */
     public static double sourceSummonAttackDamage(String sourceEntityId) {
         return switch (sourceEntityId) {
