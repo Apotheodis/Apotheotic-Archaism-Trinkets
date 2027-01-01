@@ -735,6 +735,16 @@ final class FabricPassiveEffects {
                 summon.addCommandTag(StaffSummonCalculator.STRAY_SUMMON_TAG);
                 summon.addCommandTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
             }
+            if (summon instanceof net.minecraft.entity.mob.AbstractSkeletonEntity skeleton) {
+                summon.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND,
+                        new net.minecraft.item.ItemStack(net.minecraft.item.Items.BOW));
+                skeleton.updateAttackType();
+                summon.goalSelector.clear(goal -> goal instanceof net.minecraft.entity.ai.goal.BowAttackGoal<?>);
+                summon.goalSelector.add(4, new net.minecraft.entity.ai.goal.BowAttackGoal<>(
+                        skeleton, 1.0D,
+                        StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(variant, bonuses.rangedDamage()),
+                        StaffSkeletonSummonCalculator.rangedAttackRadius(variant, bonuses.rangedDamage())));
+            }
             if (variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN) {
                 StaffPiglinSummonCalculator.CombatStyle style = StaffPiglinSummonCalculator.resolveSpawnStyle(player.getRandom().nextBoolean());
                 if (style == StaffPiglinSummonCalculator.CombatStyle.RANGED) {
