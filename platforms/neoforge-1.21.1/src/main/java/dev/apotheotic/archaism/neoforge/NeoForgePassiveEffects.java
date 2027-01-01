@@ -144,6 +144,13 @@ final class NeoForgePassiveEffects {
         }
 
         if (mode.kind() == StaffAbilityCalculator.Kind.WIND_KNOCKBACK) {
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+            player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                    player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.45D, 0.25D, 0.45D, 0.02D);
+            player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                    player.getX(), player.getY() + 1.2D, player.getZ(), 18, 0.55D, 0.25D, 0.55D, 0.04D);
             AABB bounds = player.getBoundingBox().inflate(StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS);
             for (Entity target : player.serverLevel().getEntities(player, bounds,
                     entity -> !(entity instanceof ItemEntity) && !(entity instanceof ExperienceOrb))) {
@@ -151,21 +158,14 @@ final class NeoForgePassiveEffects {
                 if (distanceSquared < 1.0D
                         || distanceSquared > StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS
                                 * StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS) continue;
-                double distance = Math.sqrt(distanceSquared);
                 double dx = target.getX() - player.getX();
                 double dz = target.getZ() - player.getZ();
-                double horizontalLength = Math.sqrt(dx * dx + dz * dz);
-                if (horizontalLength < 1.0E-7D) {
-                    Vec3 direction = player.getLookAngle();
-                    dx = -direction.x;
-                    dz = -direction.z;
-                    horizontalLength = Math.sqrt(dx * dx + dz * dz);
-                }
-                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(distance);
+                double horizontalDistance = Math.hypot(dx, dz);
+                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(horizontalDistance);
                 target.setDeltaMovement(target.getDeltaMovement().add(
-                        dx / horizontalLength * strength,
+                        horizontalDistance < 1.0E-7D ? 0.0D : dx / horizontalDistance * strength,
                         StaffAbilityCalculator.WIND_KNOCKBACK_VERTICAL_STRENGTH,
-                        dz / horizontalLength * strength));
+                        horizontalDistance < 1.0E-7D ? 0.0D : dz / horizontalDistance * strength));
                 target.hurtMarked = true;
             }
             return;
