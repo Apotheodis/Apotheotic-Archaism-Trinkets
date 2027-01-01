@@ -386,6 +386,7 @@ final class FabricPassiveEffects {
             controller.discard();
             controller = null;
         }
+        EvokerEntity activeController = controller;
         if (summons.isEmpty()) {
             if (player.getCommandTags().contains("archaism:vex_temp_team")) {
                 Scoreboard scoreboard = player.getServer().getScoreboard();
@@ -402,7 +403,7 @@ final class FabricPassiveEffects {
         }
         LivingEntity target = player.getServerWorld().getEntitiesByType(
                 net.minecraft.util.TypeFilter.instanceOf(LivingEntity.class),
-                mob -> mob != controller && mob instanceof Monster && mob.isAlive() && !mob.isTeammate(player))
+                mob -> mob != activeController && mob instanceof Monster && mob.isAlive() && !mob.isTeammate(player))
                 .stream().min(java.util.Comparator.comparingDouble(
                         mob -> mob.squaredDistanceTo(player)))
                 .filter(mob -> mob.squaredDistanceTo(player) <= 24.0D * 24.0D).orElse(null);
