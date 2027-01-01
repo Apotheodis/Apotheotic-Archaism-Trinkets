@@ -1,0 +1,41 @@
+package dev.apotheotic.archaism.neoforge;
+
+import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Source-motion adapter for hydra:fire_ball.
+ *
+ * It deliberately retains EntityType.FIREBALL so vanilla client rendering and
+ * projectile tracking work without a new renderer or registry entry.
+ */
+final class HydraFireballEntity extends LargeFireball {
+    HydraFireballEntity(ServerLevel level, LivingEntity owner, Vec3 direction) {
+        super(level, owner, Vec3.ZERO, HydraFireballCalculator.EXPLOSION_POWER);
+        setDeltaMovement(direction.scale(HydraFireballCalculator.PROJECTILE_SPEED));
+        Vec3 origin = owner.getEyePosition();
+        setPos(origin.x, origin.y, origin.z);
+    }
+
+    @Override
+    protected float getInertia() {
+        return (float) HydraFireballCalculator.INERTIA;
+    }
+
+    @Override
+    protected float getLiquidInertia() {
+        return (float) HydraFireballCalculator.LIQUID_INERTIA;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && !isRemoved()) {
+            Vec3 velocity = getDeltaMovement();
+            setDeltaMovement(velocity.x, velocity.y - HydraFireballCalculator.GRAVITY, velocity.z);
+        }
+    }
+}
