@@ -249,7 +249,7 @@ final class FabricPassiveEffects {
             String name = vexTeamName(player);
             team = scoreboard.getTeam(name);
             if (team == null) team = scoreboard.addTeam(name);
-            scoreboard.addPlayerToTeam(player.getName().getString(), team);
+            scoreboard.addScoreHolderToTeam(player.getName().getString(), team);
             player.addCommandTag("archaism:vex_temp_team");
         }
         return team;
@@ -257,7 +257,7 @@ final class FabricPassiveEffects {
 
     private static void addToVexTeam(ServerPlayerEntity player, net.minecraft.entity.Entity entity) {
         Team team = ensureVexTeam(player);
-        player.getServer().getScoreboard().addPlayerToTeam(entity.getUuid().toString(), team);
+        player.getServer().getScoreboard().addScoreHolderToTeam(entity.getUuid().toString(), team);
     }
 
     private static Set<String> staffEquipmentSourceIds(ServerPlayerEntity player) {
@@ -321,7 +321,7 @@ final class FabricPassiveEffects {
                 Scoreboard scoreboard = player.getServer().getScoreboard();
                 Team team = scoreboard.getTeam(vexTeamName(player));
                 if (team != null) {
-                    scoreboard.removePlayerFromTeam(player.getName().getString(), team);
+                    scoreboard.removeScoreHolderFromTeam(player.getName().getString(), team);
                     scoreboard.removeTeam(team);
                 }
                 player.removeCommandTag("archaism:vex_temp_team");
