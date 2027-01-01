@@ -16,7 +16,9 @@ final class HydraFireballEntity extends FireballEntity {
     HydraFireballEntity(World world, LivingEntity owner, Vec3d direction) {
         super(world, owner, Vec3d.ZERO, HydraFireballCalculator.EXPLOSION_POWER);
         setVelocity(direction.multiply(HydraFireballCalculator.PROJECTILE_SPEED));
-        Vec3d origin = owner.getCameraPosVec(1.0F);
+        Vec3d look = direction.normalize();
+        Vec3d origin = owner.getCameraPosVec(1.0F).add(
+                look.multiply(HydraFireballCalculator.FORWARD_OFFSET));
         setPosition(origin.x, origin.y, origin.z);
     }
 
