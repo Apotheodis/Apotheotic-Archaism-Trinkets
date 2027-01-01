@@ -194,6 +194,29 @@ def main() -> int:
     ):
         raise AssertionError("Skeleton Piglin ranged-unit source profile changed")
 
+    piglin_minimum_radii = [4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8]
+    for level in range(1, 11):
+        ranged_behavior = piglin_groups.get(
+            f"arena:ranged+{level}", {}
+        ).get("minecraft:behavior.ranged_attack")
+        expected_ranged = {
+            "priority": 8,
+            "attack_interval_min": 0,
+            "attack_interval_max": 1,
+            "attack_radius": 8,
+            "attack_radius_min": piglin_minimum_radii[level],
+            "speed_multiplier": 1.0 + level * 0.05,
+            "target_in_sight_time": 0.1,
+        }
+        if ranged_behavior != expected_ranged:
+            raise AssertionError(
+                f"Skeleton Piglin ranged+{level} profile {ranged_behavior!r}, "
+                f"expected {expected_ranged!r}"
+            )
+    ranged_charge = ranged_unit.get("minecraft:behavior.charge_held_item", {})
+    if ranged_charge.get("priority") != 3 or ranged_charge.get("items") != ["minecraft:arrow"]:
+        raise AssertionError("Skeleton Piglin must charge held arrows before firing")
+
     melee_unit = piglin_groups.get("melee_unit", {})
     if (
         melee_unit.get("minecraft:attack", {}).get("damage") != 5
