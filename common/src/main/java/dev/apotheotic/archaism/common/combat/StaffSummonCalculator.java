@@ -96,6 +96,7 @@ public final class StaffSummonCalculator {
     public static double sourceSummonAttackDamage(String sourceEntityId) {
         return switch (sourceEntityId) {
             case "arena:skeleton", "arena:parched" -> 2.0D;
+            case "arena:skeleton_piglin" -> StaffPiglinSummonCalculator.BASE_MELEE_DAMAGE;
             case "arena:stray" -> 3.0D;
             case "arena:vex" -> 3.0D;
             case "arena:arcane_vex" -> 2.0D;
