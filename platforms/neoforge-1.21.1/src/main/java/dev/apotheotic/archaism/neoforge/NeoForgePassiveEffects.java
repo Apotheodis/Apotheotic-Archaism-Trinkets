@@ -448,7 +448,7 @@ final class NeoForgePassiveEffects {
             if (target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse && horse.isTamed()) continue;
             if (!dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator
                     .isTargetInRange(target.distanceToSqr(player))) continue;
-            target.setSecondsOnFire(5);
+            target.igniteForSeconds(5.0F);
             target.hurt(fireDamage,
                     dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator.DAMAGE_PER_TICK);
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
