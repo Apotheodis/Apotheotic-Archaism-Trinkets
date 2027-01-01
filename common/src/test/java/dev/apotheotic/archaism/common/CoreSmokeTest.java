@@ -16,6 +16,7 @@ import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
 import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
@@ -763,6 +764,21 @@ public final class CoreSmokeTest {
                 || StaffSkeletonSummonCalculator.rangedAttackRadius(
                         StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 10) != 18) {
             throw new AssertionError("Source Skeleton, Parched and Stray ranged cadence/radius tiers changed");
+        }
+        if (!HydraFireballCalculator.SOURCE_ENTITY_ID.equals("hydra:fire_ball")
+                || HydraFireballCalculator.STAFF_CAST_DELAY_TICKS != 10
+                || HydraFireballCalculator.PROJECTILE_SPEED != 2.0D
+                || HydraFireballCalculator.GRAVITY != 0.005D
+                || HydraFireballCalculator.INERTIA != 1.0D
+                || HydraFireballCalculator.LIQUID_INERTIA != 1.0D
+                || HydraFireballCalculator.EXPLOSION_POWER != 3
+                || !HydraFireballCalculator.CAUSES_FIRE
+                || !HydraFireballCalculator.BLOCK_BREAK_REQUIRES_MOB_GRIEFING
+                || HydraFireballCalculator.COLLISION_WIDTH != 0.31D
+                || HydraFireballCalculator.COLLISION_HEIGHT != 0.31D
+                || HydraFireballCalculator.launchComponent(1.0D) != 2.0D
+                || HydraFireballCalculator.launchComponent(-0.5D) != -1.0D) {
+            throw new AssertionError("Source Hydra Fireball projectile profile changed");
         }
         if (StaffPiglinSummonCalculator.resolveSpawnStyle(true)
                         != StaffPiglinSummonCalculator.CombatStyle.RANGED
