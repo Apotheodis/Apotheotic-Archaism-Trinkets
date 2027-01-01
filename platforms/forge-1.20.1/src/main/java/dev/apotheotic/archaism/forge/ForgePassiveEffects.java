@@ -11,6 +11,7 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
@@ -577,10 +578,10 @@ final class ForgePassiveEffects {
 
         StaffSkeletonSummonCalculator.SourceVariant variant = StaffSkeletonSummonCalculator.resolveVariant(
                 level.dimension().location().toString(), level.getDayTime());
-        net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.monster.AbstractSkeleton> type =
+        net.minecraft.world.entity.EntityType<? extends Mob> type =
                 switch (variant) {
                     case STRAY -> net.minecraft.world.entity.EntityType.STRAY;
-                    case SKELETON_PIGLIN -> net.minecraft.world.entity.EntityType.WITHER_SKELETON;
+                    case SKELETON_PIGLIN -> EntityType.PIGLIN;
                     case SKELETON, PARCHED -> net.minecraft.world.entity.EntityType.SKELETON;
                 };
         Vec3 direction = player.getLookAngle();
@@ -607,15 +608,31 @@ final class ForgePassiveEffects {
                 summon.addTag(StaffSummonCalculator.STRAY_SUMMON_TAG);
                 summon.addTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
             }
+            StaffPiglinSummonCalculator.CombatStyle piglinStyle = null;
+            if (variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN) {
+                piglinStyle = StaffPiglinSummonCalculator.resolveSpawnStyle(level.random.nextBoolean());
+                if (piglinStyle == StaffPiglinSummonCalculator.CombatStyle.RANGED) {
+                    summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CROSSBOW));
+                    summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW));
+                    summon.addTag("archaism:piglin_ranged");
+                    var movement = summon.getAttribute(Attributes.MOVEMENT_SPEED);
+                    if (movement != null) {
+                        movement.setBaseValue(StaffPiglinSummonCalculator.BASE_MOVEMENT_SPEED
+                                * StaffPiglinSummonCalculator.rangedSpeedMultiplier(bonuses.rangedDamage()));
+                    }
+                } else {
+                    summon.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_SWORD));
+                    summon.addTag("archaism:piglin_melee");
+                }
+            }
             summon.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER, false, false, false));
             var attack = summon.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (attack != null) {
-                double baseAttack = variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN
-                        ? attack.getBaseValue()
-                        : StaffSummonCalculator.sourceSummonAttackDamage(
-                                StaffSkeletonSummonCalculator.sourceEntityId(variant));
+            if (attack != null && (variant != StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN
+                    || summon.getTags().contains("archaism:piglin_melee"))) {
+                double baseAttack = StaffSummonCalculator.sourceSummonAttackDamage(
+                        StaffSkeletonSummonCalculator.sourceEntityId(variant));
                 attack.setBaseValue(baseAttack + bonuses.meleeDamage());
             }
             var health = summon.getAttribute(Attributes.MAX_HEALTH);
