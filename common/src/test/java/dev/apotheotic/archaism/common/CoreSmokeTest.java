@@ -1568,6 +1568,16 @@ public final class CoreSmokeTest {
             throw new AssertionError("Soul Taker source mappings, probabilities, or owner gating changed");
         }
 
+        if (!KillExperienceCalculator.isSpecialEntityType("minecraft:evoker")
+                || KillExperienceCalculator.isSpecialEntityType("minecraft:evocation_illager")
+                || !KillExperienceCalculator.isSpecialEntityType("minecraft:elder_guardian")
+                || !KillExperienceCalculator.isBruteEntityType("minecraft:piglin_brute")
+                || !KillExperienceCalculator.isBruteEntityType("minecraft:ravager")
+                || !KillExperienceCalculator.isBossEntityType("minecraft:wither")
+                || !KillExperienceCalculator.isBossEntityType("minecraft:ender_dragon")
+                || !KillExperienceCalculator.isBossEntityType("minecraft:warden")) {
+            throw new AssertionError("Kill XP source-to-Java special/brute/boss entity mapping changed");
+        }
         double passiveXp = KillExperienceCalculator.calculateBonus(
                 Set.of("arena:iron_emerald_earring_earring"),
                 true, false, false, false, false, false, false);
