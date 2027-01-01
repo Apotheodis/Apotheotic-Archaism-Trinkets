@@ -16,6 +16,7 @@ import dev.apotheotic.archaism.common.generated.GeneratedAccessoryCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedActiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedRetaliatoryEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedItemProfiles;
+import dev.apotheotic.archaism.common.generated.GeneratedSourceItemMap;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveEffectCatalog;
 import dev.apotheotic.archaism.common.generated.GeneratedPassiveImmunityCatalog;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -87,6 +88,18 @@ public final class CoreSmokeTest {
                 "witch_staff", "marble_staff", "hemlock_staff", "pumpkim_staff")) {
             if (!registeredItemPaths.contains(requiredPath)) {
                 throw new AssertionError("Source-defined gameplay item was not registered: " + requiredPath);
+            }
+        }
+        if (GeneratedSourceItemMap.SOURCE_BY_JAVA_ID.size() != GeneratedItemProfiles.PROFILES.size()) {
+            throw new AssertionError("Every generated source item profile must have a Java-to-Bedrock ID mapping");
+        }
+        for (String sourceId : List.of(
+                "arena:zombie_soul", "arena:skeleton_soul", "arena:blaze_soul",
+                "arena:spider_soul", "arena:cave_spider_soul", "arena:magma_soul",
+                "arena:witch_staff", "arena:marble_staff", "arena:hemlock_staff", "arena:pumpkim_staff")) {
+            String javaId = "archaism_trinkets:" + sourceId.substring("arena:".length());
+            if (!sourceId.equals(AccessoryEffectService.resolveSourceIdentifier(generated, javaId))) {
+                throw new AssertionError("Non-accessory source ID mapping failed for " + sourceId);
             }
         }
         if (GeneratedItemProfiles.PROFILES.stream().anyMatch(profile ->
