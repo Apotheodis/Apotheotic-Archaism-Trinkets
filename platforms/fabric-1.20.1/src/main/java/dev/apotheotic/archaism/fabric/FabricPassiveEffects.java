@@ -734,7 +734,15 @@ final class FabricPassiveEffects {
                     net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
                     net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
             if (ground.getType() == net.minecraft.util.hit.HitResult.Type.MISS) continue;
-            var summon = type.create(world);
+            net.minecraft.entity.mob.MobEntity summon;
+            if (variant == StaffSkeletonSummonCalculator.SourceVariant.PARCHED) {
+                summon = new ArchaismParchedSkeleton(world);
+                summon.addCommandTag("archaism:parched_summon");
+                var parchedMovement = summon.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+                if (parchedMovement != null) parchedMovement.setBaseValue(0.26D);
+            } else {
+                summon = type.create(world);
+            }
             if (summon == null) continue;
             summon.refreshPositionAndAngles(x, y, z, player.getYaw(), player.getPitch());
             summon.addCommandTag(ownerTag);
