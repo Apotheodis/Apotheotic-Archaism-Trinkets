@@ -178,7 +178,7 @@ final class FabricPassiveEffects {
         int nextDamage = stack.getDamage() + 3;
         if (nextDamage >= stack.getMaxDamage()) {
             player.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
-            player.sendToolBreakStatus(Hand.MAIN_HAND);
+            player.sendEquipmentBreakStatus(stack.getItem(), EquipmentSlot.MAINHAND);
         } else {
             stack.setDamage(nextDamage);
         }
@@ -213,6 +213,7 @@ final class FabricPassiveEffects {
         if (effectId == null) return;
         StatusEffect effect = Registries.STATUS_EFFECT.get(effectId);
         if (effect == null || parameters.durationTicks() <= 0) return;
+        RegistryEntry<StatusEffect> effectEntry = Registries.STATUS_EFFECT.getEntry(effect);
 
         Box searchBox = player.getBoundingBox().expand(7.0D);
         for (LivingEntity target : player.getWorld().getEntitiesByClass(
@@ -226,7 +227,7 @@ final class FabricPassiveEffects {
                             || target instanceof IronGolemEntity;
             if (!eligible) continue;
             target.addStatusEffect(new StatusEffectInstance(
-                    effect, parameters.durationTicks(), parameters.amplifier(), false, true, true));
+                    effectEntry, parameters.durationTicks(), parameters.amplifier(), false, true, true));
         }
     }
 
