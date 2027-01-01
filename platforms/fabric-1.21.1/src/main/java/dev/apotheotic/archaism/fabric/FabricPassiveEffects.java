@@ -335,69 +335,108 @@ final class FabricPassiveEffects {
         return result;
     }
 
+    private static String staffSummonOwnerTag(ServerPlayerEntity player) {
+        return "archaism:staff_summon_owner:" + player.getUuidAsString();
+    }
+
+    /** Includes legacy Vexes and every new staff summon for one shared source cap. */
+    private static List<LivingEntity> getOwnedStaffSummons(ServerPlayerEntity player) {
+        List<LivingEntity> result = new ArrayList<>();
+        String ownerTag = staffSummonOwnerTag(player);
+        String legacyVexTag = vexOwnerTag(player);
+        for (net.minecraft.entity.Entity entity : player.getServerWorld().iterateEntities()) {
+            if (entity instanceof LivingEntity living && living.isAlive()
+                    && (living.getCommandTags().contains(ownerTag)
+                    || (living instanceof VexEntity && living.getCommandTags().contains(legacyVexTag)))) {
+                result.add(living);
+            }
+        }
+        return result;
+    }
+
+    private static void relocateOwnedStaffSummons(ServerPlayerEntity player, List<LivingEntity> summons) {
+        Vec3d direction = player.getRotationVec(1.0F);
+        List<StaffSummonCalculator.SummonPosition> positions =
+                StaffSummonCalculator.ring(direction.x, direction.z, summons.size());
+        for (int index = 0; index < summons.size(); index++) {
+            LivingEntity summon = summons.get(index);
+            if (summon.squaredDistanceTo(player) < 20.0D * 20.0D) continue;
+            StaffSummonCalculator.SummonPosition offset = positions.get(index);
+            summon.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
+                    player.getZ() + offset.z(), summon.getYaw(), summon.getPitch());
+        }
+    }
+
     private static void processOwnedVexSummons(ServerPlayerEntity player) {
         if (!player.getCommandTags().contains("archaism:has_vex_summons")
+                && !player.getCommandTags().contains("archaism:has_staff_summons")
                 && !player.getCommandTags().contains("archaism:vex_temp_team")) return;
         List<VexEntity> vexes = getOwnedVexes(player);
+        List<LivingEntity> summons = getOwnedStaffSummons(player);
         EvokerEntity controller = findOrCreateVexController(player, vexes);
-        if (vexes.isEmpty()) {
-            if (controller != null) controller.discard();
+        if (vexes.isEmpty() && controller != null) {
+            controller.discard();
+            controller = null;
+        }
+        if (summons.isEmpty()) {
             if (player.getCommandTags().contains("archaism:vex_temp_team")) {
                 Scoreboard scoreboard = player.getServer().getScoreboard();
                 Team team = scoreboard.getTeam(vexTeamName(player));
                 if (team != null) {
-                    scoreboard.removeScoreHolderFromTeam(player.getName().getString(), team);
+                    scoreboard.removePlayerFromTeam(player.getName().getString(), team);
                     scoreboard.removeTeam(team);
                 }
-                player.removeCommandTag("archaism:vex_temp_team");
+                player.getCommandTags().remove("archaism:vex_temp_team");
             }
-            player.removeCommandTag("archaism:has_vex_summons");
+            player.getCommandTags().remove("archaism:has_vex_summons");
+            player.getCommandTags().remove("archaism:has_staff_summons");
             return;
         }
-        if (controller == null) return;
         LivingEntity target = player.getServerWorld().getEntitiesByType(
                 net.minecraft.util.TypeFilter.instanceOf(LivingEntity.class),
-                mob -> mob != controller && mob instanceof Monster
-                        && mob.isAlive() && !mob.isTeammate(player))
+                mob -> mob instanceof Monster && mob.isAlive() && !mob.isTeammate(player))
                 .stream().min(java.util.Comparator.comparingDouble(
                         mob -> mob.squaredDistanceTo(player)))
                 .filter(mob -> mob.squaredDistanceTo(player) <= 24.0D * 24.0D).orElse(null);
-        controller.setTarget(target);
-        for (VexEntity vex : vexes) {
-            addToVexTeam(player, vex);
-            if (vex.getOwner() != controller) vex.setOwner(controller);
-            if (target == null || !target.isAlive()) vex.setTarget(null);
-            else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget(target);
+        if (controller != null) controller.setTarget((Monster) target);
+        for (LivingEntity summon : summons) {
+            addToVexTeam(player, summon);
+            if (summon instanceof VexEntity vex) {
+                if (controller != null && vex.getOwner() != controller) vex.setOwner(controller);
+                if (target == null || !target.isAlive()) vex.setTarget(null);
+                else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget((Monster) target);
+            } else if (summon instanceof net.minecraft.entity.mob.MobEntity mob) {
+                if (target == null || !target.isAlive()) mob.setTarget(null);
+                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget((Monster) target);
+            }
         }
     }
 
     private static void summonVexes(ServerPlayerEntity player) {
+        summonVexes(player, StaffSummonCalculator.VEX_BASE_COUNT);
+    }
+
+    /** Reuses the shared source summon cap; baseCount is three for ordinary Vexes and two for Angelic Vex fallback. */
+    private static void summonVexes(ServerPlayerEntity player, int baseCount) {
         var world = player.getServerWorld();
-        List<VexEntity> existing = getOwnedVexes(player);
-        for (VexEntity vex : existing) {
-            if (vex.squaredDistanceTo(player) <= 20.0D * 20.0D) continue;
-            List<StaffSummonCalculator.SummonPosition> relocation =
-                    StaffSummonCalculator.ring(player.getRotationVec(1.0F).x,
-                            player.getRotationVec(1.0F).z, existing.size());
-            int index = existing.indexOf(vex);
-            StaffSummonCalculator.SummonPosition offset = relocation.get(index);
-            vex.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
-                    player.getZ() + offset.z(), vex.getYaw(), vex.getPitch());
-        }
+        List<LivingEntity> existingSummons = getOwnedStaffSummons(player);
+        relocateOwnedStaffSummons(player, existingSummons);
+        List<VexEntity> existingVexes = getOwnedVexes(player);
 
         String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
         String mainHandSource = AccessoryEffectService.resolveSourceIdentifier(
                 AccessoryRuntimeData.ACCESSORIES, mainHandId);
         StaffSummonCalculator.Bonuses bonuses = StaffSummonCalculator.calculateBonuses(
                 activeOwnerKeys(player), staffEquipmentSourceIds(player), mainHandSource);
-        int count = StaffSummonCalculator.summonCount(
-                StaffSummonCalculator.VEX_BASE_COUNT, bonuses.summonCount(), existing.size());
+        int count = StaffSummonCalculator.summonCount(baseCount, bonuses.summonCount(), existingSummons.size());
         if (count <= 0) return;
 
-        EvokerEntity controller = findOrCreateVexController(player, existing);
+        EvokerEntity controller = findOrCreateVexController(player, existingVexes);
         if (controller == null) {
             controller = EntityType.EVOKER.create(world);
             if (controller == null) return;
+            controller.refreshPositionAndAngles(player.getX(), player.getY(), player.getZ(),
+                    player.getYaw(), player.getPitch());
             controller.setAiDisabled(true);
             controller.setInvisible(true);
             controller.setInvulnerable(true);
@@ -412,6 +451,7 @@ final class FabricPassiveEffects {
         List<StaffSummonCalculator.SummonPosition> positions =
                 StaffSummonCalculator.ring(direction.x, direction.z, count);
         String ownerTag = vexOwnerTag(player);
+        String staffOwnerTag = staffSummonOwnerTag(player);
         for (StaffSummonCalculator.SummonPosition offset : positions) {
             VexEntity vex = EntityType.VEX.create(world);
             if (vex == null) continue;
@@ -420,6 +460,7 @@ final class FabricPassiveEffects {
             vex.setOwner(controller);
             vex.setLifeTicks(StaffSummonCalculator.VEX_LIFETIME_TICKS);
             vex.addCommandTag(ownerTag);
+            vex.addCommandTag(staffOwnerTag);
             vex.addCommandTag("archaism:staff_summon");
             var attack = vex.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(4.0D + bonuses.meleeDamage());
@@ -432,6 +473,49 @@ final class FabricPassiveEffects {
             addToVexTeam(player, vex);
         }
         player.addCommandTag("archaism:has_vex_summons");
+        player.addCommandTag("archaism:has_staff_summons");
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
+    }
+
+    /** Source custom Calamity entity is unavailable; use a native Wither Skeleton fallback with shared ownership/cap. */
+    private static void summonCalamitySkeletons(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        List<LivingEntity> existingSummons = getOwnedStaffSummons(player);
+        relocateOwnedStaffSummons(player, existingSummons);
+        String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
+        String mainHandSource = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, mainHandId);
+        StaffSummonCalculator.Bonuses bonuses = StaffSummonCalculator.calculateBonuses(
+                activeOwnerKeys(player), staffEquipmentSourceIds(player), mainHandSource);
+        int count = StaffSummonCalculator.summonCount(2, bonuses.summonCount(), existingSummons.size());
+        if (count <= 0) return;
+
+        Vec3d direction = player.getRotationVec(1.0F);
+        List<StaffSummonCalculator.SummonPosition> positions =
+                StaffSummonCalculator.ring(direction.x, direction.z, count);
+        String ownerTag = staffSummonOwnerTag(player);
+        for (StaffSummonCalculator.SummonPosition offset : positions) {
+            var knight = EntityType.WITHER_SKELETON.create(world);
+            if (knight == null) continue;
+            knight.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
+                    player.getZ() + offset.z(), player.getYaw(), player.getPitch());
+            knight.addCommandTag(ownerTag);
+            knight.addCommandTag("archaism:staff_summon");
+            var attack = knight.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+            if (attack != null) attack.setBaseValue(attack.getBaseValue() + bonuses.meleeDamage());
+            var health = knight.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+            if (health != null) {
+                health.setBaseValue(health.getBaseValue() + bonuses.health());
+                knight.setHealth((float) health.getValue());
+            }
+            world.spawnEntity(knight);
+            addToVexTeam(player, knight);
+        }
+        player.addCommandTag("archaism:has_staff_summons");
         world.playSound(null, player.getX(), player.getY(), player.getZ(),
                 net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
@@ -769,6 +853,16 @@ final class FabricPassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_VEXES) {
             summonVexes(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_CALAMITY_SKELETONS) {
+            summonCalamitySkeletons(player);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_ANGELIC_VEXES) {
+            summonVexes(player, 2);
             return;
         }
 

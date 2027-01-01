@@ -22,6 +22,8 @@ public final class StaffAbilityCalculator {
     public static final String SPELL_LIGHTNING_BOLT_OWNER = "arena:spell_lightning_bolt_book";
     public static final String SPELL_LIGHT_BOLT_OWNER = "arena:spell_light_bolt_book";
     public static final String SPELL_SUPERSONIC_OWNER = "arena:spell_supersonic_book";
+    public static final String CROWN_OF_CALAMITY_OWNER = "arena:crown_of_calamity_head";
+    public static final String CROWN_OF_EXPERTISE_OWNER = "arena:crown_of_expertise_head";
     public static final String SACRED_AURA_HEAD_ITEM_SOURCE_ID = "arena:aureola_helmet";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
@@ -81,6 +83,10 @@ public final class StaffAbilityCalculator {
             Kind.LIGHTNING_CHAIN, 800, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode SUPERSONIC = new Mode(21, "supersonic", "Supersonic",
             Kind.SUPERSONIC, 600, 10, "minecraft:slowness", 60, 1, TargetGroup.ALL_ENTITIES);
+    private static final Mode SUMMON_CALAMITY_KNIGHTS = new Mode(22, "summon_knight", "Summon Calamity Knights",
+            Kind.SUMMON_CALAMITY_SKELETONS, 2400, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode SUMMON_ANGELS = new Mode(23, "summon_angels", "Summon Angels",
+            Kind.SUMMON_ANGELIC_VEXES, 1600, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -115,6 +121,8 @@ public final class StaffAbilityCalculator {
         if (owners.contains(SPELL_LIGHTNING_BOLT_OWNER)) available.add(THUNDER_BOLT);
         if (owners.contains(SPELL_LIGHT_BOLT_OWNER)) available.add(THUNDER_BOLT_CHAIN);
         if (owners.contains(SPELL_SUPERSONIC_OWNER)) available.add(SUPERSONIC);
+        if (owners.contains(CROWN_OF_CALAMITY_OWNER)) available.add(SUMMON_CALAMITY_KNIGHTS);
+        if (owners.contains(CROWN_OF_EXPERTISE_OWNER)) available.add(SUMMON_ANGELS);
         return List.copyOf(available);
     }
 
@@ -133,6 +141,8 @@ public final class StaffAbilityCalculator {
         if (THUNDER_BOLT.sourceModeId() == sourceModeId) return THUNDER_BOLT;
         if (THUNDER_BOLT_CHAIN.sourceModeId() == sourceModeId) return THUNDER_BOLT_CHAIN;
         if (SUPERSONIC.sourceModeId() == sourceModeId) return SUPERSONIC;
+        if (SUMMON_CALAMITY_KNIGHTS.sourceModeId() == sourceModeId) return SUMMON_CALAMITY_KNIGHTS;
+        if (SUMMON_ANGELS.sourceModeId() == sourceModeId) return SUMMON_ANGELS;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -284,6 +294,8 @@ public final class StaffAbilityCalculator {
         INSTANT_HEALTH_AURA,
         LIGHTNING_CHAIN,
         SUPERSONIC,
+        SUMMON_CALAMITY_SKELETONS,
+        SUMMON_ANGELIC_VEXES,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES

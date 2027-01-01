@@ -656,6 +656,29 @@ public final class CoreSmokeTest {
             throw new AssertionError("Supersonic source horizontal knockback falloff changed");
         }
 
+
+        List<StaffAbilityCalculator.Mode> calamityModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.CROWN_OF_CALAMITY_OWNER));
+        List<StaffAbilityCalculator.Mode> angelModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.CROWN_OF_EXPERTISE_OWNER));
+        StaffAbilityCalculator.Mode calamityMode = calamityModes.size() == 1 ? calamityModes.get(0) : null;
+        StaffAbilityCalculator.Mode angelMode = angelModes.size() == 1 ? angelModes.get(0) : null;
+        if (calamityMode == null || calamityMode.sourceModeId() != 22
+                || !calamityMode.abilityId().equals("summon_knight")
+                || calamityMode.kind() != StaffAbilityCalculator.Kind.SUMMON_CALAMITY_SKELETONS
+                || calamityMode.baseCooldownTicks() != 2400 || calamityMode.delayTicks() != 15
+                || StaffAbilityCalculator.modeBySourceId(22) != calamityMode
+                || angelMode == null || angelMode.sourceModeId() != 23
+                || !angelMode.abilityId().equals("summon_angels")
+                || angelMode.kind() != StaffAbilityCalculator.Kind.SUMMON_ANGELIC_VEXES
+                || angelMode.baseCooldownTicks() != 1600 || angelMode.delayTicks() != 15
+                || StaffAbilityCalculator.modeBySourceId(23) != angelMode
+                || StaffSummonCalculator.summonCount(2, 0, 0) != 2
+                || StaffSummonCalculator.summonCount(2, 3, 4) != 1
+                || StaffSummonCalculator.summonCount(2, 3, 5) != 0) {
+            throw new AssertionError("Calamity/Angelic summon gates, metadata or shared capacity changed");
+        }
+
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
                 Set.of("arena:celestial_emblem_amulet", "arena:haunted_ring_ring",
                         "arena:summoner_wand_amulet", "arena:overflowing_core_charm"),
