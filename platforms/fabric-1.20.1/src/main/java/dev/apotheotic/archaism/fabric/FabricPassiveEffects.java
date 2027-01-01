@@ -120,6 +120,12 @@ final class FabricPassiveEffects {
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (amount > 0 && source.getAttacker() instanceof LivingEntity attacker
+                    && source.getSource() == attacker
+                    && attacker.getCommandTags().contains(StaffSummonCalculator.CALAMITY_KNIGHT_TAG)) {
+                entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER,
+                        StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS, 0, false, true, true));
+            }
             if (amount > 0 && !APPLYING_SPIKES.get()) {
                 if (entity instanceof ServerPlayerEntity victim
                         && !victim.getCommandTags().contains("arena:cursed_active")) {
@@ -478,7 +484,6 @@ final class FabricPassiveEffects {
             vex.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYaw(), player.getPitch());
             vex.setOwner(controller);
-            vex.setLifeTicks(StaffSummonCalculator.VEX_LIFETIME_TICKS);
             vex.addCommandTag(ownerTag);
             vex.addCommandTag(staffOwnerTag);
             vex.addCommandTag("archaism:staff_summon");
@@ -719,6 +724,7 @@ final class FabricPassiveEffects {
             knight.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYaw(), player.getPitch());
             knight.addCommandTag(ownerTag);
+            knight.addCommandTag(StaffSummonCalculator.CALAMITY_KNIGHT_TAG);
             knight.addCommandTag("archaism:staff_summon");
             var attack = knight.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
