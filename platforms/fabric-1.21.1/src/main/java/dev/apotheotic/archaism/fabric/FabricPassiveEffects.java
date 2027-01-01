@@ -174,6 +174,7 @@ final class FabricPassiveEffects {
             processPendingStaffLightning(player);
             processOwnedVexSummons(player);
             processStaffInfernalCharge(player);
+            processStaffMaskCharge(player);
             reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
@@ -493,6 +494,60 @@ final class FabricPassiveEffects {
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
         world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
+    }
+
+    /** Starts the source 60-second mask charge after its seven-tick cast delay. */
+    private static void activateStaffMaskCharge(ServerPlayerEntity player) {
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        state.setNumber(StaffMaskChargeCalculator.EXPIRY_KEY,
+                StaffMaskChargeCalculator.expiryTick(player.getWorld().getTime()));
+        player.addCommandTag(StaffMaskChargeCalculator.ACTIVE_TAG);
+        var world = player.getServerWorld();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 10,
+                0.25D, 0.2D, 0.25D, 0.02D);
+        processStaffMaskCharge(player);
+    }
+
+    /** Expires the source tag and reconciles both combat modifiers every server tick. */
+    private static void processStaffMaskCharge(ServerPlayerEntity player) {
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        boolean active = player.getCommandTags().contains(StaffMaskChargeCalculator.ACTIVE_TAG);
+        double expiresAt = state.getNumber(StaffMaskChargeCalculator.EXPIRY_KEY, 0.0D);
+        if (active && !StaffMaskChargeCalculator.isActive(player.getWorld().getTime(), expiresAt)) {
+            player.removeCommandTag(StaffMaskChargeCalculator.ACTIVE_TAG);
+            state.setNumber(StaffMaskChargeCalculator.EXPIRY_KEY, 0.0D);
+            active = false;
+        } else if (!active && expiresAt != 0.0D) {
+            state.setNumber(StaffMaskChargeCalculator.EXPIRY_KEY, 0.0D);
+        }
+        applyMaskChargeModifiers(player, active);
+    }
+
+    private static void applyMaskChargeModifiers(ServerPlayerEntity player, boolean active) {
+        applyMaskChargeModifier(player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE),
+                Identifier.of("archaism_trinkets", "mask_charge_attack_damage"),
+                StaffMaskChargeCalculator.OUTGOING_DAMAGE_BONUS,
+                EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, active);
+        applyMaskChargeModifier(player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_KNOCKBACK),
+                Identifier.of("archaism_trinkets", "mask_charge_attack_knockback"),
+                StaffMaskChargeCalculator.ATTACK_KNOCKBACK_BONUS,
+                EntityAttributeModifier.Operation.ADD_VALUE, active);
+    }
+
+    private static void applyMaskChargeModifier(EntityAttributeInstance instance, Identifier id, double amount,
+            EntityAttributeModifier.Operation operation, boolean active) {
+        if (instance == null) return;
+        if (!active) {
+            instance.removeModifier(id);
+            return;
+        }
+        if (instance.getModifier(id) == null) {
+            instance.addTemporaryModifier(new EntityAttributeModifier(id, amount, operation));
+        }
     }
 
     /** Starts the 600-tick Infernal Charge after the source seven-tick cast delay. */
@@ -959,6 +1014,10 @@ final class FabricPassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_RESIST) {
             executeStaffSelfResistance(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.MASK_CHARGE) {
+            activateStaffMaskCharge(player);
             return;
         }
         if (mode.kind() == StaffAbilityCalculator.Kind.INFERNAL_CHARGE) {

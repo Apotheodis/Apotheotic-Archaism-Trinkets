@@ -400,6 +400,59 @@ final class ForgePassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
+    /** Starts the source 60-second mask charge after its seven-tick cast delay. */
+    private static void activateStaffMaskCharge(ServerPlayer player) {
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        state.setNumber(StaffMaskChargeCalculator.EXPIRY_KEY,
+                StaffMaskChargeCalculator.expiryTick(player.level().getGameTime()));
+        player.addTag(StaffMaskChargeCalculator.ACTIVE_TAG);
+        var level = player.serverLevel();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
+                player.getX(), player.getY() + 1.0D, player.getZ(), 10,
+                0.25D, 0.2D, 0.25D, 0.02D);
+        processStaffMaskCharge(player);
+    }
+
+    /** Expires the source tag and reconciles both combat modifiers every server tick. */
+    private static void processStaffMaskCharge(ServerPlayer player) {
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        boolean active = player.getTags().contains(StaffMaskChargeCalculator.ACTIVE_TAG);
+        double expiresAt = state.getNumber(StaffMaskChargeCalculator.EXPIRY_KEY, 0.0D);
+        if (active && !StaffMaskChargeCalculator.isActive(player.level().getGameTime(), expiresAt)) {
+            player.removeTag(StaffMaskChargeCalculator.ACTIVE_TAG);
+            state.setNumber(StaffMaskChargeCalculator.EXPIRY_KEY, 0.0D);
+            active = false;
+        } else if (!active && expiresAt != 0.0D) {
+            state.setNumber(StaffMaskChargeCalculator.EXPIRY_KEY, 0.0D);
+        }
+        applyMaskChargeModifiers(player, active);
+    }
+
+    private static void applyMaskChargeModifiers(ServerPlayer player, boolean active) {
+        applyMaskChargeModifier(player.getAttribute(Attributes.ATTACK_DAMAGE),
+                UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000004"),
+                "archaism_trinkets_mask_charge_damage", StaffMaskChargeCalculator.OUTGOING_DAMAGE_BONUS,
+                AttributeModifier.Operation.MULTIPLY_TOTAL, active);
+        applyMaskChargeModifier(player.getAttribute(Attributes.ATTACK_KNOCKBACK),
+                UUID.fromString("4a1f94ce-7e67-4f17-a98b-000000000005"),
+                "archaism_trinkets_mask_charge_knockback", StaffMaskChargeCalculator.ATTACK_KNOCKBACK_BONUS,
+                AttributeModifier.Operation.ADDITION, active);
+    }
+
+    private static void applyMaskChargeModifier(AttributeInstance instance, UUID id, String name,
+            double amount, AttributeModifier.Operation operation, boolean active) {
+        if (instance == null) return;
+        AttributeModifier current = instance.getModifier(id);
+        if (!active) {
+            if (current != null) instance.removeModifier(id);
+            return;
+        }
+        if (current == null) instance.addTransientModifier(new AttributeModifier(id, name, amount, operation));
+    }
+
     /** Starts the 600-tick Infernal Charge after the source seven-tick cast delay. */
     private static void activateStaffInfernalCharge(ServerPlayer player) {
         long now = player.level().getGameTime();
@@ -873,6 +926,10 @@ final class ForgePassiveEffects {
             executeStaffSelfResistance(player);
             return;
         }
+        if (mode.kind() == StaffAbilityCalculator.Kind.MASK_CHARGE) {
+            activateStaffMaskCharge(player);
+            return;
+        }
         if (mode.kind() == StaffAbilityCalculator.Kind.INFERNAL_CHARGE) {
             activateStaffInfernalCharge(player);
             return;
@@ -1032,6 +1089,7 @@ final class ForgePassiveEffects {
         processPendingStaffLightning(player);
         processOwnedVexSummons(player);
         processStaffInfernalCharge(player);
+        processStaffMaskCharge(player);
         reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
     }

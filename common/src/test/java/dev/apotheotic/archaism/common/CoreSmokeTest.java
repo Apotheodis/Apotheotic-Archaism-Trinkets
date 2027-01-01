@@ -18,6 +18,7 @@ import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
 import dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator;
+import dev.apotheotic.archaism.common.combat.StaffMaskChargeCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
@@ -661,6 +662,34 @@ public final class CoreSmokeTest {
 
 
 
+
+        List<StaffAbilityCalculator.Mode> maskChargeModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.FALLEN_MARBLE_MASK_OWNER));
+        StaffAbilityCalculator.Mode maskChargeMode = maskChargeModes.size() == 1 ? maskChargeModes.get(0) : null;
+        Map<String, PassiveEffectCalculator.ActiveEffect> maskChargeEffects = PassiveEffectCalculator.calculate(
+                AccessoryRuntimeData.PASSIVE_RULES,
+                Set.of(StaffMaskChargeCalculator.ACTIVE_TAG), Set.of(), expression -> true);
+        PassiveEffectCalculator.ActiveEffect maskChargeStrength = maskChargeEffects.get("strength");
+        if (maskChargeMode == null
+                || maskChargeMode.sourceModeId() != 26
+                || !maskChargeMode.abilityId().equals("gigantism")
+                || maskChargeMode.kind() != StaffAbilityCalculator.Kind.MASK_CHARGE
+                || maskChargeMode.baseCooldownTicks() != StaffMaskChargeCalculator.BASE_COOLDOWN_TICKS
+                || maskChargeMode.delayTicks() != StaffMaskChargeCalculator.CAST_DELAY_TICKS
+                || StaffAbilityCalculator.modeBySourceId(26) != maskChargeMode
+                || !AccessoryRuntimeData.collectRuntimeOwnerKeys(Set.of(StaffMaskChargeCalculator.ACTIVE_TAG))
+                        .contains(StaffMaskChargeCalculator.ACTIVE_TAG)
+                || maskChargeStrength == null
+                || maskChargeStrength.amplifierLevel() != StaffMaskChargeCalculator.STRENGTH_AMPLIFIER_LEVEL
+                || maskChargeStrength.durationTicks() != StaffMaskChargeCalculator.STRENGTH_DURATION_TICKS
+                || StaffMaskChargeCalculator.expiryTick(1000L) != 2200L
+                || !StaffMaskChargeCalculator.isActive(2199L, 2200.0D)
+                || StaffMaskChargeCalculator.isActive(2200L, 2200.0D)
+                || StaffMaskChargeCalculator.isActive(1000L, Double.NaN)
+                || StaffMaskChargeCalculator.OUTGOING_DAMAGE_BONUS != 0.15D
+                || StaffMaskChargeCalculator.ATTACK_KNOCKBACK_BONUS != 0.18D) {
+            throw new AssertionError("Gigantism source gate, 60-second charge, Strength II, damage or knockback rules changed");
+        }
 
         List<StaffAbilityCalculator.Mode> infernalModes =
                 StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.INFERNAL_HEART_OWNER));
