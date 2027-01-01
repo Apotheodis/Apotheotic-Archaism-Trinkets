@@ -446,7 +446,7 @@ final class ForgePassiveEffects {
 
     private static void playStaffTeleportFailure(ServerPlayer player) {
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 

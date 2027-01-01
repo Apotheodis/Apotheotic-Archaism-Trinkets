@@ -497,7 +497,7 @@ final class FabricPassiveEffects {
         if (spawn == null) return false;
         StaffTeleportState.recordSpawn(dynamicStore(player), spawn.getX() + 0.5D, spawn.getY() + 1.0D,
                 spawn.getZ() + 0.5D, player.getSpawnPointDimension().getValue().toString(),
-                player.getCommandTags(), player::addCommandTag, player::removeCommandTag);
+                player.getCommandTags(), player::addCommandTag, player::removeScoreboardTag);
         return true;
     }
 
@@ -525,14 +525,14 @@ final class FabricPassiveEffects {
                 destination.y() - player.getY(), destination.z() - player.getZ());
         if (!target.isSpaceEmpty(player, box)) { playStaffTeleportFailure(player); return; }
         player.teleport(target, destination.x(), destination.y(), destination.z(), player.getYaw(), player.getPitch());
-        if (spawnPoint) StaffTeleportState.clearSpawn(store, player.getCommandTags(), player::removeCommandTag);
-        else StaffTeleportState.clearDeath(store, player.getCommandTags(), player::removeCommandTag);
+        if (spawnPoint) StaffTeleportState.clearSpawn(store, player.getCommandTags(), player::removeScoreboardTag);
+        else StaffTeleportState.clearDeath(store, player.getCommandTags(), player::removeScoreboardTag);
         StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUuid(), target.getTime() + 20L);
     }
 
     private static void playStaffTeleportFailure(ServerPlayerEntity player) {
         player.getServerWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-                net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BASS,
+                net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(),
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
