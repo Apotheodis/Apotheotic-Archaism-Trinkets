@@ -16,7 +16,9 @@ final class HydraFireballEntity extends LargeFireball {
     HydraFireballEntity(ServerLevel level, LivingEntity owner, Vec3 direction) {
         super(level, owner, 0.0D, 0.0D, 0.0D, HydraFireballCalculator.EXPLOSION_POWER);
         setDeltaMovement(direction.scale(HydraFireballCalculator.PROJECTILE_SPEED));
-        Vec3 origin = owner.getEyePosition();
+        Vec3 look = direction.normalize();
+        Vec3 origin = owner.getEyePosition().add(
+                look.scale(HydraFireballCalculator.FORWARD_OFFSET));
         setPos(origin.x, origin.y, origin.z);
     }
 
