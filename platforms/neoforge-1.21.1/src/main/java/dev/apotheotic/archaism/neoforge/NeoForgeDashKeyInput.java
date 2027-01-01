@@ -18,5 +18,12 @@ public final class NeoForgeDashKeyInput {
                 PacketDistributor.sendToServer(new NeoForgeDashPayload());
             }
         }
+        Minecraft minecraft = Minecraft.getInstance();
+        while (minecraft.options.keyJump.consumeClick()) {
+            if (minecraft.player != null && minecraft.getConnection() != null
+                    && !minecraft.player.onGround() && minecraft.player.getDeltaMovement().y < -0.08D) {
+                PacketDistributor.sendToServer(new NeoForgeExtraJumpPayload());
+            }
+        }
     }
 }
