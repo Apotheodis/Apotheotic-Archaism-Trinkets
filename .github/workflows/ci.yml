@@ -56,6 +56,8 @@ jobs:
         run: python tools/validate_summon_entity_profiles.py
       - name: Validate Archaic Arnold death-mark source script
         run: python tools/validate_death_mark_source.py
+      - name: Validate kill XP source rules
+        run: python tools/validate_kill_experience_source.py
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
