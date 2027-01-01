@@ -613,7 +613,7 @@ final class NeoForgePassiveEffects {
                 summon = new ArchaismParchedSkeleton(level);
                 summon.addTag("archaism:parched_summon");
                 var parchedMovement = summon.getAttribute(Attributes.MOVEMENT_SPEED);
-                if (parchedMovement != null) parchedMovement.setBaseValue(0.26D);
+                if (parchedMovement != null) parchedMovement.setBaseValue(StaffSkeletonSummonCalculator.PARCHED_MOVEMENT_SPEED);
             } else {
                 summon = type.create(level);
             }
