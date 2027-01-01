@@ -721,6 +721,10 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 45) != 104.0D) {
             throw new AssertionError("Source summon base health or life-bonus scaling changed");
         }
+        if (!StaffSummonCalculator.CALAMITY_KNIGHT_TAG.equals("archaism:calamity_knight")
+                || StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS != 280) {
+            throw new AssertionError("Calamity source melee marker or 14-second Wither duration changed");
+        }
         if (StaffSummonCalculator.sourceSummonAttackDamage("arena:vex") != 3.0D
                 || StaffSummonCalculator.sourceSummonAttackDamage("arena:arcane_vex") != 2.0D
                 || StaffSummonCalculator.sourceSummonAttackDamage("arena:angelic_vex") != 5.0D
