@@ -17,7 +17,7 @@ One loader-independent gameplay core backs four isolated platform builds. Curios
 
 - **Dash:** dedicated `Dash` key mapping, unbound by default on all four loader targets. Assign it under Options → Controls → Key Binds → Apotheotic Archaism Trinkets.
 - Dash requests are validated and executed by the logical server. Equipped dash accessories, falling state, curse state, available uses, impulse and per-tick request throttling are server-controlled.
-- **Extra jumps:** use an independent charge sequence in the common movement calculator. The loader-side ordinary-jump input adapter is still pending.
+- **Extra jumps:** use the ordinary Jump key while airborne and falling. Each loader sends an empty request; the logical server validates the player, equipped jump accessories, curse state, charge count and per-tick throttle before applying the source-derived impulse. Jump charges reset on landing and remain independent from Dash charges.
 
 ## Source-derived coverage
 
