@@ -113,7 +113,7 @@ final class NeoForgePassiveEffects {
         int nextDamage = stack.getDamageValue() + 3;
         if (nextDamage >= stack.getMaxDamage()) {
             player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            player.broadcastBreakEvent(EquipmentSlot.MAINHAND);
+            player.onEquippedItemBroken(stack.getItem(), EquipmentSlot.MAINHAND);
         } else {
             stack.setDamageValue(nextDamage);
         }
@@ -149,6 +149,7 @@ final class NeoForgePassiveEffects {
         if (effectId == null || parameters.durationTicks() <= 0) return;
         MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(effectId);
         if (effect == null) return;
+        Holder<MobEffect> effectHolder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
 
         AABB searchBox = player.getBoundingBox().inflate(7.0D);
         for (LivingEntity target : player.serverLevel().getEntitiesOfClass(
@@ -162,7 +163,7 @@ final class NeoForgePassiveEffects {
                             || target instanceof IronGolem;
             if (!eligible) continue;
             target.addEffect(new MobEffectInstance(
-                    effect, parameters.durationTicks(), parameters.amplifier(), false, true, true));
+                    effectHolder, parameters.durationTicks(), parameters.amplifier(), false, true, true));
         }
     }
 
