@@ -26,6 +26,12 @@ public final class ArchaismTrinketsFabricClient implements ClientModInitializer 
                     ClientPlayNetworking.send(new DashPayload());
                 }
             }
+            while (client.options.jumpKey.wasPressed()) {
+                if (client.player != null && client.getNetworkHandler() != null
+                        && !client.player.isOnGround() && client.player.getVelocity().y < -0.08D) {
+                    ClientPlayNetworking.send(new ExtraJumpPayload());
+                }
+            }
         });
     }
 }
