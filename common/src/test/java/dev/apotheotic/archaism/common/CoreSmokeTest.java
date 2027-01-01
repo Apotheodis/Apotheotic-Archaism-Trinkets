@@ -870,6 +870,12 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.sourceSummonMovementSpeed("arena:calamity_wither_skeleton") != 0.19D) {
             throw new AssertionError("Source Vex/Calamity movement-speed profiles changed");
         }
+        if (StaffSummonCalculator.sourceSummonIncomingDamageMultiplier("arena:vex") != 1.0D
+                || StaffSummonCalculator.sourceSummonIncomingDamageMultiplier("arena:angelic_vex") != 1.0D
+                || StaffSummonCalculator.sourceSummonIncomingDamageMultiplier("arena:arcane_vex") != 0.7D
+                || StaffSummonCalculator.sourceSummonIncomingDamageMultiplier("arena:calamity_wither_skeleton") != 0.4D) {
+            throw new AssertionError("Source summon incoming-damage multipliers changed");
+        }
         if (!StaffSummonCalculator.CALAMITY_KNIGHT_TAG.equals("archaism:calamity_knight")
                 || StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS != 280) {
             throw new AssertionError("Calamity source melee marker or 14-second Wither duration changed");
