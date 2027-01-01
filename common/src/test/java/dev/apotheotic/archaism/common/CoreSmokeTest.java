@@ -16,6 +16,7 @@ import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffPiglinSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSkeletonSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
 import dev.apotheotic.archaism.common.combat.StaffInfernalChargeCalculator;
@@ -730,6 +731,28 @@ public final class CoreSmokeTest {
                 || !StaffSummonCalculator.shouldStopOwnerFollow(15.99D)
                 || StaffSummonCalculator.shouldStopOwnerFollow(16.01D)) {
             throw new AssertionError("Summon owner-follow start/stop thresholds or speed changed");
+        }
+        if (StaffPiglinSummonCalculator.resolveSpawnStyle(true)
+                        != StaffPiglinSummonCalculator.CombatStyle.RANGED
+                || StaffPiglinSummonCalculator.resolveSpawnStyle(false)
+                        != StaffPiglinSummonCalculator.CombatStyle.MELEE
+                || StaffPiglinSummonCalculator.BASE_MOVEMENT_SPEED != 0.35D
+                || StaffPiglinSummonCalculator.meleeDamage(0) != 5
+                || StaffPiglinSummonCalculator.meleeDamage(5) != 10
+                || StaffPiglinSummonCalculator.meleeDamage(10) != 15
+                || StaffPiglinSummonCalculator.meleeDamage(20) != 15
+                || StaffPiglinSummonCalculator.rangedSpeedMultiplier(0) != 1.0D
+                || StaffPiglinSummonCalculator.rangedSpeedMultiplier(1) != 1.05D
+                || StaffPiglinSummonCalculator.rangedSpeedMultiplier(10) != 1.5D
+                || StaffPiglinSummonCalculator.rangedSpeedMultiplier(99) != 1.5D
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(0) != 4
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(3) != 5
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(5) != 6
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(8) != 7
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(10) != 8
+                || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton_piglin", 2) != 30.0D
+                || StaffSummonCalculator.sourceSummonAttackDamage("arena:skeleton_piglin") != 5.0D) {
+            throw new AssertionError("Source Nether Piglin combat profile, ranged scaling or base stats changed");
         }
         if (!StaffSummonCalculator.STRAY_SUMMON_TAG.equals("archaism:stray_summon")
                 || !StaffSummonCalculator.strayMeleeBonusTag(0).equals("archaism:stray_summon_attack_0")
