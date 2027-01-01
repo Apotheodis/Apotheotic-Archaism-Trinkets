@@ -27,6 +27,25 @@ public final class KillExperienceCalculator {
             Map.entry("arena:pure_marble_emerald_earring_earringdown", 1.2D)
     );
 
+    private static final Set<String> SPECIAL_ENTITY_TYPES = Set.of(
+            "minecraft:elder_guardian", "minecraft:evoker", "minecraft:guardian", "minecraft:enderman");
+    private static final Set<String> BRUTE_ENTITY_TYPES = Set.of(
+            "minecraft:piglin_brute", "minecraft:ravager");
+    private static final Set<String> BOSS_ENTITY_TYPES = Set.of(
+            "minecraft:wither", "minecraft:ender_dragon", "minecraft:warden");
+
+    public static boolean isSpecialEntityType(String entityTypeId) {
+        return SPECIAL_ENTITY_TYPES.contains(entityTypeId);
+    }
+
+    public static boolean isBruteEntityType(String entityTypeId) {
+        return BRUTE_ENTITY_TYPES.contains(entityTypeId);
+    }
+
+    public static boolean isBossEntityType(String entityTypeId) {
+        return BOSS_ENTITY_TYPES.contains(entityTypeId);
+    }
+
     private KillExperienceCalculator() {}
 
     /**
