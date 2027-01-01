@@ -384,6 +384,7 @@ public final class CoreSmokeTest {
                 || StaffAbilityCalculator.calculateWindKnockbackStrength(9.0D) != 1.0D) {
             throw new AssertionError("Evoker Mask mode gating, source IDs, cooldowns, or timings changed");
         }
+        staffState.setInt(StaffAbilityCalculator.MODE_PROPERTY, 0);
         StaffAbilityCalculator.UseResult windCast = StaffAbilityCalculator.resolveUse(
                 evokerMaskOwners, "arena:marble_staff", "arena:marble_staff", false, 2000L, staffState);
         if (windCast.action() != StaffAbilityCalculator.UseAction.ACTIVATED
