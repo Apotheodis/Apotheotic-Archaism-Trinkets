@@ -327,8 +327,13 @@ final class NeoForgePassiveEffects {
                 if (target == null || !target.isAlive()) vex.setTarget(null);
                 else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget(target);
             } else if (summon instanceof Mob mob) {
-                if (target == null || !target.isAlive()) mob.setTarget(null);
-                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(target);
+                LivingEntity assignedTarget = target;
+                if (mob.getTags().contains("archaism:piglin_ranged") && assignedTarget != null
+                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.distanceToSqr(assignedTarget))) {
+                    assignedTarget = null;
+                }
+                if (assignedTarget == null || !assignedTarget.isAlive()) mob.setTarget(null);
+                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(assignedTarget);
                 updateOwnedSummonFollow(player, mob);
             }
         }
