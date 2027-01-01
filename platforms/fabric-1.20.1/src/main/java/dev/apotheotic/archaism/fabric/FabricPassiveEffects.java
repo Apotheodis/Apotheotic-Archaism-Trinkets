@@ -453,8 +453,13 @@ final class FabricPassiveEffects {
                 if (target == null || !target.isAlive()) vex.setTarget(null);
                 else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget(target);
             } else if (summon instanceof net.minecraft.entity.mob.MobEntity mob) {
-                if (target == null || !target.isAlive()) mob.setTarget(null);
-                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(target);
+                LivingEntity assignedTarget = target;
+                if (mob.getCommandTags().contains("archaism:piglin_ranged") && assignedTarget != null
+                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.squaredDistanceTo(assignedTarget))) {
+                    assignedTarget = null;
+                }
+                if (assignedTarget == null || !assignedTarget.isAlive()) mob.setTarget(null);
+                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(assignedTarget);
                 updateOwnedSummonFollow(player, mob);
             }
         }
