@@ -79,6 +79,36 @@ def main() -> int:
             raise AssertionError(
                 f"{identifier}: base health {base_health!r}, expected {expected['health']}"
             )
+
+        expected_movement = {
+            "arena:vex": 1.0,
+            "arena:arcane_vex": 0.5,
+            "arena:angelic_vex": 1.35,
+            "arena:calamity_wither_skeleton": 0.19,
+        }.get(identifier)
+        if expected_movement is not None:
+            actual_movement = components.get("minecraft:movement", {}).get("value")
+            if actual_movement != expected_movement:
+                raise AssertionError(
+                    f"{identifier}: movement speed {actual_movement!r}, expected {expected_movement}"
+                )
+
+        expected_damage_multiplier = {
+            "arena:arcane_vex": 0.7,
+            "arena:calamity_wither_skeleton": 0.4,
+        }.get(identifier)
+        if expected_damage_multiplier is not None:
+            triggers = components.get("minecraft:damage_sensor", {}).get("triggers", [])
+            actual_multiplier = next(
+                (trigger.get("damage_multiplier") for trigger in triggers
+                 if trigger.get("cause") == "all"),
+                None,
+            )
+            if actual_multiplier != expected_damage_multiplier:
+                raise AssertionError(
+                    f"{identifier}: incoming damage multiplier {actual_multiplier!r}, "
+                    f"expected {expected_damage_multiplier}"
+                )
         attack = components.get("minecraft:attack")
         if attack != expected["attack"]:
             raise AssertionError(
