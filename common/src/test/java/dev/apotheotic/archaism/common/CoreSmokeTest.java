@@ -512,6 +512,30 @@ public final class CoreSmokeTest {
             throw new AssertionError("Lifesteal health clamp or source Evocation Fang ray origin changed");
         }
 
+        List<StaffAbilityCalculator.Mode> sacredAuraWithoutHelmet =
+                StaffAbilityCalculator.availableModes(Set.of());
+        List<StaffAbilityCalculator.Mode> sacredAuraWithHelmet =
+                StaffAbilityCalculator.availableModes(Set.of(),
+                        StaffAbilityCalculator.SACRED_AURA_HEAD_ITEM_SOURCE_ID);
+        TaggedSourceDynamicPropertyStore sacredAuraState = new TaggedSourceDynamicPropertyStore(
+                () -> Set.copyOf(staffTags), staffTags::add, staffTags::remove);
+        StaffAbilityCalculator.UseResult sacredAuraActivation = StaffAbilityCalculator.resolveUse(
+                Set.of(), StaffAbilityCalculator.SACRED_AURA_HEAD_ITEM_SOURCE_ID,
+                "arena:witch_staff", "arena:witch_staff", false, 200L, sacredAuraState);
+        if (!sacredAuraWithoutHelmet.isEmpty()
+                || sacredAuraWithHelmet.size() != 1
+                || sacredAuraWithHelmet.get(0).sourceModeId() != 18
+                || !sacredAuraWithHelmet.get(0).abilityId().equals("instanthealth")
+                || sacredAuraWithHelmet.get(0).kind() != StaffAbilityCalculator.Kind.INSTANT_HEALTH_AURA
+                || sacredAuraWithHelmet.get(0).baseCooldownTicks() != 600
+                || sacredAuraWithHelmet.get(0).delayTicks() != 16
+                || StaffAbilityCalculator.modeBySourceId(18) != sacredAuraWithHelmet.get(0)
+                || sacredAuraActivation.action() != StaffAbilityCalculator.UseAction.ACTIVATED
+                || sacredAuraActivation.mode().sourceModeId() != 18
+                || sacredAuraActivation.cooldownUntilTick() != 800L) {
+            throw new AssertionError("Sacred Aura must require the exact native HEAD item and retain its 600-tick cooldown/16-tick cast delay");
+        }
+
         StaffSummonCalculator.Bonuses summonBonuses = StaffSummonCalculator.calculateBonuses(
                 Set.of("arena:celestial_emblem_amulet", "arena:haunted_ring_ring",
                         "arena:summoner_wand_amulet", "arena:overflowing_core_charm"),

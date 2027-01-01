@@ -176,9 +176,13 @@ final class FabricPassiveEffects {
         String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
         String mainHandSourceId = AccessoryEffectService.resolveSourceIdentifier(
                 AccessoryRuntimeData.ACCESSORIES, mainHandId);
+        String headItemId = Registries.ITEM.getId(
+                player.getEquippedStack(EquipmentSlot.HEAD).getItem()).toString();
+        String headItemSourceId = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, headItemId);
         long tick = player.getWorld().getTime();
         StaffAbilityCalculator.UseResult result = StaffAbilityCalculator.resolveUse(
-                activeOwnerKeys(player), usedSourceId, mainHandSourceId,
+                activeOwnerKeys(player), headItemSourceId, usedSourceId, mainHandSourceId,
                 player.isSneaking(), tick, dynamicStore(player));
         switch (result.action()) {
             case MODE_CHANGED -> player.sendMessage(Text.literal(result.mode().displayName()), true);
@@ -546,6 +550,28 @@ final class FabricPassiveEffects {
                 || (target instanceof net.minecraft.entity.passive.AbstractHorseEntity horse && horse.isTame());
     }
 
+    /** Mode 18: grants Regeneration to the aura and adds source magic damage to undead. */
+    private static void executeStaffSacredAura(ServerPlayerEntity player) {
+        var world = player.getServerWorld();
+        List<LivingEntity> targets = staffAuraTargets(player);
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                player.getX(), player.getY() + 0.1D, player.getZ(), 14, 0.45D, 0.25D, 0.45D, 0.025D);
+        for (LivingEntity target : targets) {
+            target.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION,
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_DURATION_TICKS,
+                    dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_REGENERATION_AMPLIFIER));
+            if (target.getGroup() == net.minecraft.entity.EntityGroup.UNDEAD) {
+                target.damage(player.getDamageSources().magic(),
+                        dev.apotheotic.archaism.common.combat.StaffAuraCalculator.SACRED_AURA_UNDEAD_DAMAGE);
+                world.spawnParticles(net.minecraft.particle.ParticleTypes.CRIT,
+                        target.getX(), target.getY() + 1.0D, target.getZ(), 5, 0.15D, 0.25D, 0.15D, 0.02D);
+            }
+        }
+    }
+
     private static void executeStaffLifesteal(ServerPlayerEntity player) {
         var world = player.getServerWorld();
         List<LivingEntity> targets = staffAuraTargets(player);
@@ -624,6 +650,10 @@ final class FabricPassiveEffects {
             return;
         }
 
+        if (mode.kind() == StaffAbilityCalculator.Kind.INSTANT_HEALTH_AURA) {
+            executeStaffSacredAura(player);
+            return;
+        }
         if (mode.kind() == StaffAbilityCalculator.Kind.LIFESTEAL) {
             executeStaffLifesteal(player);
             return;

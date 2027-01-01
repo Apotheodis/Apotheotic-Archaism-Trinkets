@@ -19,6 +19,7 @@ public final class StaffAbilityCalculator {
     public static final String SPELL_DEAD_TELEPORT_OWNER = "arena:spell_dead_teleport_book";
     public static final String SPELL_LIFESTEAL_OWNER = "arena:spell_area_lifesteal_book";
     public static final String SPELL_EVOCATION_OWNER = "arena:spell_evocation_book";
+    public static final String SACRED_AURA_HEAD_ITEM_SOURCE_ID = "arena:aureola_helmet";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
     public static final String MODE_PROPERTY = "arena:witch_staff_mode";
@@ -69,6 +70,8 @@ public final class StaffAbilityCalculator {
             Kind.LIFESTEAL, 1600, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode SPELL_EVOCATION = new Mode(17, "evocation", "Evocation Fangs (Area)",
             Kind.AREA_FANGS, 300, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode SACRED_AURA = new Mode(18, "instanthealth", "Sacred Aura",
+            Kind.INSTANT_HEALTH_AURA, 600, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -77,6 +80,11 @@ public final class StaffAbilityCalculator {
     }
 
     public static List<Mode> availableModes(Set<String> activeOwnerKeys) {
+        return availableModes(activeOwnerKeys, null);
+    }
+
+    /** Adds source modes gated by an exact native head-slot item independently of accessory slots. */
+    public static List<Mode> availableModes(Set<String> activeOwnerKeys, String equippedHeadItemSourceId) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         List<Mode> available = new java.util.ArrayList<>();
         if (owners.contains(WITCH_MASK_OWNER)) available.addAll(WITCH_MASK_MODES);
@@ -94,6 +102,7 @@ public final class StaffAbilityCalculator {
         }
         if (owners.contains(SPELL_LIFESTEAL_OWNER)) available.add(SPELL_LIFESTEAL);
         if (owners.contains(SPELL_EVOCATION_OWNER)) available.add(SPELL_EVOCATION);
+        if (SACRED_AURA_HEAD_ITEM_SOURCE_ID.equals(equippedHeadItemSourceId)) available.add(SACRED_AURA);
         return List.copyOf(available);
     }
 
@@ -108,6 +117,7 @@ public final class StaffAbilityCalculator {
         if (SPELL_SPAWN_TELEPORT.sourceModeId() == sourceModeId) return SPELL_SPAWN_TELEPORT;
         if (SPELL_LIFESTEAL.sourceModeId() == sourceModeId) return SPELL_LIFESTEAL;
         if (SPELL_EVOCATION.sourceModeId() == sourceModeId) return SPELL_EVOCATION;
+        if (SACRED_AURA.sourceModeId() == sourceModeId) return SACRED_AURA;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -127,11 +137,24 @@ public final class StaffAbilityCalculator {
             long currentTick,
             SourceDynamicPropertyStore state
     ) {
+        return resolveUse(activeOwnerKeys, null, usedItemSourceId, mainHandSourceId,
+                sneaking, currentTick, state);
+    }
+
+    public static UseResult resolveUse(
+            Set<String> activeOwnerKeys,
+            String equippedHeadItemSourceId,
+            String usedItemSourceId,
+            String mainHandSourceId,
+            boolean sneaking,
+            long currentTick,
+            SourceDynamicPropertyStore state
+    ) {
         if (!isStaffItem(usedItemSourceId)) {
             return new UseResult(UseAction.IGNORED, null, -1, 0L, 0L);
         }
 
-        List<Mode> modes = availableModes(activeOwnerKeys);
+        List<Mode> modes = availableModes(activeOwnerKeys, equippedHeadItemSourceId);
         if (modes.isEmpty()) {
             return new UseResult(UseAction.NO_AVAILABLE_MODE, null, -1, 0L, 0L);
         }
@@ -244,6 +267,7 @@ public final class StaffAbilityCalculator {
         TELEPORT_SPAWN,
         LIFESTEAL,
         AREA_FANGS,
+        INSTANT_HEALTH_AURA,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES

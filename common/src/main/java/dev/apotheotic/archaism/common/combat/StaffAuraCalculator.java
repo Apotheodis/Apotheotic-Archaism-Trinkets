@@ -7,6 +7,9 @@ public final class StaffAuraCalculator {
     public static final double MAXIMUM_AURA_DISTANCE_SQUARED =
             MAXIMUM_AURA_DISTANCE * MAXIMUM_AURA_DISTANCE;
     public static final float LIFESTEAL_DAMAGE = 2.0F;
+    public static final int SACRED_AURA_REGENERATION_DURATION_TICKS = 60;
+    public static final int SACRED_AURA_REGENERATION_AMPLIFIER = 2;
+    public static final float SACRED_AURA_UNDEAD_DAMAGE = 6.0F;
 
     private StaffAuraCalculator() {}
 
