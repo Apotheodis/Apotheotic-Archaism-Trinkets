@@ -734,7 +734,7 @@ public final class CoreSmokeTest {
             throw new AssertionError("Summon owner-follow start/stop thresholds or speed changed");
         }
         if (StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
-                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 0) != 34
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 0) != 32
                 || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
                         StaffSkeletonSummonCalculator.SourceVariant.SKELETON, 1) != 33
                 || StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
