@@ -7,6 +7,8 @@ import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -43,6 +45,9 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.entity.SpawnGroup;
+import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.text.Text;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -79,6 +84,7 @@ final class FabricPassiveEffects {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!world.isClient && player instanceof ServerPlayerEntity serverPlayer) {
                 performConsciousStar(serverPlayer);
+                performStaffUse(serverPlayer, player.getStackInHand(hand));
             }
             return TypedActionResult.pass(player.getStackInHand(hand));
         });
@@ -131,11 +137,98 @@ final class FabricPassiveEffects {
                 if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
             }
             updatePersistentTimers(player, tick);
+            processPendingStaffCasts(player);
             reconcilePassiveEffects(player);
             if (Math.floorMod(tick, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
         }
     }
 
+
+    /** Resolves staff use and mode selection on the logical server. */
+    private static void performStaffUse(ServerPlayerEntity player, ItemStack usedStack) {
+        if (player.isRemoved() || !player.isAlive() || usedStack.isEmpty()) return;
+        String usedItemId = Registries.ITEM.getId(usedStack.getItem()).toString();
+        String usedSourceId = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, usedItemId);
+        if (!StaffAbilityCalculator.isStaffItem(usedSourceId)) return;
+
+        String mainHandId = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
+        String mainHandSourceId = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, mainHandId);
+        long tick = player.getWorld().getTime();
+        StaffAbilityCalculator.UseResult result = StaffAbilityCalculator.resolveUse(
+                activeOwnerKeys(player), usedSourceId, mainHandSourceId,
+                player.isSneaking(), tick, dynamicStore(player));
+        switch (result.action()) {
+            case MODE_CHANGED -> player.sendMessage(Text.literal(result.mode().displayName()), true);
+            case ON_COOLDOWN -> player.sendMessage(Text.literal(
+                    "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
+            case ACTIVATED -> {
+                StaffAbilityScheduler.schedule(player.getUuid(),
+                        tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                damageStaffMainHand(player);
+            }
+            default -> { }
+        }
+    }
+
+    private static void damageStaffMainHand(ServerPlayerEntity player) {
+        ItemStack stack = player.getMainHandStack();
+        if (stack.isEmpty() || !stack.isDamageable()) return;
+        int nextDamage = stack.getDamage() + 3;
+        if (nextDamage >= stack.getMaxDamage()) {
+            player.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            player.sendToolBreakStatus(Hand.MAIN_HAND);
+        } else {
+            stack.setDamage(nextDamage);
+        }
+    }
+
+    private static void processPendingStaffCasts(ServerPlayerEntity player) {
+        long tick = player.getWorld().getTime();
+        for (StaffAbilityScheduler.PendingCast pending
+                : StaffAbilityScheduler.drainDue(player.getUuid(), tick)) {
+            StaffAbilityCalculator.Mode mode = StaffAbilityCalculator.modeBySourceId(pending.sourceModeId());
+            if (mode != null) executeStaffMode(player, mode);
+        }
+    }
+
+    private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
+            player.addStatusEffect(new StatusEffectInstance(StatusEffects.INSTANT_HEALTH, 1, 1));
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.DASH) {
+            Vec3d direction = player.getRotationVec(1.0F);
+            double strength = StaffAbilityCalculator.calculateDashStrength(activeOwnerKeys(player));
+            player.addVelocity(direction.x * strength, 0.5D, direction.z * strength);
+            player.velocityModified = true;
+            return;
+        }
+
+        StaffAbilityCalculator.EffectParameters parameters =
+                StaffAbilityCalculator.calculateEffectParameters(mode, activeOwnerKeys(player));
+        Identifier effectId = Identifier.tryParse(parameters.effectId());
+        if (effectId == null) return;
+        StatusEffect effect = Registries.STATUS_EFFECT.get(effectId);
+        if (effect == null || parameters.durationTicks() <= 0) return;
+
+        Box searchBox = player.getBoundingBox().expand(7.0D);
+        for (LivingEntity target : player.getWorld().getEntitiesByClass(
+                LivingEntity.class, searchBox, entity -> entity != player
+                        && entity.squaredDistanceTo(player) >= 1.0D
+                        && entity.squaredDistanceTo(player) <= 49.0D)) {
+            boolean eligible = mode.targetGroup() == StaffAbilityCalculator.TargetGroup.MONSTERS
+                    ? target.getType().getSpawnGroup() == SpawnGroup.MONSTER
+                    : target instanceof ServerPlayerEntity
+                            || target instanceof TameableEntity tameable && tameable.isTamed()
+                            || target instanceof IronGolemEntity;
+            if (!eligible) continue;
+            target.addStatusEffect(new StatusEffectInstance(
+                    effect, parameters.durationTicks(), parameters.amplifier(), false, true, true));
+        }
+    }
 
     /** Validates and executes a dash entirely on the logical server. */
     private static void performDash(ServerPlayerEntity player) {
