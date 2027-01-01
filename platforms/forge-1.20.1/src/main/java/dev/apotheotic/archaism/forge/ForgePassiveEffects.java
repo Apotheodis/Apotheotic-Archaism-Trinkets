@@ -1497,10 +1497,9 @@ final class ForgePassiveEffects {
         if (attacker.getTags().contains("arena:cursed_active")) return;
         Set<String> owners = activeOwnerKeys(attacker);
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(killedEntity.getType()).toString();
-        boolean boss = Set.of("minecraft:wither", "minecraft:ender_dragon", "minecraft:warden").contains(entityId);
-        boolean brute = Set.of("minecraft:piglin_brute", "minecraft:ravager").contains(entityId);
-        boolean special = Set.of("minecraft:elder_guardian", "minecraft:evocation_illager",
-                "minecraft:guardian", "minecraft:enderman").contains(entityId);
+        boolean boss = KillExperienceCalculator.isBossEntityType(entityId);
+        boolean brute = KillExperienceCalculator.isBruteEntityType(entityId);
+        boolean special = KillExperienceCalculator.isSpecialEntityType(entityId);
         boolean normalMob = killedEntity.getType().getCategory() == MobCategory.MONSTER;
         boolean passive = killedEntity instanceof Mob && !normalMob;
         boolean baby = killedEntity.isBaby();
