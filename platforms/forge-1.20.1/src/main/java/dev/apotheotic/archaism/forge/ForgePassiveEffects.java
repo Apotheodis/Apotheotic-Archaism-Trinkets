@@ -339,9 +339,10 @@ final class ForgePassiveEffects {
     /** Fires the source-delayed staff projectile using the native small-fireball behavior. */
     private static void spawnStaffFireball(ServerPlayer player) {
         var level = player.serverLevel();
-        Vec3 direction = player.getLookAngle().scale(2.0D);
+        Vec3 direction = player.getLookAngle();
         var fireball = new net.minecraft.world.entity.projectile.SmallFireball(
                 level, player, direction.x, direction.y, direction.z);
+        fireball.setDeltaMovement(direction.scale(2.0D));
         fireball.setPos(player.getX(), player.getY() + player.getBbHeight() * 0.85D, player.getZ());
         level.addFreshEntity(fireball);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
