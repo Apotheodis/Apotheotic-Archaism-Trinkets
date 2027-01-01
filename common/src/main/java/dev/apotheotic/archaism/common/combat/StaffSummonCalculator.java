@@ -52,6 +52,43 @@ public final class StaffSummonCalculator {
         return new Bonuses(count, Math.min(melee, 10), Math.min(ranged, 10), Math.min(life, 40));
     }
 
+    /**
+     * Source-defined maximum health for the supported summoned entity profiles.
+     * Bedrock's arena:health+N component groups add 2 HP per life-bonus level;
+     * Angelic Vex groups additionally add 2 HP beyond that shared increment.
+     *
+     * The caller supplies the source identifier rather than relying on the
+     * vanilla fallback entity's attributes, which intentionally differ.
+     */
+    public static double sourceSummonMaxHealth(String sourceEntityId, int lifeBonus) {
+        double baseHealth = switch (sourceEntityId) {
+            case "arena:skeleton" -> 24.0D;
+            case "arena:parched" -> 20.0D;
+            case "arena:stray" -> 24.0D;
+            case "arena:skeleton_piglin" -> 26.0D;
+            case "arena:vex", "arena:arcane_vex" -> 14.0D;
+            case "arena:angelic_vex" -> 12.0D;
+            case "arena:calamity_wither_skeleton" -> 24.0D;
+            default -> throw new IllegalArgumentException("Unknown Archaism summon source ID: " + sourceEntityId);
+        };
+        int eventLevel = Math.min(40, Math.max(0, lifeBonus));
+        // The source only defines even-numbered health+ events from +2 through +40.
+        if (eventLevel < 2 || (eventLevel & 1) != 0) return baseHealth;
+        double angelicOffset = "arena:angelic_vex".equals(sourceEntityId) ? 2.0D : 0.0D;
+        return baseHealth + (eventLevel * 2.0D) + angelicOffset;
+    }
+
+    /** Base melee damage declared by the Bedrock entity definition. */
+    public static double sourceSummonAttackDamage(String sourceEntityId) {
+        return switch (sourceEntityId) {
+            case "arena:vex" -> 3.0D;
+            case "arena:arcane_vex" -> 2.0D;
+            case "arena:angelic_vex" -> 5.0D;
+            case "arena:calamity_wither_skeleton" -> 1.0D;
+            default -> throw new IllegalArgumentException("No source melee attack profile for: " + sourceEntityId);
+        };
+    }
+
     public static int availableSlots(int baseMaximum, int summonBonus, int currentSummons) {
         int maximum = Math.max(0, baseMaximum + summonBonus);
         return Math.max(0, maximum - Math.max(0, currentSummons));
