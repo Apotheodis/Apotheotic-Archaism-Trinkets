@@ -53,6 +53,8 @@ public final class StaffAbilityCalculator {
             Kind.LINE_FANGS, 340, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode EVOKER_WIND_KNOCKBACK = new Mode(11, "wind_knockback", "Wind Knockback",
             Kind.WIND_KNOCKBACK, 400, 16, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode EVOKER_FIREBALL = new Mode(12, "fireball", "Fireball",
+            Kind.FIREBALL, 400, 10, null, 0, 0, TargetGroup.ALL_ENTITIES);
 
     private StaffAbilityCalculator() {}
 
@@ -69,6 +71,7 @@ public final class StaffAbilityCalculator {
             available.add(EVOKER_CIRCLE_FANGS);
             available.add(EVOKER_LINE_FANGS);
             available.add(EVOKER_WIND_KNOCKBACK);
+            available.add(EVOKER_FIREBALL);
         }
         return List.copyOf(available);
     }
@@ -78,6 +81,7 @@ public final class StaffAbilityCalculator {
         if (EVOKER_CIRCLE_FANGS.sourceModeId() == sourceModeId) return EVOKER_CIRCLE_FANGS;
         if (EVOKER_LINE_FANGS.sourceModeId() == sourceModeId) return EVOKER_LINE_FANGS;
         if (EVOKER_WIND_KNOCKBACK.sourceModeId() == sourceModeId) return EVOKER_WIND_KNOCKBACK;
+        if (EVOKER_FIREBALL.sourceModeId() == sourceModeId) return EVOKER_FIREBALL;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -208,6 +212,7 @@ public final class StaffAbilityCalculator {
         NEGATIVE_AURA,
         DASH,
         WIND_KNOCKBACK,
+        FIREBALL,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES
