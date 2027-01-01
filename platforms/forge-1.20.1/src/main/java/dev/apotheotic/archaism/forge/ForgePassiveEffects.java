@@ -7,6 +7,8 @@ import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -26,6 +28,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.AbstractVillager;
@@ -34,6 +37,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.InteractionHand;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.network.chat.Component;
@@ -74,6 +79,93 @@ final class ForgePassiveEffects {
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) return;
         performConsciousStar(player);
+        if (event.getHand() == InteractionHand.MAIN_HAND) performStaffUse(player);
+    }
+
+    private static void performStaffUse(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        ItemStack usedStack = player.getMainHandItem();
+        if (usedStack.isEmpty()) return;
+        String usedItemId = BuiltInRegistries.ITEM.getKey(usedStack.getItem()).toString();
+        String usedSourceId = AccessoryEffectService.resolveSourceIdentifier(
+                AccessoryRuntimeData.ACCESSORIES, usedItemId);
+        if (!StaffAbilityCalculator.isStaffItem(usedSourceId)) return;
+
+        String mainHandSourceId = usedSourceId;
+        long tick = player.serverLevel().getGameTime();
+        StaffAbilityCalculator.UseResult result = StaffAbilityCalculator.resolveUse(
+                activeOwnerKeys(player), usedSourceId, mainHandSourceId,
+                player.isShiftKeyDown(), tick, dynamicStore(player));
+        switch (result.action()) {
+            case MODE_CHANGED -> player.displayClientMessage(Component.literal(result.mode().displayName()), true);
+            case ON_COOLDOWN -> player.displayClientMessage(Component.literal(
+                    "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
+            case ACTIVATED -> {
+                StaffAbilityScheduler.schedule(player.getUUID(),
+                        tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                damageStaffMainHand(player);
+            }
+            default -> { }
+        }
+    }
+
+    private static void damageStaffMainHand(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty() || !stack.isDamageableItem()) return;
+        int nextDamage = stack.getDamageValue() + 3;
+        if (nextDamage >= stack.getMaxDamage()) {
+            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            player.broadcastBreakEvent(EquipmentSlot.MAINHAND);
+        } else {
+            stack.setDamageValue(nextDamage);
+        }
+    }
+
+    private static void processPendingStaffCasts(ServerPlayer player) {
+        long tick = player.serverLevel().getGameTime();
+        for (StaffAbilityScheduler.PendingCast pending
+                : StaffAbilityScheduler.drainDue(player.getUUID(), tick)) {
+            StaffAbilityCalculator.Mode mode = StaffAbilityCalculator.modeBySourceId(pending.sourceModeId());
+            if (mode != null) executeStaffMode(player, mode);
+        }
+    }
+
+    private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
+            player.addEffect(new MobEffectInstance(MobEffects.HEAL, 1, 1));
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.DASH) {
+            Vec3 direction = player.getLookAngle();
+            double strength = StaffAbilityCalculator.calculateDashStrength(activeOwnerKeys(player));
+            player.setDeltaMovement(player.getDeltaMovement().add(
+                    direction.x * strength, 0.5D, direction.z * strength));
+            player.hurtMarked = true;
+            return;
+        }
+
+        StaffAbilityCalculator.EffectParameters parameters =
+                StaffAbilityCalculator.calculateEffectParameters(mode, activeOwnerKeys(player));
+        ResourceLocation effectId = ResourceLocation.tryParse(parameters.effectId());
+        if (effectId == null || parameters.durationTicks() <= 0) return;
+        MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(effectId);
+        if (effect == null) return;
+
+        AABB searchBox = player.getBoundingBox().inflate(7.0D);
+        for (LivingEntity target : player.serverLevel().getEntitiesOfClass(
+                LivingEntity.class, searchBox, entity -> entity != player
+                        && entity.distanceToSqr(player) >= 1.0D
+                        && entity.distanceToSqr(player) <= 49.0D)) {
+            boolean eligible = mode.targetGroup() == StaffAbilityCalculator.TargetGroup.MONSTERS
+                    ? target.getType().getCategory() == MobCategory.MONSTER
+                    : target instanceof ServerPlayer
+                            || target instanceof TamableAnimal tameable && tameable.isTame()
+                            || target instanceof IronGolem;
+            if (!eligible) continue;
+            target.addEffect(new MobEffectInstance(
+                    effect, parameters.durationTicks(), parameters.amplifier(), false, true, true));
+        }
     }
 
     private static void performConsciousStar(ServerPlayer player) {
@@ -128,6 +220,7 @@ final class ForgePassiveEffects {
             if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
         }
         updatePersistentTimers(player, gameTime);
+        processPendingStaffCasts(player);
         reconcilePassiveEffects(player);
         if (Math.floorMod(gameTime, UPDATE_INTERVAL_TICKS) == 0) updatePlayer(player);
     }
