@@ -803,7 +803,12 @@ public final class CoreSmokeTest {
                 || HydraFireballCalculator.LIQUID_INERTIA != 1.0D
                 || HydraFireballCalculator.EXPLOSION_POWER != 3
                 || !HydraFireballCalculator.CAUSES_FIRE
+                || !HydraFireballCalculator.FIRE_AFFECTED_BY_MOB_GRIEFING
                 || !HydraFireballCalculator.BLOCK_BREAK_REQUIRES_MOB_GRIEFING
+                || !HydraFireballCalculator.shouldCreateFire(true)
+                || HydraFireballCalculator.shouldCreateFire(false)
+                || !HydraFireballCalculator.shouldBreakBlocks(true)
+                || HydraFireballCalculator.shouldBreakBlocks(false)
                 || HydraFireballCalculator.COLLISION_WIDTH != 0.31D
                 || HydraFireballCalculator.COLLISION_HEIGHT != 0.31D
                 || HydraFireballCalculator.launchComponent(1.0D) != 2.0D

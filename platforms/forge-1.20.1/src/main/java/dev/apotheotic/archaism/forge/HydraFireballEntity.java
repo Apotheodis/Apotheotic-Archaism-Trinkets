@@ -4,6 +4,9 @@ import dev.apotheotic.archaism.common.combat.HydraFireballCalculator;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -20,6 +23,18 @@ final class HydraFireballEntity extends LargeFireball {
         Vec3 origin = owner.getEyePosition().add(
                 look.scale(HydraFireballCalculator.FORWARD_OFFSET));
         setPos(origin.x, origin.y, origin.z);
+    }
+
+    @Override
+    protected void onHit(HitResult hitResult) {
+        if (level().isClientSide) return;
+        boolean mobGriefing = level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        level().explode(this, getX(), getY(), getZ(),
+                HydraFireballCalculator.EXPLOSION_POWER,
+                HydraFireballCalculator.shouldCreateFire(mobGriefing),
+                HydraFireballCalculator.shouldBreakBlocks(mobGriefing)
+                        ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE);
+        discard();
     }
 
     @Override
