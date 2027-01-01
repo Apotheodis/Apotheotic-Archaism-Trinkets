@@ -3,6 +3,7 @@ package dev.apotheotic.archaism.common.effects;
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.accessory.AccessoryRegistry;
 import dev.apotheotic.archaism.common.accessory.AccessorySlot;
+import dev.apotheotic.archaism.common.generated.GeneratedSourceItemMap;
 
 import java.util.Collection;
 import java.util.ArrayList;
@@ -55,6 +56,8 @@ public final class AccessoryEffectService {
             AccessoryDefinition definition = registry.findByJavaIdentifier(javaItemIdentifier).orElse(null);
             if (definition != null) return definition.sourceIdentifier();
         }
+        String generatedSourceId = GeneratedSourceItemMap.SOURCE_BY_JAVA_ID.get(javaItemIdentifier);
+        if (generatedSourceId != null) return generatedSourceId;
         return SOURCE_ONLY_COMBAT_ITEMS.getOrDefault(javaItemIdentifier, javaItemIdentifier);
     }
 
