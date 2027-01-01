@@ -428,6 +428,9 @@ final class NeoForgePassiveEffects {
             var attack = vex.getAttribute(Attributes.ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(
                     StaffSummonCalculator.sourceSummonAttackDamage(sourceEntityId) + bonuses.meleeDamage());
+            var movement = vex.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (movement != null) movement.setBaseValue(
+                    StaffSummonCalculator.sourceSummonMovementSpeed(sourceEntityId));
             var health = vex.getAttribute(Attributes.MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(sourceEntityId, bonuses.health()));
