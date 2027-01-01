@@ -34,12 +34,12 @@ public final class KillExperienceCalculator {
      * Special, brute and boss classifications override the ordinary mob/passive tier.
      */
     public static double calculateBonus(Set<String> activeOwnerKeys, boolean passive,
-                                        boolean normalMob, boolean special,
-                                        boolean brute, boolean boss) {
+                                        boolean baby, boolean undead, boolean normalMob,
+                                        boolean special, boolean brute, boolean boss) {
         if (activeOwnerKeys == null || activeOwnerKeys.isEmpty()) return 0.0D;
         int baseXp = 0;
-        if (!special && !boss && !brute && passive) baseXp = 2;
-        if (normalMob) baseXp = 5;
+        if (!undead && !special && !boss && !brute && (passive || baby)) baseXp = 2;
+        if ((baby && undead) || normalMob) baseXp = 5;
         if (special) baseXp = 15;
         if (brute) baseXp = 100;
         if (boss) baseXp = 250;
