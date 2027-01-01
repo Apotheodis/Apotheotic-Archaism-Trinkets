@@ -708,11 +708,17 @@ final class FabricPassiveEffects {
             summon.refreshPositionAndAngles(x, y, z, player.getYaw(), player.getPitch());
             summon.addCommandTag(ownerTag);
             summon.addCommandTag("archaism:staff_summon");
+            if (variant == StaffSkeletonSummonCalculator.SourceVariant.STRAY) {
+                summon.addCommandTag(StaffSummonCalculator.STRAY_SUMMON_TAG);
+                summon.addCommandTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
+            }
             summon.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER, false, false, false));
             var attack = summon.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
-            if (attack != null) attack.setBaseValue(attack.getBaseValue() + bonuses.meleeDamage());
+            if (attack != null) attack.setBaseValue(
+                    StaffSummonCalculator.sourceSummonAttackDamage(
+                            StaffSkeletonSummonCalculator.sourceEntityId(variant)) + bonuses.meleeDamage());
             var health = summon.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
