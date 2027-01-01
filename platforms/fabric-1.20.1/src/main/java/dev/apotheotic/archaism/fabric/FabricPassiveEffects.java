@@ -456,7 +456,12 @@ final class FabricPassiveEffects {
             } else if (summon instanceof net.minecraft.entity.mob.MobEntity mob) {
                 LivingEntity assignedTarget = target;
                 if (mob.getCommandTags().contains("archaism:piglin_ranged") && assignedTarget != null
-                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.squaredDistanceTo(assignedTarget))) {
+                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(
+                                mob.squaredDistanceTo(assignedTarget),
+                                java.util.stream.IntStream.rangeClosed(0, 10)
+                                        .filter(candidate -> mob.getCommandTags().contains(
+                                                StaffPiglinSummonCalculator.rangedBonusTag(candidate)))
+                                        .findFirst().orElse(0))) {
                     assignedTarget = null;
                 }
                 if (assignedTarget == null || !assignedTarget.isAlive()) mob.setTarget(null);
@@ -756,6 +761,8 @@ final class FabricPassiveEffects {
                     summon.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND,
                             new net.minecraft.item.ItemStack(net.minecraft.item.Items.ARROW));
                     summon.addCommandTag("archaism:piglin_ranged");
+                    summon.addCommandTag(
+                            StaffPiglinSummonCalculator.rangedBonusTag(bonuses.rangedDamage()));
                     var movement = summon.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
                     if (movement != null) {
                         movement.setBaseValue(StaffPiglinSummonCalculator.BASE_MOVEMENT_SPEED
