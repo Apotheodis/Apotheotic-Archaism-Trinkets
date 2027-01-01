@@ -212,6 +212,13 @@ final class FabricPassiveEffects {
         }
 
         if (mode.kind() == StaffAbilityCalculator.Kind.WIND_KNOCKBACK) {
+            player.getServerWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                    net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+            player.getServerWorld().spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                    player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.45D, 0.25D, 0.45D, 0.02D);
+            player.getServerWorld().spawnParticles(net.minecraft.particle.ParticleTypes.CLOUD,
+                    player.getX(), player.getY() + 1.2D, player.getZ(), 18, 0.55D, 0.25D, 0.55D, 0.04D);
             var bounds = player.getBoundingBox().expand(StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS);
             for (net.minecraft.entity.Entity target : player.getWorld().getOtherEntities(player, bounds,
                     entity -> !(entity instanceof net.minecraft.entity.ItemEntity)
@@ -220,19 +227,13 @@ final class FabricPassiveEffects {
                 if (distanceSquared < 1.0D
                         || distanceSquared > StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS
                                 * StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS) continue;
-                double distance = Math.sqrt(distanceSquared);
                 double dx = target.getX() - player.getX();
                 double dz = target.getZ() - player.getZ();
-                double horizontalLength = Math.sqrt(dx * dx + dz * dz);
-                if (horizontalLength < 1.0E-7D) {
-                    dx = -player.getRotationVec(1.0F).x;
-                    dz = -player.getRotationVec(1.0F).z;
-                    horizontalLength = Math.sqrt(dx * dx + dz * dz);
-                }
-                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(distance);
-                target.addVelocity(dx / horizontalLength * strength,
+                double horizontalDistance = Math.hypot(dx, dz);
+                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(horizontalDistance);
+                target.addVelocity(horizontalDistance < 1.0E-7D ? 0.0D : dx / horizontalDistance * strength,
                         StaffAbilityCalculator.WIND_KNOCKBACK_VERTICAL_STRENGTH,
-                        dz / horizontalLength * strength);
+                        horizontalDistance < 1.0E-7D ? 0.0D : dz / horizontalDistance * strength);
             }
             return;
         }
