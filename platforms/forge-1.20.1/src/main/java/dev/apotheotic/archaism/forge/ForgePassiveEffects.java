@@ -205,7 +205,8 @@ final class ForgePassiveEffects {
     private static List<Vex> getOwnedVexes(ServerPlayer player) {
         String ownerTag = vexOwnerTag(player);
         return player.serverLevel().getEntities(EntityTypeTest.forClass(Vex.class),
-                vex -> vex.isAlive() && vex.getTags().contains(ownerTag));
+                vex -> vex.isAlive() && vex.getTags().contains(ownerTag))
+                .stream().map(Vex.class::cast).toList();
     }
 
     private static Evoker findOrCreateVexController(ServerPlayer player, List<Vex> vexes) {
