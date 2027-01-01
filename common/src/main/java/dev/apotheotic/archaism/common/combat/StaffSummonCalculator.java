@@ -109,6 +109,10 @@ public final class StaffSummonCalculator {
      * Source Stray melee attack effect duration. Attack+1 through +5 use
      * eleven seconds; attack+6 through +10 use twelve seconds.
      */
+    public static String strayMeleeBonusTag(int meleeBonus) {
+        return STRAY_SUMMON_TAG + "_attack_" + Math.max(0, Math.min(10, meleeBonus));
+    }
+
     public static int strayMeleeSlownessDurationTicks(int meleeBonus) {
         int bonus = Math.max(0, Math.min(10, meleeBonus));
         if (bonus >= 6) return 12 * 20;
