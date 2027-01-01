@@ -120,8 +120,9 @@ final class FabricPassiveEffects {
         long tick = server.getOverworld().getTime();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             SourceDynamicPropertyStore movementState = dynamicStore(player);
-            if (player.isOnGround() && movementState.getInt(DASH_USES_KEY, 0) != 0) {
-                movementState.setInt(DASH_USES_KEY, 0);
+            if (player.isOnGround()) {
+                if (movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
+                if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
             }
             updatePersistentTimers(player, tick);
             reconcilePassiveEffects(player);
