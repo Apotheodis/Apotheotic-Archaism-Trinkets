@@ -145,6 +145,34 @@ final class ForgePassiveEffects {
             return;
         }
 
+        if (mode.kind() == StaffAbilityCalculator.Kind.WIND_KNOCKBACK) {
+            AABB bounds = player.getBoundingBox().inflate(StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS);
+            for (Entity target : player.serverLevel().getEntities(player, bounds,
+                    entity -> !(entity instanceof ItemEntity) && !(entity instanceof ExperienceOrb))) {
+                double distanceSquared = target.distanceToSqr(player);
+                if (distanceSquared < 1.0D
+                        || distanceSquared > StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS
+                                * StaffAbilityCalculator.WIND_KNOCKBACK_RADIUS) continue;
+                double distance = Math.sqrt(distanceSquared);
+                double dx = target.getX() - player.getX();
+                double dz = target.getZ() - player.getZ();
+                double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+                if (horizontalLength < 1.0E-7D) {
+                    Vec3 direction = player.getLookAngle();
+                    dx = -direction.x;
+                    dz = -direction.z;
+                    horizontalLength = Math.sqrt(dx * dx + dz * dz);
+                }
+                double strength = StaffAbilityCalculator.calculateWindKnockbackStrength(distance);
+                target.setDeltaMovement(target.getDeltaMovement().add(
+                        dx / horizontalLength * strength,
+                        StaffAbilityCalculator.WIND_KNOCKBACK_VERTICAL_STRENGTH,
+                        dz / horizontalLength * strength));
+                target.hurtMarked = true;
+            }
+            return;
+        }
+
         StaffAbilityCalculator.EffectParameters parameters =
                 StaffAbilityCalculator.calculateEffectParameters(mode, activeOwnerKeys(player));
         ResourceLocation effectId = ResourceLocation.tryParse(parameters.effectId());
