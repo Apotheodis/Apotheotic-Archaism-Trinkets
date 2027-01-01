@@ -733,9 +733,13 @@ final class FabricPassiveEffects {
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_TICKS,
                     StaffSkeletonSummonCalculator.INITIAL_SLOWNESS_AMPLIFIER, false, false, false));
             var attack = summon.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
-            if (attack != null) attack.setBaseValue(
-                    StaffSummonCalculator.sourceSummonAttackDamage(
-                            StaffSkeletonSummonCalculator.sourceEntityId(variant)) + bonuses.meleeDamage());
+            if (attack != null) {
+                double baseAttack = variant == StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN
+                        ? attack.getBaseValue()
+                        : StaffSummonCalculator.sourceSummonAttackDamage(
+                                StaffSkeletonSummonCalculator.sourceEntityId(variant));
+                attack.setBaseValue(baseAttack + bonuses.meleeDamage());
+            }
             var health = summon.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
             if (health != null) {
                 health.setBaseValue(StaffSummonCalculator.sourceSummonMaxHealth(
