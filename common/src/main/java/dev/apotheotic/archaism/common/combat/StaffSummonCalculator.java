@@ -12,6 +12,18 @@ public final class StaffSummonCalculator {
     public static final double VEX_RING_RADIUS = 2.5D;
     public static final double VEX_VERTICAL_OFFSET = 1.2D;
     public static final String CALAMITY_KNIGHT_TAG = "archaism:calamity_knight";
+    public static final String OWNER_FOLLOW_TAG = "archaism:following_owner";
+    public static final double OWNER_FOLLOW_SPEED = 1.0D;
+    public static final double OWNER_FOLLOW_START_DISTANCE_SQUARED = 64.0D;
+    public static final double OWNER_FOLLOW_STOP_DISTANCE_SQUARED = 16.0D;
+
+    public static boolean shouldStartOwnerFollow(double distanceSquared) {
+        return distanceSquared > OWNER_FOLLOW_START_DISTANCE_SQUARED;
+    }
+
+    public static boolean shouldStopOwnerFollow(double distanceSquared) {
+        return distanceSquared <= OWNER_FOLLOW_STOP_DISTANCE_SQUARED;
+    }
     public static final int CALAMITY_WITHER_DURATION_TICKS = 14 * 20;
 
     private StaffSummonCalculator() {}
