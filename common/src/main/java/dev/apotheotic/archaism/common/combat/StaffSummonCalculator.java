@@ -13,6 +13,7 @@ public final class StaffSummonCalculator {
     public static final double VEX_VERTICAL_OFFSET = 1.2D;
     public static final String CALAMITY_KNIGHT_TAG = "archaism:calamity_knight";
     public static final String OWNER_FOLLOW_TAG = "archaism:following_owner";
+    public static final String STRAY_SUMMON_TAG = "archaism:stray_summon";
     public static final double OWNER_FOLLOW_SPEED = 1.0D;
     public static final double OWNER_FOLLOW_START_DISTANCE_SQUARED = 64.0D;
     public static final double OWNER_FOLLOW_STOP_DISTANCE_SQUARED = 16.0D;
@@ -94,12 +95,25 @@ public final class StaffSummonCalculator {
     /** Base melee damage declared by the Bedrock entity definition. */
     public static double sourceSummonAttackDamage(String sourceEntityId) {
         return switch (sourceEntityId) {
+            case "arena:skeleton", "arena:parched" -> 2.0D;
+            case "arena:stray" -> 3.0D;
             case "arena:vex" -> 3.0D;
             case "arena:arcane_vex" -> 2.0D;
             case "arena:angelic_vex" -> 5.0D;
             case "arena:calamity_wither_skeleton" -> 1.0D;
             default -> throw new IllegalArgumentException("No source melee attack profile for: " + sourceEntityId);
         };
+    }
+
+    /**
+     * Source Stray melee attack effect duration. Attack+1 through +5 use
+     * eleven seconds; attack+6 through +10 use twelve seconds.
+     */
+    public static int strayMeleeSlownessDurationTicks(int meleeBonus) {
+        int bonus = Math.max(0, Math.min(10, meleeBonus));
+        if (bonus >= 6) return 12 * 20;
+        if (bonus >= 1) return 11 * 20;
+        return 10 * 20;
     }
 
     public static int availableSlots(int baseMaximum, int summonBonus, int currentSummons) {
