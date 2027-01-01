@@ -1496,7 +1496,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
         boolean normalMob = killedEntity.getType().getCategory() == MobCategory.MONSTER;
         boolean passive = killedEntity instanceof Mob && !normalMob;
         boolean baby = killedEntity.isBaby();
-        boolean undead = killedEntity.getMobType() == net.minecraft.world.entity.MobType.UNDEAD;
+        boolean undead = killedEntity.getType().is(net.minecraft.tags.EntityTypeTags.UNDEAD);
         double bonus = KillExperienceCalculator.calculateBonus(
                 owners, passive, baby, undead, normalMob, special, brute, boss);
         int points = SourceCounterService.accrueExperienceBonus(dynamicStore(attacker), bonus);
