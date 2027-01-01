@@ -543,7 +543,9 @@ final class FabricPassiveEffects {
         String ownerTag = vexOwnerTag(player);
         String staffOwnerTag = staffSummonOwnerTag(player);
         for (StaffSummonCalculator.SummonPosition offset : positions) {
-            VexEntity vex = EntityType.VEX.create(world);
+            ArchaismVexEntity vex = new ArchaismVexEntity(world);
+            vex.setIncomingDamageMultiplier(
+                    StaffSummonCalculator.sourceSummonIncomingDamageMultiplier(sourceEntityId));
             if (vex == null) continue;
             vex.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYaw(), player.getPitch());
@@ -840,7 +842,7 @@ final class FabricPassiveEffects {
                 StaffSummonCalculator.ring(direction.x, direction.z, count);
         String ownerTag = staffSummonOwnerTag(player);
         for (StaffSummonCalculator.SummonPosition offset : positions) {
-            var knight = EntityType.WITHER_SKELETON.create(world);
+            var knight = new ArchaismCalamityWitherSkeleton(world);
             if (knight == null) continue;
             knight.refreshPositionAndAngles(player.getX() + offset.x(), player.getY() + offset.y(),
                     player.getZ() + offset.z(), player.getYaw(), player.getPitch());
