@@ -75,8 +75,19 @@ public final class CoreSmokeTest {
                 throw new AssertionError("Source-only combat item ID resolution failed for " + sourceId);
             }
         }
-        if (GeneratedItemProfiles.PROFILES.size() != 621) {
-            throw new AssertionError("Expected 621 local Bedrock item profiles");
+        if (GeneratedItemProfiles.PROFILES.size() < 621) {
+            throw new AssertionError("Expected all 621 local accessory definitions plus source-defined supporting items");
+        }
+        Set<String> registeredItemPaths = GeneratedItemProfiles.PROFILES.stream()
+                .map(profile -> profile.itemPath())
+                .collect(java.util.stream.Collectors.toSet());
+        for (String requiredPath : List.of(
+                "zombie_soul", "skeleton_soul", "blaze_soul", "spider_soul",
+                "cave_spider_soul", "magma_soul",
+                "marble_staff", "hemlock_staff", "pumpkim_staff")) {
+            if (!registeredItemPaths.contains(requiredPath)) {
+                throw new AssertionError("Source-defined gameplay item was not registered: " + requiredPath);
+            }
         }
         if (GeneratedItemProfiles.PROFILES.stream().anyMatch(profile ->
                 profile.maxStackSize() < 1 || profile.maxStackSize() > 99
