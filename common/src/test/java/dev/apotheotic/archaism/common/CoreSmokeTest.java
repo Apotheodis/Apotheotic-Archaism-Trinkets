@@ -1577,9 +1577,12 @@ public final class CoreSmokeTest {
         double babyUndeadXp = KillExperienceCalculator.calculateBonus(
                 Set.of("g:experience_amulet_amulet"),
                 false, true, true, false, false, false, false);
-        double adultUndeadXp = KillExperienceCalculator.calculateBonus(
+        double adultUndeadNonMonsterXp = KillExperienceCalculator.calculateBonus(
                 Set.of("g:experience_amulet_amulet"),
-                true, false, true, false, false, false, false);
+                false, false, true, false, false, false, false);
+        double adultUndeadMonsterXp = KillExperienceCalculator.calculateBonus(
+                Set.of("g:experience_amulet_amulet"),
+                true, false, true, true, false, false, false);
         double normalXp = KillExperienceCalculator.calculateBonus(
                 Set.of("g:experience_amulet_amulet"),
                 false, false, false, true, false, false, false);
@@ -1598,7 +1601,8 @@ public final class CoreSmokeTest {
         if (Math.abs(passiveXp - 0.4D) > 1.0e-9
                 || Math.abs(babyPassiveXp - 2.0D) > 1.0e-9
                 || Math.abs(babyUndeadXp - 5.0D) > 1.0e-9
-                || Math.abs(adultUndeadXp) > 1.0e-9
+                || Math.abs(adultUndeadNonMonsterXp) > 1.0e-9
+                || Math.abs(adultUndeadMonsterXp - 5.0D) > 1.0e-9
                 || Math.abs(normalXp - 5.0D) > 1.0e-9
                 || Math.abs(specialXp - 15.0D) > 1.0e-9
                 || Math.abs(bruteXp - 100.0D) > 1.0e-9
