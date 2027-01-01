@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
+import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
@@ -63,6 +64,8 @@ final class FabricPassiveEffects {
     private static final int UPDATE_INTERVAL_TICKS = 50;
     private static final String DASH_USES_KEY = "archaism:dash_uses";
     private static final String DASH_LAST_TICK_KEY = "archaism:dash_last_tick";
+    private static final String JUMP_USES_KEY = "archaism:jump_uses";
+    private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
 
     private FabricPassiveEffects() {}
@@ -71,6 +74,8 @@ final class FabricPassiveEffects {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
         PayloadTypeRegistry.playC2S().register(DashPayload.ID, DashPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(DashPayload.ID, (payload, context) -> performDash(context.player()));
+        PayloadTypeRegistry.playC2S().register(ExtraJumpPayload.ID, ExtraJumpPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(ExtraJumpPayload.ID, (payload, context) -> performExtraJump(context.player()));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (damageTaken <= 0 || APPLYING_SPIKES.get()) return;
             if (entity instanceof ServerPlayerEntity victim
@@ -111,8 +116,9 @@ final class FabricPassiveEffects {
         long tick = server.getOverworld().getTime();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             SourceDynamicPropertyStore movementState = dynamicStore(player);
-            if (player.isOnGround() && movementState.getInt(DASH_USES_KEY, 0) != 0) {
-                movementState.setInt(DASH_USES_KEY, 0);
+            if (player.isOnGround()) {
+                if (movementState.getInt(DASH_USES_KEY, 0) != 0) movementState.setInt(DASH_USES_KEY, 0);
+                if (movementState.getInt(JUMP_USES_KEY, 0) != 0) movementState.setInt(JUMP_USES_KEY, 0);
             }
             updatePersistentTimers(player, tick);
             reconcilePassiveEffects(player);
@@ -139,6 +145,25 @@ final class FabricPassiveEffects {
         player.velocityModified = true;
         movementState.setInt(DASH_USES_KEY, dash.nextUsedCount());
         movementState.setNumber(DASH_LAST_TICK_KEY, currentTick);
+    }
+
+    /** Server-authoritative extra-jump validation and impulse application. */
+    private static void performExtraJump(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        Vec3d velocity = player.getVelocity();
+        SourceDynamicPropertyStore state = dynamicStore(player);
+        long tick = player.getWorld().getTime();
+        if (tick <= (long) state.getNumber(JUMP_LAST_TICK_KEY, -1.0D)) return;
+        boolean falling = !player.isOnGround() && velocity.y < -0.08D;
+        ExtraJumpImpulseCalculator.Result jump = ExtraJumpImpulseCalculator.resolve(
+                activeOwnerKeys(player), Math.max(0, state.getInt(JUMP_USES_KEY, 0)),
+                falling, player.getCommandTags().contains("arena:cursed_active"),
+                velocity.x, velocity.z);
+        if (!jump.allowed()) return;
+        player.addVelocity(jump.impulseX(), jump.impulseY(), jump.impulseZ());
+        player.velocityModified = true;
+        state.setInt(JUMP_USES_KEY, jump.nextUsedCount());
+        state.setNumber(JUMP_LAST_TICK_KEY, tick);
     }
 
     private static void updatePersistentTimers(ServerPlayerEntity player, long gameTime) {
