@@ -737,7 +737,7 @@ final class FabricPassiveEffects {
                 summon = new ArchaismParchedSkeleton(world);
                 summon.addCommandTag("archaism:parched_summon");
                 var parchedMovement = summon.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
-                if (parchedMovement != null) parchedMovement.setBaseValue(0.26D);
+                if (parchedMovement != null) parchedMovement.setBaseValue(StaffSkeletonSummonCalculator.PARCHED_MOVEMENT_SPEED);
             } else {
                 summon = type.create(world);
             }
