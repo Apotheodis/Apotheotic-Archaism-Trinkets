@@ -120,7 +120,8 @@ final class FabricPassiveEffects {
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (amount > 0 && source.getAttacker() instanceof LivingEntity attacker
+            if (amount > 0 && !APPLYING_SPIKES.get()
+                    && source.getAttacker() instanceof LivingEntity attacker
                     && source.getSource() == attacker
                     && attacker.getCommandTags().contains(StaffSummonCalculator.CALAMITY_KNIGHT_TAG)) {
                 entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER,
