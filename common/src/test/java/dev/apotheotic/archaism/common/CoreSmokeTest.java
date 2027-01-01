@@ -796,7 +796,10 @@ public final class CoreSmokeTest {
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(0) != 4
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(3) != 5
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(5) != 6
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(6) != 6
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(7) != 7
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(8) != 7
+                || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(9) != 8
                 || StaffPiglinSummonCalculator.rangedMinimumAttackRadius(10) != 8
                 || !StaffPiglinSummonCalculator.rangedBonusTag(0).equals("archaism:piglin_ranged_bonus_0")
                 || !StaffPiglinSummonCalculator.rangedBonusTag(7).equals("archaism:piglin_ranged_bonus_7")
