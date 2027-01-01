@@ -7,6 +7,8 @@ import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
+import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -298,6 +300,71 @@ public final class CoreSmokeTest {
                 || ConsciousStarCalculator.resolve(Set.of("arena:conscious_star_archaiccharm"), true, false, 10, 0, 0).denial()
                         != ConsciousStarCalculator.Denial.EMPTY_MAIN_HAND) {
             throw new AssertionError("Conscious Star active-use conditions, XP cost, or cooldown changed");
+        }
+
+        Set<String> staffTags = new HashSet<>();
+        TaggedSourceDynamicPropertyStore staffState = new TaggedSourceDynamicPropertyStore(
+                () -> Set.copyOf(staffTags), staffTags::add, staffTags::remove);
+        Set<String> witchMaskOwners = Set.of("arena:witch_mask_face");
+        if (StaffAbilityCalculator.availableModes(Set.of()).size() != 0
+                || StaffAbilityCalculator.availableModes(witchMaskOwners).size() != 7
+                || !StaffAbilityCalculator.isStaffItem("arena:hemlock_staff")
+                || StaffAbilityCalculator.isStaffItem("arena:marble_spear")) {
+            throw new AssertionError("Witch Mask staff modes must require the mask and only activate from the four registered staff items");
+        }
+        StaffAbilityCalculator.UseResult firstModeCycle = StaffAbilityCalculator.resolveUse(
+                witchMaskOwners, "arena:witch_staff", "arena:witch_staff", true, 100L, staffState);
+        StaffAbilityCalculator.UseResult secondModeCycle = StaffAbilityCalculator.resolveUse(
+                witchMaskOwners, "arena:witch_staff", "arena:witch_staff", true, 101L, staffState);
+        if (firstModeCycle.action() != StaffAbilityCalculator.UseAction.MODE_CHANGED
+                || firstModeCycle.selectedIndex() != 1
+                || !firstModeCycle.mode().abilityId().equals("regen_aura")
+                || secondModeCycle.selectedIndex() != 2
+                || staffState.getInt(StaffAbilityCalculator.MODE_PROPERTY, -1) != 2) {
+            throw new AssertionError("Staff sneak-use must cycle through the currently available Witch Mask modes");
+        }
+        StaffAbilityCalculator.UseResult regenActivation = StaffAbilityCalculator.resolveUse(
+                witchMaskOwners, "arena:witch_staff", "arena:witch_staff", false, 120L, staffState);
+        StaffAbilityCalculator.UseResult regenCooldown = StaffAbilityCalculator.resolveUse(
+                witchMaskOwners, "arena:witch_staff", "arena:witch_staff", false, 121L, staffState);
+        if (regenActivation.action() != StaffAbilityCalculator.UseAction.ACTIVATED
+                || !regenActivation.mode().abilityId().equals("slowness_aura")
+                || regenActivation.cooldownUntilTick() != 1020L
+                || regenCooldown.action() != StaffAbilityCalculator.UseAction.ON_COOLDOWN
+                || regenCooldown.remainingCooldownTicks() != 899L) {
+            throw new AssertionError("Witch Mask mode cooldowns must be independent, source-sized and persisted per ability");
+        }
+        Set<String> spellBonusOwners = Set.of(
+                "arena:spell_duration_engine_amulet",
+                "arena:sorcerer_emblem_amulet",
+                "arena:avenger_emblem_amulet",
+                "arena:spell_strength_engine_amulet",
+                "arena:infused_earring_earring",
+                "arena:infused_earring_earringdown"
+        );
+        StaffAbilityCalculator.Mode regenMode = StaffAbilityCalculator.availableModes(witchMaskOwners).get(1);
+        StaffAbilityCalculator.EffectParameters regenParameters =
+                StaffAbilityCalculator.calculateEffectParameters(regenMode, spellBonusOwners);
+        if (!regenParameters.effectId().equals("minecraft:regeneration")
+                || regenParameters.durationTicks() != 360
+                || regenParameters.amplifier() != 9
+                || Math.abs(StaffAbilityCalculator.calculateDashStrength(spellBonusOwners) - 4.6D) > 1.0e-9) {
+            throw new AssertionError("Staff spell duration/strength bonus stacking changed");
+        }
+        Set<String> cooldownBonusOwners = Set.of(
+                "arena:charm_of_myths_ring", "arena:arcane_flower_talisman",
+                "arena:spell_engine_amulet", "arena:rotten_brain_amulet",
+                "arena:mind_electric_amulet", "arena:spirit_ring_ring",
+                "arena:overflowing_core_charm"
+        );
+        if (StaffAbilityCalculator.calculateCooldownTicks(900, cooldownBonusOwners, "arena:hemlock_staff") != 225) {
+            throw new AssertionError("Staff cooldown modifiers must stack additively, including Hemlock Staff's reduction");
+        }
+        java.util.UUID staffTestPlayer = java.util.UUID.fromString("00000000-0000-0000-0000-000000000007");
+        StaffAbilityScheduler.schedule(staffTestPlayer, 216L, 1);
+        if (!StaffAbilityScheduler.drainDue(staffTestPlayer, 215L).isEmpty()
+                || StaffAbilityScheduler.drainDue(staffTestPlayer, 216L).size() != 1) {
+            throw new AssertionError("Delayed staff casts must not execute before their source delay expires");
         }
 
         VictimHitAbilityCalculator.Outcome victimAbilities = VictimHitAbilityCalculator.calculate(Set.of(
