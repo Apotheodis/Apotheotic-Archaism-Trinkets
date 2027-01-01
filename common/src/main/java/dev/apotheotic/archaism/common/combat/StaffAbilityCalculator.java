@@ -15,6 +15,7 @@ import java.util.Set;
 public final class StaffAbilityCalculator {
     public static final String WITCH_MASK_OWNER = "arena:witch_mask_face";
     public static final String MODE_PROPERTY = "arena:witch_staff_mode";
+    public static final String LAST_USE_TICK_PROPERTY = "archaism:staff_last_use_tick";
     private static final String COOLDOWN_PREFIX = "arena:staff_";
 
     private static final Set<String> STAFF_ITEMS = Set.of(
@@ -80,6 +81,10 @@ public final class StaffAbilityCalculator {
         if (modes.isEmpty()) {
             return new UseResult(UseAction.NO_AVAILABLE_MODE, null, -1, 0L, 0L);
         }
+        if (state.getNumber(LAST_USE_TICK_PROPERTY, -1.0D) == currentTick) {
+            return new UseResult(UseAction.IGNORED, null, -1, 0L, 0L);
+        }
+        state.setNumber(LAST_USE_TICK_PROPERTY, currentTick);
 
         if (sneaking) {
             int current = Math.max(0, state.getInt(MODE_PROPERTY, 0));
