@@ -841,19 +841,16 @@ final class FabricPassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
-    /** Fires the source Hydra projectile: speed 2, explosion power 3, fire, and mob-griefing-gated block damage. */
+    /** Fires the source Hydra projectile with source motion and explosion behavior. */
     private static void spawnStaffFireball(ServerPlayerEntity player) {
         var world = player.getServerWorld();
         Vec3d direction = player.getRotationVec(1.0F);
-        Vec3d origin = player.getCameraPosVec(1.0F);
-        var fireball = new net.minecraft.entity.projectile.FireballEntity(world, player,
-                direction.x, direction.y, direction.z, HydraFireballCalculator.EXPLOSION_POWER);
-        fireball.setVelocity(direction.multiply(HydraFireballCalculator.PROJECTILE_SPEED));
-        fireball.setPosition(origin.x, origin.y, origin.z);
+        HydraFireballEntity fireball = new HydraFireballEntity(world, player, direction);
         world.spawnEntity(fireball);
         world.playSound(null, player.getX(), player.getY(), player.getZ(),
                 net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        Vec3d origin = player.getCameraPosVec(1.0F);
         world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
                 origin.x, origin.y, origin.z, 8, 0.18D, 0.18D, 0.18D, 0.01D);
     }
