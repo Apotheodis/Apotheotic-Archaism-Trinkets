@@ -15,6 +15,7 @@ import dev.apotheotic.archaism.common.combat.StaffLightningChainScheduler;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
+import dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportState;
 import dev.apotheotic.archaism.common.movement.ExtraJumpCalculator;
@@ -656,6 +657,29 @@ public final class CoreSmokeTest {
             throw new AssertionError("Supersonic source horizontal knockback falloff changed");
         }
 
+
+
+        List<StaffAbilityCalculator.Mode> arcaneModes =
+                StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.ARCANE_HOOD_OWNER));
+        StaffAbilityCalculator.Mode arcaneSummonMode = arcaneModes.size() == 2 ? arcaneModes.get(0) : null;
+        StaffAbilityCalculator.Mode selfResistMode = arcaneModes.size() == 2 ? arcaneModes.get(1) : null;
+        if (arcaneSummonMode == null || arcaneSummonMode.sourceModeId() != 24
+                || !arcaneSummonMode.abilityId().equals("summon_arcane")
+                || arcaneSummonMode.kind() != StaffAbilityCalculator.Kind.SUMMON_ARCANE_VEXES
+                || arcaneSummonMode.baseCooldownTicks() != 2400 || arcaneSummonMode.delayTicks() != 15
+                || StaffAbilityCalculator.modeBySourceId(24) != arcaneSummonMode
+                || selfResistMode == null || selfResistMode.sourceModeId() != 25
+                || !selfResistMode.abilityId().equals("self_resist")
+                || selfResistMode.kind() != StaffAbilityCalculator.Kind.SELF_RESIST
+                || selfResistMode.baseCooldownTicks() != 1200 || selfResistMode.delayTicks() != 7
+                || StaffAbilityCalculator.modeBySourceId(25) != selfResistMode
+                || StaffSelfResistanceCalculator.durationTicks(Set.of()) != 200
+                || StaffSelfResistanceCalculator.durationTicks(
+                        Set.of("arena:spell_duration_engine_amulet")) != 240
+                || StaffSelfResistanceCalculator.BASE_AMPLIFIER != 2
+                || StaffSummonCalculator.summonCount(2, 0, 0) != 2) {
+            throw new AssertionError("Arcane Hood source gates, mode metadata or self-resistance rules changed");
+        }
 
         List<StaffAbilityCalculator.Mode> calamityModes =
                 StaffAbilityCalculator.availableModes(Set.of(StaffAbilityCalculator.CROWN_OF_CALAMITY_OWNER));

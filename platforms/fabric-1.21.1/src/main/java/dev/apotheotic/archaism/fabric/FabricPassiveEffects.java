@@ -481,6 +481,21 @@ final class FabricPassiveEffects {
                 player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.4D, 0.25D, 0.4D, 0.02D);
     }
 
+    /** Mode 25: Bedrock selfResist is Resistance III for 200 ticks, duration-engine only. */
+    private static void executeStaffSelfResistance(ServerPlayerEntity player) {
+        int duration = dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator
+                .durationTicks(activeOwnerKeys(player));
+        var world = player.getServerWorld();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.ENTITY_EVOKER_CAST_SPELL,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.POOF,
+                player.getX(), player.getY() - 0.7D, player.getZ(),
+                8, 0.2D, 0.12D, 0.2D, 0.015D);
+        player.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, duration,
+                dev.apotheotic.archaism.common.combat.StaffSelfResistanceCalculator.BASE_AMPLIFIER));
+    }
+
     /** Source custom Calamity entity is unavailable; use a native Wither Skeleton fallback with shared ownership/cap. */
     private static void summonCalamitySkeletons(ServerPlayerEntity player) {
         var world = player.getServerWorld();
@@ -863,6 +878,16 @@ final class FabricPassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_ANGELIC_VEXES) {
             summonVexes(player, 2);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SUMMON_ARCANE_VEXES) {
+            summonVexes(player, 2);
+            return;
+        }
+
+        if (mode.kind() == StaffAbilityCalculator.Kind.SELF_RESIST) {
+            executeStaffSelfResistance(player);
             return;
         }
 

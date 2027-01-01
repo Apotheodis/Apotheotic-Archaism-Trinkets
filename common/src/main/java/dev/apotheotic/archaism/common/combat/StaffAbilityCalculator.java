@@ -24,6 +24,7 @@ public final class StaffAbilityCalculator {
     public static final String SPELL_SUPERSONIC_OWNER = "arena:spell_supersonic_book";
     public static final String CROWN_OF_CALAMITY_OWNER = "arena:crown_of_calamity_head";
     public static final String CROWN_OF_EXPERTISE_OWNER = "arena:crown_of_expertise_head";
+    public static final String ARCANE_HOOD_OWNER = "arena:arcane_hood_face";
     public static final String SACRED_AURA_HEAD_ITEM_SOURCE_ID = "arena:aureola_helmet";
     public static final double WIND_KNOCKBACK_RADIUS = 4.0D;
     public static final double WIND_KNOCKBACK_VERTICAL_STRENGTH = 0.6D;
@@ -87,6 +88,10 @@ public final class StaffAbilityCalculator {
             Kind.SUMMON_CALAMITY_SKELETONS, 2400, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
     private static final Mode SUMMON_ANGELS = new Mode(23, "summon_angels", "Summon Angels",
             Kind.SUMMON_ANGELIC_VEXES, 1600, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode SUMMON_ARCANE = new Mode(24, "summon_arcane", "Summon Arcane Vexes",
+            Kind.SUMMON_ARCANE_VEXES, 2400, 15, null, 0, 0, TargetGroup.ALL_ENTITIES);
+    private static final Mode SELF_RESIST = new Mode(25, "self_resist", "Resistance III",
+            Kind.SELF_RESIST, 1200, 7, null, 0, 0, TargetGroup.SELF);
 
     private StaffAbilityCalculator() {}
 
@@ -123,6 +128,10 @@ public final class StaffAbilityCalculator {
         if (owners.contains(SPELL_SUPERSONIC_OWNER)) available.add(SUPERSONIC);
         if (owners.contains(CROWN_OF_CALAMITY_OWNER)) available.add(SUMMON_CALAMITY_KNIGHTS);
         if (owners.contains(CROWN_OF_EXPERTISE_OWNER)) available.add(SUMMON_ANGELS);
+        if (owners.contains(ARCANE_HOOD_OWNER)) {
+            available.add(SUMMON_ARCANE);
+            available.add(SELF_RESIST);
+        }
         return List.copyOf(available);
     }
 
@@ -143,6 +152,8 @@ public final class StaffAbilityCalculator {
         if (SUPERSONIC.sourceModeId() == sourceModeId) return SUPERSONIC;
         if (SUMMON_CALAMITY_KNIGHTS.sourceModeId() == sourceModeId) return SUMMON_CALAMITY_KNIGHTS;
         if (SUMMON_ANGELS.sourceModeId() == sourceModeId) return SUMMON_ANGELS;
+        if (SUMMON_ARCANE.sourceModeId() == sourceModeId) return SUMMON_ARCANE;
+        if (SELF_RESIST.sourceModeId() == sourceModeId) return SELF_RESIST;
         return WITCH_MASK_MODES.stream()
                 .filter(mode -> mode.sourceModeId() == sourceModeId)
                 .findFirst()
@@ -296,6 +307,8 @@ public final class StaffAbilityCalculator {
         SUPERSONIC,
         SUMMON_CALAMITY_SKELETONS,
         SUMMON_ANGELIC_VEXES,
+        SUMMON_ARCANE_VEXES,
+        SELF_RESIST,
         CIRCLE_FANGS,
         LINE_FANGS,
         SUMMON_VEXES
