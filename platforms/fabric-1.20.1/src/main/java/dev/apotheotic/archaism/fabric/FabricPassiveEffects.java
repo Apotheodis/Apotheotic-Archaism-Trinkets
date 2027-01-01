@@ -9,6 +9,7 @@ import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
+import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
