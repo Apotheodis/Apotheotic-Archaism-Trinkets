@@ -21,6 +21,11 @@ public final class StaffPiglinSummonCalculator {
         return BASE_MELEE_DAMAGE + clampBonus(meleeBonus);
     }
 
+    /** Source ranged_attack has an 8-block maximum attack radius. */
+    public static boolean canAcquireRangedTarget(double distanceSquared) {
+        return distanceSquared <= RANGED_ATTACK_RADIUS * RANGED_ATTACK_RADIUS;
+    }
+
     /** Source ranged+1..+10 groups increase the ranged goal's speed multiplier by 0.05 each. */
     public static double rangedSpeedMultiplier(int rangedBonus) {
         return RANGED_BASE_SPEED_MULTIPLIER + clampBonus(rangedBonus) * RANGED_SPEED_PER_BONUS;
