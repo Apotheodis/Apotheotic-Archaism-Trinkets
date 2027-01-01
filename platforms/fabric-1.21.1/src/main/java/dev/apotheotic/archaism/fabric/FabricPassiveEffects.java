@@ -761,9 +761,9 @@ final class FabricPassiveEffects {
                 summon.addCommandTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
             }
             int rangedInterval = StaffSkeletonSummonCalculator.rangedAttackIntervalTicks(
-                    variant, bonuses.rangedDamage());
+                    variant, bonuses.rangedAttackBonus());
             double rangedRadius = StaffSkeletonSummonCalculator.rangedAttackRadius(
-                    variant, bonuses.rangedDamage());
+                    variant, bonuses.rangedAttackBonus());
             if (summon instanceof ArchaismParchedSkeleton parched) {
                 parched.configureRangedGoal(rangedInterval, rangedRadius);
             } else if (summon instanceof ArchaismSkeleton skeleton) {
@@ -780,11 +780,11 @@ final class FabricPassiveEffects {
                             new net.minecraft.item.ItemStack(net.minecraft.item.Items.ARROW));
                     summon.addCommandTag("archaism:piglin_ranged");
                     summon.addCommandTag(
-                            StaffPiglinSummonCalculator.rangedBonusTag(bonuses.rangedDamage()));
+                            StaffPiglinSummonCalculator.rangedBonusTag(bonuses.rangedAttackBonus()));
                     var movement = summon.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
                     if (movement != null) {
                         movement.setBaseValue(StaffPiglinSummonCalculator.BASE_MOVEMENT_SPEED
-                                * StaffPiglinSummonCalculator.rangedSpeedMultiplier(bonuses.rangedDamage()));
+                                * StaffPiglinSummonCalculator.rangedSpeedMultiplier(bonuses.rangedAttackBonus()));
                     }
                 } else {
                     summon.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND,
