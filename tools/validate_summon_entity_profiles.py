@@ -18,6 +18,7 @@ SOURCE_FILES = {
     "arena:arcane_vex": "arcane_vex.json",
     "arena:angelic_vex": "angelic_vex.json",
     "arena:calamity_wither_skeleton": "calamity_wither_skeleton.json",
+    "hydra:fire_ball": "fie_ball.json",
 }
 
 EXPECTED = {
@@ -214,9 +215,47 @@ def main() -> int:
     if (calamity_attack.get("effect_name"), calamity_attack.get("effect_duration")) != ("wither", 14):
         raise AssertionError("Calamity Knight must apply 14 seconds of Wither on melee attack")
 
+    hydra_fireball = entities["hydra:fire_ball"]
+    fireball_description = hydra_fireball.get("description", {})
+    if fireball_description.get("runtime_identifier") != "minecraft:snowball":
+        raise AssertionError("Hydra fire ball must retain its Bedrock snowball runtime")
+    fireball_components = hydra_fireball.get("components", {})
+    projectile = fireball_components.get("minecraft:projectile", {})
+    if (
+        projectile.get("power") != 2
+        or projectile.get("gravity") != 0.005
+        or projectile.get("inertia") != 1
+        or projectile.get("liquid_inertia") != 1
+        or projectile.get("uncertainty_base") != 0
+        or projectile.get("uncertainty_multiplier") != 0
+        or projectile.get("anchor") != 1
+        or projectile.get("reflect_on_hurt") is not True
+        or projectile.get("catch_fire") is not True
+    ):
+        raise AssertionError("Hydra Fireball projectile motion/deflection source profile changed")
+    collision_box = fireball_components.get("minecraft:collision_box", {})
+    if collision_box != {"width": 0.31, "height": 0.31}:
+        raise AssertionError("Hydra Fireball collision-box profile changed")
+    explosion = hydra_fireball.get("component_groups", {}).get(
+        "minecraft:exploding", {}
+    ).get("minecraft:explode", {})
+    if (
+        explosion.get("fuse_length") != 0
+        or explosion.get("fuse_lit") is not True
+        or explosion.get("power") != 3
+        or explosion.get("causes_fire") is not True
+        or explosion.get("breaks_blocks") is not True
+        or explosion.get("fire_affected_by_griefing") is not True
+        or explosion.get("destroy_affected_by_griefing") is not True
+    ):
+        raise AssertionError("Hydra Fireball explosion/griefing source profile changed")
+    explode_event = hydra_fireball.get("events", {}).get("minecraft:explode", {})
+    if "minecraft:exploding" not in explode_event.get("add", {}).get("component_groups", []):
+        raise AssertionError("Hydra Fireball hit event no longer activates its explosion")
+
     print(
         "Summon source-profile validation passed: "
-        f"{len(EXPECTED)} entities, base health/attack, health+2/+40, "
+        f"{len(entities)} entities, summon health/attack/AI and Hydra projectile, "
         "owner AI, distance despawn, and Calamity Wither effect."
     )
     return 0
