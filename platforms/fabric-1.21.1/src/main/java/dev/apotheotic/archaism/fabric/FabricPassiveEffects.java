@@ -256,15 +256,15 @@ final class FabricPassiveEffects {
     }
 
     private static String vexOwnerTag(ServerPlayerEntity player) {
-        return "archaism:vex_owner:" + player.getUuidAsString();
+        return "archaism:vex_owner:" + player.getUuid().toString();
     }
 
     private static String vexControllerTag(ServerPlayerEntity player) {
-        return "archaism:vex_controller:" + player.getUuidAsString();
+        return "archaism:vex_controller:" + player.getUuid().toString();
     }
 
     private static String vexTeamName(ServerPlayerEntity player) {
-        return "avx" + player.getUuidAsString().replace("-", "").substring(0, 12);
+        return "avx" + player.getUuid().toString().replace("-", "").substring(0, 12);
     }
 
     private static Team ensureVexTeam(ServerPlayerEntity player) {
@@ -336,7 +336,7 @@ final class FabricPassiveEffects {
     }
 
     private static String staffSummonOwnerTag(ServerPlayerEntity player) {
-        return "archaism:staff_summon_owner:" + player.getUuidAsString();
+        return "archaism:staff_summon_owner:" + player.getUuid().toString();
     }
 
     /** Includes legacy Vexes and every new staff summon for one shared source cap. */
@@ -394,7 +394,7 @@ final class FabricPassiveEffects {
         }
         LivingEntity target = player.getServerWorld().getEntitiesByType(
                 net.minecraft.util.TypeFilter.instanceOf(LivingEntity.class),
-                mob -> mob instanceof Monster && mob.isAlive() && !mob.isTeammate(player))
+                mob -> mob != controller && mob instanceof Monster && mob.isAlive() && !mob.isTeammate(player))
                 .stream().min(java.util.Comparator.comparingDouble(
                         mob -> mob.squaredDistanceTo(player)))
                 .filter(mob -> mob.squaredDistanceTo(player) <= 24.0D * 24.0D).orElse(null);
