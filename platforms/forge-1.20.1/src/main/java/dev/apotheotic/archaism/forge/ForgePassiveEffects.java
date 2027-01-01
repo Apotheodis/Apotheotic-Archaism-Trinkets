@@ -12,6 +12,13 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportState;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkStatus;
+net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraft.core.registries.Registries;
+
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -112,8 +119,10 @@ final class ForgePassiveEffects {
             case ON_COOLDOWN -> player.displayClientMessage(Component.literal(
                     "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
             case ACTIVATED -> {
-                StaffAbilityScheduler.schedule(player.getUUID(),
+                boolean ready = result.mode().sourceModeId() != 15 || captureStaffSpawnTarget(player);
+                if (ready) StaffAbilityScheduler.schedule(player.getUUID(),
                         tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                else playStaffTeleportFailure(player);
                 damageStaffMainHand(player);
             }
             default -> { }
@@ -396,6 +405,51 @@ final class ForgePassiveEffects {
                 24, 0.35D, 0.45D, 0.35D, 0.2D);
     }
 
+    private static boolean captureStaffSpawnTarget(ServerPlayer player) {
+        BlockPos spawn = player.getRespawnPosition();
+        if (spawn == null) return false;
+        StaffTeleportState.recordSpawn(dynamicStore(player), spawn.getX() + 0.5D, spawn.getY() + 1.0D,
+                spawn.getZ() + 0.5D, player.getRespawnDimension().location().toString(),
+                player.getTags(), player::addTag, player::removeTag);
+        return true;
+    }
+
+    private static void teleportStaffToStoredPosition(ServerPlayer player, boolean spawnPoint) {
+        SourceDynamicPropertyStore store = dynamicStore(player);
+        StaffTeleportState.Position destination = spawnPoint
+                ? StaffTeleportState.spawn(store, player.getTags())
+                : StaffTeleportState.death(store, player.getTags());
+        if (destination == null) {
+            if (!spawnPoint) StaffAbilityScheduler.scheduleTeleportArrivalFeedback(
+                    player.getUUID(), player.serverLevel().getGameTime() + 20L);
+            else playStaffTeleportFailure(player);
+            return;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(destination.dimension());
+        if (id == null) { playStaffTeleportFailure(player); return; }
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
+        var target = player.getServer().getLevel(key);
+        if (target == null) { playStaffTeleportFailure(player); return; }
+        BlockPos block = BlockPos.containing(destination.x(), destination.y(), destination.z());
+        if (!target.isInWorldBounds(block) || !target.getWorldBorder().isWithinBounds(block)) {
+            playStaffTeleportFailure(player); return;
+        }
+        target.getChunkSource().getChunk(block.getX() >> 4, block.getZ() >> 4, ChunkStatus.FULL, true);
+        AABB box = player.getBoundingBox().move(destination.x() - player.getX(),
+                destination.y() - player.getY(), destination.z() - player.getZ());
+        if (!target.noCollision(player, box)) { playStaffTeleportFailure(player); return; }
+        player.teleportTo(target, destination.x(), destination.y(), destination.z(), player.getYRot(), player.getXRot());
+        if (spawnPoint) StaffTeleportState.clearSpawn(store, player.getTags(), player::removeTag);
+        else StaffTeleportState.clearDeath(store, player.getTags(), player::removeTag);
+        StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUUID(), target.getGameTime() + 20L);
+    }
+
+    private static void playStaffTeleportFailure(ServerPlayer player) {
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+    }
+
     private static void executeStaffMode(ServerPlayer player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -429,6 +483,14 @@ final class ForgePassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT) {
             teleportStaffForward(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT_LAST_DEATH) {
+            teleportStaffToStoredPosition(player, false);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT_SPAWN) {
+            teleportStaffToStoredPosition(player, true);
             return;
         }
 
@@ -604,9 +666,18 @@ final class ForgePassiveEffects {
         }
     }
 
+    @SubscribeEvent
+    public static void onPlayerClone(PlayerEvent.Clone event) {
+        StaffTeleportState.copyPersistentTags(event.getOriginal().getTags(), event.getEntity().getTags(),
+                event.getEntity()::addTag, event.getEntity()::removeTag);
+    }
+
     @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
+    public static void onLivingDeath    @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer victim) {
+            StaffTeleportState.recordDeath(dynamicStore(victim), victim.getX(), victim.getY(), victim.getZ(),
+                    victim.level().dimension().location().toString(), victim.getTags(), victim::addTag, victim::removeTag);
             SourceCounterService.onPlayerDeath(dynamicStore(victim));
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {

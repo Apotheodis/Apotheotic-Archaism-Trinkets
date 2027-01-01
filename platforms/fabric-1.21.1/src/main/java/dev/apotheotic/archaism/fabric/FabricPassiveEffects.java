@@ -12,6 +12,11 @@ import dev.apotheotic.archaism.common.combat.StaffAbilityScheduler;
 import dev.apotheotic.archaism.common.combat.StaffFangPattern;
 import dev.apotheotic.archaism.common.combat.StaffSummonCalculator;
 import dev.apotheotic.archaism.common.combat.StaffTeleportCalculator;
+import dev.apotheotic.archaism.common.combat.StaffTeleportState;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.world.chunk.ChunkStatus;
 
 import dev.apotheotic.archaism.common.effects.ActiveEffectCalculator;
 import dev.apotheotic.archaism.common.effects.AccessoryEffectService;
@@ -90,6 +95,9 @@ final class FabricPassiveEffects {
 
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(FabricPassiveEffects::onServerTick);
+        ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) ->
+                StaffTeleportState.copyPersistentTags(oldPlayer.getCommandTags(), newPlayer.getCommandTags(),
+                        newPlayer::addCommandTag, newPlayer::removeCommandTag));
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!world.isClient && player instanceof ServerPlayerEntity serverPlayer) {
                 performConsciousStar(serverPlayer);
@@ -123,6 +131,9 @@ final class FabricPassiveEffects {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayerEntity player) {
+                StaffTeleportState.recordDeath(dynamicStore(player), player.getX(), player.getY(), player.getZ(),
+                        player.getWorld().getRegistryKey().getValue().toString(), player.getCommandTags(),
+                        player::addCommandTag, player::removeCommandTag);
                 SourceCounterService.onPlayerDeath(dynamicStore(player));
             }
         });
@@ -174,8 +185,10 @@ final class FabricPassiveEffects {
             case ON_COOLDOWN -> player.sendMessage(Text.literal(
                     "Cooldown: " + (long) Math.ceil(result.remainingCooldownTicks() / 20.0D) + "s"), true);
             case ACTIVATED -> {
-                StaffAbilityScheduler.schedule(player.getUuid(),
+                boolean ready = result.mode().sourceModeId() != 15 || captureStaffSpawnTarget(player);
+                if (ready) StaffAbilityScheduler.schedule(player.getUuid(),
                         tick + result.mode().delayTicks(), result.mode().sourceModeId());
+                else playStaffTeleportFailure(player);
                 damageStaffMainHand(player);
             }
             default -> { }
@@ -474,6 +487,50 @@ final class FabricPassiveEffects {
                 24, 0.35D, 0.45D, 0.35D, 0.2D);
     }
 
+    private static boolean captureStaffSpawnTarget(ServerPlayerEntity player) {
+        BlockPos spawn = player.getSpawnPointPosition();
+        if (spawn == null) return false;
+        StaffTeleportState.recordSpawn(dynamicStore(player), spawn.getX() + 0.5D, spawn.getY() + 1.0D,
+                spawn.getZ() + 0.5D, player.getSpawnPointDimension().getValue().toString(),
+                player.getCommandTags(), player::addCommandTag, player::removeCommandTag);
+        return true;
+    }
+
+    private static void teleportStaffToStoredPosition(ServerPlayerEntity player, boolean spawnPoint) {
+        SourceDynamicPropertyStore store = dynamicStore(player);
+        StaffTeleportState.Position destination = spawnPoint
+                ? StaffTeleportState.spawn(store, player.getCommandTags())
+                : StaffTeleportState.death(store, player.getCommandTags());
+        if (destination == null) {
+            if (!spawnPoint) StaffAbilityScheduler.scheduleTeleportArrivalFeedback(
+                    player.getUuid(), player.getServerWorld().getTime() + 20L);
+            else playStaffTeleportFailure(player);
+            return;
+        }
+        Identifier id = Identifier.tryParse(destination.dimension());
+        if (id == null) { playStaffTeleportFailure(player); return; }
+        var target = player.getServer().getWorld(RegistryKey.of(RegistryKeys.WORLD, id));
+        if (target == null) { playStaffTeleportFailure(player); return; }
+        BlockPos block = BlockPos.ofFloored(destination.x(), destination.y(), destination.z());
+        if (!target.isInBuildLimit(block) || !target.getWorldBorder().contains(block)) {
+            playStaffTeleportFailure(player); return;
+        }
+        target.getChunkManager().getChunk(block.getX() >> 4, block.getZ() >> 4, ChunkStatus.FULL, true);
+        var box = player.getBoundingBox().offset(destination.x() - player.getX(),
+                destination.y() - player.getY(), destination.z() - player.getZ());
+        if (!target.isSpaceEmpty(player, box)) { playStaffTeleportFailure(player); return; }
+        player.teleport(target, destination.x(), destination.y(), destination.z(), player.getYaw(), player.getPitch());
+        if (spawnPoint) StaffTeleportState.clearSpawn(store, player.getCommandTags(), player::removeCommandTag);
+        else StaffTeleportState.clearDeath(store, player.getCommandTags(), player::removeCommandTag);
+        StaffAbilityScheduler.scheduleTeleportArrivalFeedback(player.getUuid(), target.getTime() + 20L);
+    }
+
+    private static void playStaffTeleportFailure(ServerPlayerEntity player) {
+        player.getServerWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BASS,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+    }
+
     private static void executeStaffMode(ServerPlayerEntity player, StaffAbilityCalculator.Mode mode) {
         if (player.isRemoved() || !player.isAlive()) return;
         if (mode.kind() == StaffAbilityCalculator.Kind.SELF_HEAL) {
@@ -506,6 +563,14 @@ final class FabricPassiveEffects {
 
         if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT) {
             teleportStaffForward(player);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT_LAST_DEATH) {
+            teleportStaffToStoredPosition(player, false);
+            return;
+        }
+        if (mode.kind() == StaffAbilityCalculator.Kind.TELEPORT_SPAWN) {
+            teleportStaffToStoredPosition(player, true);
             return;
         }
 

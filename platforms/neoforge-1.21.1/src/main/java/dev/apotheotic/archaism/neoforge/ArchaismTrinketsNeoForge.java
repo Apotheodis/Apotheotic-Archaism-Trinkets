@@ -37,6 +37,7 @@ public final class ArchaismTrinketsNeoForge {
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onRightClickItem);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onLivingDamage);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onLivingDeath);
+        NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onPlayerClone);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onBlockBreak);
         LOGGER.info("Registered {} Archaism item profiles.", GeneratedItemProfiles.PROFILES.size());
     }
