@@ -22,10 +22,9 @@ public final class AccessoryRuntimeData {
     public static final List<ActiveEffectRule> ACTIVE_EFFECT_RULES = GeneratedActiveEffectCatalog.RULES;
     public static final List<ActiveEffectRule> RETALIATORY_EFFECT_RULES = GeneratedRetaliatoryEffectCatalog.RULES;
     public static final Map<String, Set<String>> IMMUNITIES = GeneratedPassiveImmunityCatalog.IMMUNITIES;
+    private static final Set<String> EXTERNAL_RUNTIME_OWNER_KEYS = Set.of("new:ambar_totem_charm");
     private static final Set<String> ACCESSORY_OWNER_KEYS = buildAccessoryOwnerKeys();
     private static final Set<String> RUNTIME_OWNER_KEYS = buildRuntimeOwnerKeys();
-    /** Optional companion item with no bundled Bedrock item definition; activated only by an explicit runtime owner tag. */
-    private static final Set<String> EXTERNAL_RUNTIME_OWNER_KEYS = Set.of("new:ambar_totem_charm");
 
     private AccessoryRuntimeData() {}
 
