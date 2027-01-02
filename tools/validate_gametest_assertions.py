@@ -81,6 +81,9 @@ def main() -> int:
         else:
             hydra_required = (
                 "public static void hydraFireballReflectsWhenDamaged(GameTestHelper helper)",
+                "import net.minecraft.world.phys.Vec3;",
+                "new Vec3(0.0D, 1.0D, 0.0D)",
+                "Vec3 initialVelocity = fireball.getDeltaMovement();",
                 "level.addFreshEntity(fireball)",
                 "level.damageSources().playerAttack(attacker)",
                 "fireball.getOwner() == attacker",
