@@ -22,7 +22,10 @@ public final class AccessoryRuntimeData {
     public static final List<ActiveEffectRule> ACTIVE_EFFECT_RULES = GeneratedActiveEffectCatalog.RULES;
     public static final List<ActiveEffectRule> RETALIATORY_EFFECT_RULES = GeneratedRetaliatoryEffectCatalog.RULES;
     public static final Map<String, Set<String>> IMMUNITIES = GeneratedPassiveImmunityCatalog.IMMUNITIES;
-    private static final Set<String> EXTERNAL_RUNTIME_OWNER_KEYS = Set.of("new:ambar_totem_charm");
+    private static final Set<String> EXTERNAL_RUNTIME_OWNER_KEYS = Set.of(
+            "new:ambar_totem_charm",
+            "twm:voodoo_doll"
+    );
     private static final Set<String> ACCESSORY_OWNER_KEYS = buildAccessoryOwnerKeys();
     private static final Set<String> RUNTIME_OWNER_KEYS = buildRuntimeOwnerKeys();
 
@@ -63,9 +66,9 @@ public final class AccessoryRuntimeData {
         for (String immunityOwnerKey : IMMUNITIES.keySet()) {
             if (!ACCESSORY_OWNER_KEYS.contains(immunityOwnerKey)) keys.add(immunityOwnerKey);
         }
-        // The original Bedrock handler supports this optional companion owner key,
-        // but its item definition is not present in our bundled source archives.
-        // Native integrations must add the tag only while the external accessory is equipped.
+        // The Bedrock victim-hit handler references these optional companion owner keys,
+        // but neither item definition is present in our bundled source archives.
+        // Native integrations must add each tag only while that external accessory is equipped.
         keys.addAll(EXTERNAL_RUNTIME_OWNER_KEYS);
         return Set.copyOf(keys);
     }
