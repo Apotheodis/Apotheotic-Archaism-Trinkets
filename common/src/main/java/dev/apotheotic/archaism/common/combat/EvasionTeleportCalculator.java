@@ -20,20 +20,26 @@ public final class EvasionTeleportCalculator {
      * Projects the Bedrock eight-attempt evasion samples to candidate feet blocks.
      * The adapter should choose the first candidate with air at feet and non-air below.
      */
+    public static Candidate evasionCandidate(
+            double originX, double originY, double originZ, Offset sample
+    ) {
+        if (!validOrigin(originX, originY, originZ) || !validOffset(sample)) return null;
+        int blockX = floor(originX + sample.x());
+        int blockY = floor(originY);
+        int blockZ = floor(originZ + sample.z());
+        return new Candidate(blockX, blockY, blockZ,
+                blockX + 0.5D, blockY, blockZ + 0.5D,
+                squaredDistance(originX, originY, originZ, blockX, blockY, blockZ));
+    }
+
     public static List<Candidate> evasionCandidates(
             double originX, double originY, double originZ, List<Offset> samples
     ) {
-        if (!validOrigin(originX, originY, originZ) || samples == null || samples.isEmpty()
-                || samples.size() > EVASION_ATTEMPTS) return List.of();
-        int blockY = floor(originY);
+        if (samples == null || samples.isEmpty() || samples.size() > EVASION_ATTEMPTS) return List.of();
         List<Candidate> candidates = new ArrayList<>(samples.size());
         for (Offset sample : samples) {
-            if (!validOffset(sample)) continue;
-            int blockX = floor(originX + sample.x());
-            int blockZ = floor(originZ + sample.z());
-            candidates.add(new Candidate(blockX, blockY, blockZ,
-                    blockX + 0.5D, blockY, blockZ + 0.5D,
-                    squaredDistance(originX, originY, originZ, blockX, blockY, blockZ)));
+            Candidate candidate = evasionCandidate(originX, originY, originZ, sample);
+            if (candidate != null) candidates.add(candidate);
         }
         return List.copyOf(candidates);
     }

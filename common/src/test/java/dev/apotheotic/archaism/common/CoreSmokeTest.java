@@ -411,6 +411,14 @@ public final class CoreSmokeTest {
                 || evasionCandidates.get(1).blockZ() != 5) {
             throw new AssertionError("Evasion candidates must preserve Bedrock floor/center/attempt-order projection");
         }
+        EvasionTeleportCalculator.Candidate firstEvasionAttempt =
+                EvasionTeleportCalculator.evasionCandidate(
+                        0.2D, 64.9D, -0.2D, new EvasionTeleportCalculator.Offset(0.0D, 0.0D));
+        if (firstEvasionAttempt == null || firstEvasionAttempt.blockX() != 0
+                || firstEvasionAttempt.blockY() != 64 || firstEvasionAttempt.blockZ() != -1
+                || EvasionTeleportCalculator.evasionCandidate(0, 64, 0, null) != null) {
+            throw new AssertionError("Single-sample evasion projection must support lazy source-ordered attempts");
+        }
         List<EvasionTeleportCalculator.Candidate> fireCandidates =
                 EvasionTeleportCalculator.fireEscapeCandidates(
                         0.2D, 64.9D, -0.2D,
