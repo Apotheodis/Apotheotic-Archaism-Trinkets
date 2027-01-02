@@ -199,7 +199,7 @@ jobs:
           modloader: ${{ matrix.modloader }}
           java: ${{ matrix.java-version }}
           mc-runtime-test: ${{ matrix.runtime-test-loader }}
-          mc-runtime-test-version: latest
+          mc-runtime-test-version: 5.1.0
           fabric-api: ${{ matrix.fabric-api-version }}
           dummy-assets: true
           xvfb: true
