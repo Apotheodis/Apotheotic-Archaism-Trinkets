@@ -1904,7 +1904,8 @@ final class FabricPassiveEffects {
             if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
                     || !world.isInBuildLimit(below)
                     || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
-            if (!world.getBlockState(target).isAir() || world.getBlockState(below).isAir()) continue;
+            if (!world.getBlockState(target).isOf(net.minecraft.block.Blocks.AIR)
+                    || world.getBlockState(below).isOf(net.minecraft.block.Blocks.AIR)) continue;
             var destinationBox = player.getBoundingBox().offset(
                     candidate.destinationX() - player.getX(),
                     candidate.destinationY() - player.getY(),
@@ -1940,7 +1941,7 @@ final class FabricPassiveEffects {
             if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
                     || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
             if (!world.getBlockState(target).isOf(net.minecraft.block.Blocks.WATER)
-                    || !world.getBlockState(target.up()).isAir()) continue;
+                    || !world.getBlockState(target.up()).isOf(net.minecraft.block.Blocks.AIR)) continue;
             player.teleport(world, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
                     player.getYaw(), player.getPitch());
             world.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,

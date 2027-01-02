@@ -1747,7 +1747,8 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
             BlockPos below = target.below();
             if (!level.isInWorldBounds(target) || !level.isInWorldBounds(target.above())
                     || !level.isInWorldBounds(below) || !level.hasChunkAt(target)) continue;
-            if (!level.getBlockState(target).isAir() || level.getBlockState(below).isAir()) continue;
+            if (!level.getBlockState(target).is(net.minecraft.world.level.block.Blocks.AIR)
+                    || level.getBlockState(below).is(net.minecraft.world.level.block.Blocks.AIR)) continue;
             AABB destinationBox = player.getBoundingBox().move(
                     candidate.destinationX() - player.getX(),
                     candidate.destinationY() - player.getY(),
@@ -1783,7 +1784,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!level.isInWorldBounds(target) || !level.isInWorldBounds(target.above())
                     || !level.hasChunkAt(target)) continue;
             if (!level.getBlockState(target).is(net.minecraft.world.level.block.Blocks.WATER)
-                    || !level.getBlockState(target.above()).isAir()) continue;
+                    || !level.getBlockState(target.above()).is(net.minecraft.world.level.block.Blocks.AIR)) continue;
             player.teleportTo(level, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
                     player.getYRot(), player.getXRot());
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,

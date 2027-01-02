@@ -180,20 +180,6 @@ final class FabricPassiveEffects {
             }
             return true;
         });
-        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
-            if (!(entity instanceof ServerPlayerEntity victim)
-                    || APPLYING_SPIKES.get()
-                    || victim.getCommandTags().contains("arena:cursed_active")) return true;
-            double healthBefore = Math.max(0.0D, victim.getHealth() + damageAmount);
-            if (healthBefore <= 0.0D) return true;
-            double fatalHealth = victim.getHealth();
-            victim.setHealth((float) healthBefore);
-            boolean refunded = applyPlayerEvasion(victim, damageAmount, source.getName(),
-                    source.getSource() instanceof ProjectileEntity, healthBefore, 0.0D);
-            if (refunded) return false;
-            victim.setHealth((float) fatalHealth);
-            return true;
-        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayerEntity player) {
                 StaffAbilityScheduler.clear(player.getUuid());
@@ -1890,7 +1876,8 @@ final class FabricPassiveEffects {
             if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
                     || !world.isInBuildLimit(below)
                     || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
-            if (!world.getBlockState(target).isAir() || world.getBlockState(below).isAir()) continue;
+            if (!world.getBlockState(target).isOf(net.minecraft.block.Blocks.AIR)
+                    || world.getBlockState(below).isOf(net.minecraft.block.Blocks.AIR)) continue;
             var destinationBox = player.getBoundingBox().offset(
                     candidate.destinationX() - player.getX(),
                     candidate.destinationY() - player.getY(),
@@ -1926,7 +1913,7 @@ final class FabricPassiveEffects {
             if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
                     || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
             if (!world.getBlockState(target).isOf(net.minecraft.block.Blocks.WATER)
-                    || !world.getBlockState(target.up()).isAir()) continue;
+                    || !world.getBlockState(target.up()).isOf(net.minecraft.block.Blocks.AIR)) continue;
             player.teleport(world, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
                     player.getYaw(), player.getPitch());
             world.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,
