@@ -48,12 +48,12 @@ public final class StaffSkeletonSummonCalculator {
         return level >= 10 ? 18 : level >= 6 ? 17 : 16;
     }
 
-    /** Native fallbacks are explicit approximations because the four custom source entity definitions are absent. */
+    /** Native Java entity types used to approximate the four source summon profiles. */
     public static String javaFallbackEntityId(SourceVariant variant) {
         return switch (variant) {
             case SKELETON, PARCHED -> "minecraft:skeleton";
             case STRAY -> "minecraft:stray";
-            case SKELETON_PIGLIN -> "minecraft:wither_skeleton";
+            case SKELETON_PIGLIN -> "minecraft:piglin";
         };
     }
 

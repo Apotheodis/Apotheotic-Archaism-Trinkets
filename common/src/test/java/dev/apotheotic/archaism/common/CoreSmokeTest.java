@@ -695,7 +695,7 @@ public final class CoreSmokeTest {
                 || !StaffSkeletonSummonCalculator.javaFallbackEntityId(
                         StaffSkeletonSummonCalculator.SourceVariant.STRAY).equals("minecraft:stray")
                 || !StaffSkeletonSummonCalculator.javaFallbackEntityId(
-                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN).equals("minecraft:wither_skeleton")) {
+                        StaffSkeletonSummonCalculator.SourceVariant.SKELETON_PIGLIN).equals("minecraft:piglin")) {
             throw new AssertionError("Summon Skeletons source gate, timing, context variants or fallback mapping changed");
         }
         if (StaffSkeletonSummonCalculator.PARCHED_MOVEMENT_SPEED != 0.26D) {

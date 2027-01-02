@@ -367,15 +367,15 @@ final class NeoForgePassiveEffects {
             return;
         }
 
-        if (!mob.getTags().contains(StaffSummonCalculator.ANGELIC_VEX_SOURCE_TAG)
-                || (mob.getTarget() != null && mob.getTarget().isAlive())) return;
-        Monster nearest = player.serverLevel().getEntitiesByType(
-                EntityTypeTest.forClass(Monster.class),
-                mob.getBoundingBox().inflate(70.0D),
+        LivingEntity nearest = player.serverLevel().getEntitiesOfClass(
+                LivingEntity.class, mob.getBoundingBox().inflate(70.0D),
                 candidate -> candidate.isAlive() && candidate != mob && candidate != controller
+                        && candidate.getType().getCategory() == MobCategory.MONSTER
                         && !candidate.isAlliedTo(player) && mob.hasLineOfSight(candidate)
-                        && StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(mob.distanceToSqr(candidate)))
-                .stream().min(java.util.Comparator.comparingDouble(candidate -> mob.distanceToSqr(candidate))).orElse(null);
+                        && StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(
+                                mob.distanceToSqr(candidate)))
+                .stream().min(java.util.Comparator.comparingDouble(
+                        (LivingEntity candidate) -> mob.distanceToSqr(candidate))).orElse(null);
         if (nearest != null) mob.setTarget(nearest);
     }
 

@@ -491,15 +491,16 @@ final class FabricPassiveEffects {
             return;
         }
 
-        if (!mob.getCommandTags().contains(StaffSummonCalculator.ANGELIC_VEX_SOURCE_TAG)
-                || (mob.getTarget() != null && mob.getTarget().isAlive())) return;
-        Monster nearest = player.getServerWorld().getEntitiesByType(
-                net.minecraft.util.TypeFilter.instanceOf(Monster.class),
+        LivingEntity nearest = player.getServerWorld().getEntitiesByType(
+                net.minecraft.util.TypeFilter.instanceOf(LivingEntity.class),
                 mob.getBoundingBox().expand(70.0D),
                 candidate -> candidate.isAlive() && candidate != mob && candidate != controller
+                        && candidate.getType().getSpawnGroup() == SpawnGroup.MONSTER
                         && !candidate.isTeammate(player) && mob.canSee(candidate)
-                        && StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(mob.squaredDistanceTo(candidate)))
-                .stream().min(java.util.Comparator.comparingDouble(candidate -> mob.squaredDistanceTo(candidate))).orElse(null);
+                        && StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(
+                                mob.squaredDistanceTo(candidate)))
+                .stream().min(java.util.Comparator.comparingDouble(
+                        (LivingEntity candidate) -> mob.squaredDistanceTo(candidate))).orElse(null);
         if (nearest != null) mob.setTarget(nearest);
     }
 
@@ -521,7 +522,7 @@ final class FabricPassiveEffects {
 
     private static void replaceOwnedSummonTimestampTag(MobEntity mob, String prefix, String replacement) {
         for (String tag : new ArrayList<>(mob.getCommandTags())) {
-            if (tag.startsWith(prefix)) mob.removeCommandTag(tag);
+            if (tag.startsWith(prefix)) mob.getCommandTags().remove(tag);
         }
         mob.addCommandTag(replacement);
     }
