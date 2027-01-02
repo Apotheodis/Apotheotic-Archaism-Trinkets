@@ -7,6 +7,9 @@ import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.world.GameMode;
 
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +20,19 @@ public final class ArchaismFabricGameTests implements FabricGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
     public void sourceGameplayRules(TestContext context) {
         verifySourceGameplayRules();
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void ambarTotemDamageEvent(TestContext context) {
+        ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
+        player.changeGameMode(GameMode.SURVIVAL);
+        player.addCommandTag("new:ambar_totem_charm");
+        player.damage(player.getDamageSources().magic(), 1.0F);
+        var healthBoost = player.getStatusEffect(StatusEffects.HEALTH_BOOST);
+        require(healthBoost != null && healthBoost.getAmplifier() == 1
+                && healthBoost.getDuration() > 0,
+                "Ambar Totem did not apply Health Boost II through the damage event");
         context.complete();
     }
 

@@ -6,6 +6,8 @@ import dev.apotheotic.archaism.common.state.SourceCounterService;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -20,6 +22,18 @@ public final class ArchaismForgeGameTests {
     @GameTest(template = "empty", templateNamespace = "minecraft")
     public static void sourceGameplayRules(GameTestHelper helper) {
         verifySourceGameplayRules();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void ambarTotemDamageEvent(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayer(false);
+        player.addTag("new:ambar_totem_charm");
+        player.hurt(player.damageSources().magic(), 1.0F);
+        var healthBoost = player.getEffect(MobEffects.HEALTH_BOOST);
+        require(healthBoost != null && healthBoost.getAmplifier() == 1
+                && healthBoost.getDuration() > 0,
+                "Ambar Totem did not apply Health Boost II through the damage event");
         helper.succeed();
     }
 

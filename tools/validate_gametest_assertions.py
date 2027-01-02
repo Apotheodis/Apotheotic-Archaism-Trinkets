@@ -36,6 +36,40 @@ def main() -> int:
         if missing:
             failures.extend(f"{path.relative_to(ROOT)}: missing {fragment!r}" for fragment in missing)
         assertions = tuple(fragment for fragment in REQUIRED if fragment in source)
+        if path.parts[1] == "fabric":
+            event_required = (
+                "public void ambarTotemDamageEvent(TestContext context)",
+                "context.createMockCreativeServerPlayerInWorld()",
+                'player.addCommandTag("new:ambar_totem_charm")',
+                "player.damage(player.getDamageSources().magic(), 1.0F)",
+                "player.getStatusEffect(StatusEffects.HEALTH_BOOST)",
+                "Health Boost II through the damage event",
+            )
+        elif "forge-1.20.1" in str(path):
+            event_required = (
+                "public static void ambarTotemDamageEvent(GameTestHelper helper)",
+                "helper.makeMockServerPlayer(false)",
+                'player.addTag("new:ambar_totem_charm")',
+                "player.hurt(player.damageSources().magic(), 1.0F)",
+                "player.getEffect(MobEffects.HEALTH_BOOST)",
+                "Health Boost II through the damage event",
+            )
+        else:
+            event_required = (
+                "public static void ambarTotemDamageEvent(GameTestHelper helper)",
+                "helper.makeMockServerPlayerInLevel()",
+                "GameType.SURVIVAL",
+                'player.addTag("new:ambar_totem_charm")',
+                "player.hurt(player.damageSources().magic(), 1.0F)",
+                "player.getEffect(MobEffects.HEALTH_BOOST)",
+                "Health Boost II through the damage event",
+            )
+        missing_event = [fragment for fragment in event_required if fragment not in source]
+        if missing_event:
+            failures.extend(
+                f"{path.relative_to(ROOT)}: missing event-level assertion {fragment!r}"
+                for fragment in missing_event
+            )
         if reference is None:
             reference = assertions
         elif assertions != reference:
@@ -46,7 +80,7 @@ def main() -> int:
         for failure in failures:
             print(f"- {failure}", file=sys.stderr)
         return 1
-    print("Four-loader GameTest assertion sets match: evasion, Wither Mask, Ambar Totem and Shrink Impressions.")
+    print("Four-loader GameTest assertions match, including Ambar Totem live damage-event coverage.")
     return 0
 
 
