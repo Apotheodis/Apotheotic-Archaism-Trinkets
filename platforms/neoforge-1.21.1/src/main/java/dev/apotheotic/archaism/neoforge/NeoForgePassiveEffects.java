@@ -51,7 +51,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Evoker;
@@ -1702,7 +1702,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
                 incomingDamage, armorSourceIds, owners, attacker instanceof Monster);
         AttackerFamilyRetaliationCalculator.Outcome familyOutcome =
                 AttackerFamilyRetaliationCalculator.calculate(owners,
-                        attacker != null && attacker.getMobType() == MobType.UNDEAD,
+                        attacker != null && attacker.getType().is(EntityTypeTags.UNDEAD),
                         attacker instanceof Player);
         boolean offhandIsShield = BuiltInRegistries.ITEM.getKey(victim.getOffhandItem().getItem()).toString().equals("minecraft:shield");
         int blessedShieldRoll = owners.contains("arena:archaic_blessed_shield_archaiccharm")
