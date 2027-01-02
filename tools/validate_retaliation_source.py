@@ -58,6 +58,56 @@ def main() -> int:
         "Ambar Totem must grant hidden Health Boost II for 330 ticks on victim damage",
     )
 
+    require_pattern(
+        source,
+        r"const\s+EvasionChanceMap\s*=\s*\{\s*"
+        r"['\"]arena:black_belt_body['\"]\s*:\s*10\s*,\s*"
+        r"['\"]arena:deformed_cross_talisman['\"]\s*:\s*15\s*,\s*"
+        r"['\"]twm:strong_ender_ring_witherring['\"]\s*:\s*10\s*,\s*"
+        r"['\"]twm:strong_ender_ring_witherringdown['\"]\s*:\s*10\s*,\s*"
+        r"['\"]arena:rune_of_clarity_rune['\"]\s*:\s*4\s*,\s*"
+        r"['\"]arena:rune_of_clarity_runedown['\"]\s*:\s*4\s*,?\s*\}",
+        "source evasion accessory percentages must remain 10, 15, 10, 10, 4 and 4",
+    )
+    require_pattern(
+        source,
+        r"if\s*\(\s*piece\.startsWith\(\s*['\"]arena:fallen_marble_['\"]\s*\)\s*\)\s*\{\s*evasionChance\s*-=\s*3\s*\}",
+        "each Fallen Marble armor piece must subtract three evasion points",
+    )
+    require_pattern(
+        source,
+        r"if\s*\(\s*evasionChance\s*>\s*0\s*&&\s*Math\.ceil\(\s*Math\.random\(\)\s*\*\s*100\s*\)\s*<=\s*evasionChance\s*\)\s*\{\s*"
+        r"evasion\(\s*hurtEntity\s*\)\s*;\s*healthComp\.setCurrentValue\(\s*health\s*\+\s*damage\s*\)\s*;\s*\}",
+        "successful percentage evasion must teleport and restore the full incoming damage",
+    )
+    require_pattern(
+        source,
+        r"if\s*\(\s*\(\s*tags\.has\(\s*['\"]arena:chorus_totem_talisman['\"]\s*\)\s*\|\|\s*"
+        r"tags\.has\(\s*['\"]arena:ethereal_sight_mask_face['\"]\s*\)\s*\|\|\s*"
+        r"tags\.has\(\s*['\"]arena:feared_end_hat_face['\"]\s*\)\s*\)\s*&&\s*"
+        r"!\s*damagecauses\.includes\(\s*damageSource\.cause\s*\)\s*\)\s*\{\s*evasion\(\s*hurtEntity\s*\)\s*;\s*\}",
+        "Chorus/Ethereal/Feared generic evasion must exclude fire, lava, fireTick and fall",
+    )
+    require_pattern(
+        source,
+        r"if\s*\(\s*tags\.has\(\s*['\"]eu:ender_ring_ring['\"]\s*\)\s*&&\s*damage\s*<=\s*15\s*\)\s*\{\s*evasion\(\s*hurtEntity\s*\)\s*\}",
+        "Ender Ring must independently evade damage at or below 15",
+    )
+    require_pattern(
+        source,
+        r"function\s+evasiveFire\(\s*entity\s*,\s*damageSource\s*\)\s*\{\s*"
+        r"if\s*\(\s*!\s*entity\?\.isValid\(\s*\)\s*\)\s*return\s*;\s*"
+        r"if\s*\(\s*!\s*\[\s*['\"]fire['\"]\s*,\s*['\"]lava['\"]\s*,\s*['\"]fireTick['\"]\s*\]\.includes\(\s*damageSource\?\.cause\s*\)\s*\)\s*return",
+        "Ethereal/Feared fire escape must be restricted to fire, lava and fireTick",
+    )
+    require_pattern(
+        source,
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:ethereal_sight_mask_face['\"]\s*\)\s*&&\s*"
+        r"damagecauseprojectile\.includes\(\s*damageSource\.cause\s*\)\s*\)\s*\{\s*"
+        r"healthComp\.setCurrentValue\(\s*health\s*\+\s*damage\s*\)\s*;\s*\}",
+        "Ethereal Sight must restore projectile damage",
+    )
+
     # Source-specific attacker-family handlers: undead receive Marble, players receive Fallen.
     require_pattern(
         source,

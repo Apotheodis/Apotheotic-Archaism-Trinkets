@@ -6,6 +6,7 @@ import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.RandomShieldRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.EvasionCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -310,6 +311,85 @@ public final class CoreSmokeTest {
                 || Math.abs(stackedRandomProcs.damageMultiplier() - 0.8D) > 1.0e-9
                 || stackedRandomProcs.attackerSlownessTicks() != 100) {
             throw new AssertionError("All source random shield/amulet procs must stack independently");
+        }
+        EvasionCalculator.Outcome fullEvasionSet = EvasionCalculator.calculate(
+                Set.of("arena:black_belt_body", "arena:deformed_cross_talisman",
+                        "twm:strong_ender_ring_witherring", "twm:strong_ender_ring_witherringdown",
+                        "arena:rune_of_clarity_rune", "arena:rune_of_clarity_runedown"),
+                List.of(), 20.0D, EvasionCalculator.DamageCause.OTHER, 53);
+        EvasionCalculator.Outcome fullEvasionSetMiss = EvasionCalculator.calculate(
+                Set.of("arena:black_belt_body", "arena:deformed_cross_talisman",
+                        "twm:strong_ender_ring_witherring", "twm:strong_ender_ring_witherringdown",
+                        "arena:rune_of_clarity_rune", "arena:rune_of_clarity_runedown"),
+                List.of(), 20.0D, EvasionCalculator.DamageCause.OTHER, 54);
+        if (fullEvasionSet.evasionChancePercent() != 53
+                || !fullEvasionSet.randomTeleport()
+                || !fullEvasionSet.refundIncomingDamage()
+                || fullEvasionSet.normalTeleportCount() != 1
+                || fullEvasionSetMiss.randomTeleport()) {
+            throw new AssertionError("Six source evasion accessories must stack to 53% with exact roll boundaries");
+        }
+        EvasionCalculator.Outcome fallenMarbleBoundary = EvasionCalculator.calculate(
+                Set.of("arena:black_belt_body"),
+                List.of("arena:fallen_marble_helmet", "arena:fallen_marble_chestplate"),
+                20.0D, EvasionCalculator.DamageCause.OTHER, 4);
+        EvasionCalculator.Outcome fallenMarbleMiss = EvasionCalculator.calculate(
+                Set.of("arena:black_belt_body"),
+                List.of("arena:fallen_marble_helmet", "arena:fallen_marble_chestplate"),
+                20.0D, EvasionCalculator.DamageCause.OTHER, 5);
+        if (fallenMarbleBoundary.evasionChancePercent() != 4
+                || !fallenMarbleBoundary.randomTeleport() || fallenMarbleMiss.randomTeleport()) {
+            throw new AssertionError("Each Fallen Marble armor piece must subtract three evasion points");
+        }
+        EvasionCalculator.Outcome negativeEvasionChance = EvasionCalculator.calculate(
+                Set.of(), List.of("arena:fallen_marble_helmet", "arena:fallen_marble_chestplate"),
+                20.0D, EvasionCalculator.DamageCause.OTHER, 1);
+        if (negativeEvasionChance.evasionChancePercent() != -6 || negativeEvasionChance.randomTeleport()) {
+            throw new AssertionError("Negative evasion chance must not trigger a random teleport");
+        }
+        EvasionCalculator.Outcome chorusProjectile = EvasionCalculator.calculate(
+                Set.of("arena:chorus_totem_talisman"), List.of(), 40.0D,
+                EvasionCalculator.DamageCause.PROJECTILE, 100);
+        EvasionCalculator.Outcome chorusFire = EvasionCalculator.calculate(
+                Set.of("arena:chorus_totem_talisman"), List.of(), 40.0D,
+                EvasionCalculator.DamageCause.FIRE, 100);
+        EvasionCalculator.Outcome chorusFall = EvasionCalculator.calculate(
+                Set.of("arena:chorus_totem_talisman"), List.of(), 40.0D,
+                EvasionCalculator.DamageCause.FALL, 100);
+        if (!chorusProjectile.itemTeleport() || chorusFire.itemTeleport() || chorusFall.itemTeleport()) {
+            throw new AssertionError("Chorus Totem evasion must exclude fire, lava, fireTick and fall causes");
+        }
+        EvasionCalculator.Outcome enderRingBoundary = EvasionCalculator.calculate(
+                Set.of("eu:ender_ring_ring"), List.of(), 15.0D,
+                EvasionCalculator.DamageCause.FALL, 100);
+        EvasionCalculator.Outcome enderRingOver = EvasionCalculator.calculate(
+                Set.of("eu:ender_ring_ring"), List.of(), 15.01D,
+                EvasionCalculator.DamageCause.FALL, 100);
+        if (!enderRingBoundary.enderRingTeleport() || enderRingOver.enderRingTeleport()) {
+            throw new AssertionError("Ender Ring must evade damage of 15 or less and no more");
+        }
+        EvasionCalculator.Outcome stackedEvasion = EvasionCalculator.calculate(
+                Set.of("arena:black_belt_body", "arena:chorus_totem_talisman", "eu:ender_ring_ring"),
+                List.of(), 15.0D, EvasionCalculator.DamageCause.OTHER, 1);
+        if (stackedEvasion.normalTeleportCount() != 3 || !stackedEvasion.refundIncomingDamage()) {
+            throw new AssertionError("Percentage, accessory and Ender Ring evasion triggers must stack independently");
+        }
+        EvasionCalculator.Outcome etherealFire = EvasionCalculator.calculate(
+                Set.of("arena:ethereal_sight_mask_face"), List.of(), 20.0D,
+                EvasionCalculator.DamageCause.LAVA, 100);
+        EvasionCalculator.Outcome fearedFire = EvasionCalculator.calculate(
+                Set.of("arena:feared_end_hat_face"), List.of(), 20.0D,
+                EvasionCalculator.DamageCause.FIRE_TICK, 100);
+        EvasionCalculator.Outcome etherealProjectile = EvasionCalculator.calculate(
+                Set.of("arena:ethereal_sight_mask_face"), List.of(), 20.0D,
+                EvasionCalculator.DamageCause.PROJECTILE, 100);
+        EvasionCalculator.Outcome fearedProjectile = EvasionCalculator.calculate(
+                Set.of("arena:feared_end_hat_face"), List.of(), 20.0D,
+                EvasionCalculator.DamageCause.PROJECTILE, 100);
+        if (!etherealFire.evasiveFire() || !fearedFire.evasiveFire()
+                || !etherealProjectile.itemTeleport() || !etherealProjectile.refundIncomingDamage()
+                || !fearedProjectile.itemTeleport() || fearedProjectile.refundIncomingDamage()) {
+            throw new AssertionError("Ethereal Sight and Feared End fire escape/projectile protection diverged from source");
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),
