@@ -210,4 +210,4 @@ jobs:
           dummy-assets: true
           xvfb: true
           cache-mc: github
-          headlessmc-command: '--jvm "-Djava.awt.headless=true -DMcRuntimeGameTest=false"'
+          headlessmc-command: '--jvm "-Djava.awt.headless=true -DMcRuntimeGameTest=true -DMcRuntimeGameTestMinExpectedGameTests=1 -Dfabric-api.gametest -Dforge.enableGameTest=true -Dneoforge.enableGameTest=true"'

@@ -1,0 +1,60 @@
+package dev.apotheotic.archaism.fabric;
+
+import dev.apotheotic.archaism.common.combat.EvasionCalculator;
+import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
+import dev.apotheotic.archaism.common.state.SourceCounterService;
+import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.gametest.v1.TestContext;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Source-backed common gameplay checks executed by Minecraft's GameTest server. */
+public final class ArchaismFabricGameTests {
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void sourceGameplayRules(TestContext context) {
+        verifySourceGameplayRules();
+        context.complete();
+    }
+
+    private static void verifySourceGameplayRules() {
+        Set<String> evasionOwners = Set.of(
+                "arena:black_belt_body", "arena:deformed_cross_talisman",
+                "twm:strong_ender_ring_witherring", "twm:strong_ender_ring_witherringdown",
+                "arena:rune_of_clarity_rune", "arena:rune_of_clarity_runedown");
+        EvasionCalculator.Outcome evasion = EvasionCalculator.calculate(
+                evasionOwners, List.of(), 20.0D, EvasionCalculator.DamageCause.OTHER, 53);
+        require(evasion.evasionChancePercent() == 53 && evasion.randomTeleport()
+                && evasion.refundIncomingDamage(), "53% evasion boundary did not resolve");
+
+        EvasionCalculator.Outcome witherMask = EvasionCalculator.calculate(
+                Set.of("arena:wither_mask_face"), List.of(), 30.0D,
+                EvasionCalculator.DamageCause.PROJECTILE, 100, 10.0D);
+        require(witherMask.witherMaskProjectileRefund() && witherMask.refundIncomingDamage(),
+                "Wither Mask projectile-health boundary did not resolve");
+
+        require(VictimHitAbilityCalculator.calculate(
+                Set.of("new:ambar_totem_charm"), false).grantHealthBoost(),
+                "Optional Ambar Totem owner did not grant its victim-hit ability");
+
+        Set<String> dynamicTags = new HashSet<>();
+        TaggedSourceDynamicPropertyStore store = new TaggedSourceDynamicPropertyStore(
+                () -> dynamicTags, dynamicTags::add, dynamicTags::remove);
+        Set<String> shrinkOwner = Set.of(SourceCounterService.SHRINK_IMPRESSIONS_BRACELET);
+        for (int hit = 1; hit <= 5; hit++) {
+            require(!SourceCounterService.onShrinkImpressionsHit(store, shrinkOwner, true),
+                    "Shrink Impressions triggered before hit six");
+        }
+        require(SourceCounterService.onShrinkImpressionsHit(store, shrinkOwner, true),
+                "Shrink Impressions did not trigger on hit six");
+        require(store.getInt(SourceCounterService.SHRINK_IMPRESSIONS_HITS, -1) == 0,
+                "Shrink Impressions counter did not reset after activation");
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
