@@ -36,7 +36,7 @@ def main() -> int:
         if missing:
             failures.extend(f"{path.relative_to(ROOT)}: missing {fragment!r}" for fragment in missing)
         assertions = tuple(fragment for fragment in REQUIRED if fragment in source)
-        if path.parts[1] == "fabric":
+        if path.parts[1].startswith("fabric-"):
             event_required = (
                 "public void ambarTotemDamageEvent(TestContext context)",
                 "context.createMockCreativeServerPlayerInWorld()",
@@ -70,13 +70,25 @@ def main() -> int:
                 f"{path.relative_to(ROOT)}: missing event-level assertion {fragment!r}"
                 for fragment in missing_event
             )
-        if path.parts[1] == "fabric":
+        if path.parts[1].startswith("fabric-"):
             hydra_required = (
                 "public void hydraFireballReflectsWhenDamaged(TestContext context)",
                 "context.getWorld().spawnEntity(fireball)",
                 "attacker.getDamageSources().playerAttack(attacker)",
                 "fireball.getOwner() == attacker",
                 "fireball.getVelocity().subtract(initialVelocity).lengthSquared()",
+            )
+        elif "forge-1.20.1" in str(path):
+            hydra_required = (
+                "public static void hydraFireballReflectsWhenDamaged(GameTestHelper helper)",
+                "import net.minecraft.world.phys.Vec3;",
+                "new Vec3(0.0D, 1.0D, 0.0D)",
+                "Vec3 initialVelocity = fireball.getDeltaMovement();",
+                "helper.makeMockServerPlayer(false)",
+                "level.addFreshEntity(fireball)",
+                "level.damageSources().playerAttack(attacker)",
+                "fireball.getOwner() == attacker",
+                "fireball.getDeltaMovement().subtract(initialVelocity).lengthSqr()",
             )
         else:
             hydra_required = (
