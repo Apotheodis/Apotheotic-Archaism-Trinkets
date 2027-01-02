@@ -49,7 +49,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.EntityGroup;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
@@ -1833,7 +1833,7 @@ final class FabricPassiveEffects {
                 incomingDamage, armorSourceIds, owners, attacker instanceof Monster);
         AttackerFamilyRetaliationCalculator.Outcome familyOutcome =
                 AttackerFamilyRetaliationCalculator.calculate(owners,
-                        attacker != null && attacker.getGroup() == EntityGroup.UNDEAD,
+                        attacker != null && attacker.getType().isIn(EntityTypeTags.UNDEAD),
                         attacker instanceof PlayerEntity);
 
         Runnable applySourceEffects = () -> {
