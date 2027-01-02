@@ -1,4 +1,4 @@
-package dev.apotheotic.archaism.forge;
+package dev.apotheotic.archaism.neoforge;
 
 import dev.apotheotic.archaism.common.combat.EvasionCalculator;
 import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
