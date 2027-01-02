@@ -1819,6 +1819,8 @@ final class FabricPassiveEffects {
         Set<String> owners = activeOwnerKeys(victim);
         int counterDamage = SourceCounterService.onPlayerDamaged(
                 dynamicStore(victim), owners, attacker != null && attacker != victim);
+        boolean shrinkImpressionsReady = SourceCounterService.onShrinkImpressionsHit(
+                dynamicStore(victim), owners, attacker != null && attacker != victim);
         String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
                 Registries.ITEM.getId(victim.getMainHandStack().getItem()).toString());
         String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
@@ -1854,6 +1856,9 @@ final class FabricPassiveEffects {
         Runnable applySourceEffects = () -> {
             if (outcome.healingAmount() > 0.0D && victim.isAlive()) {
                 victim.heal((float) outcome.healingAmount());
+            }
+            if (shrinkImpressionsReady && victim.isAlive()) {
+                victim.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 80, 1, false, false, true));
             }
             if (armorOutcome.bonusExperience() > 0) {
                 victim.addExperience(armorOutcome.bonusExperience());

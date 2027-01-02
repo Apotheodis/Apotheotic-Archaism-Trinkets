@@ -20,6 +20,8 @@ public final class SourceCounterService {
     public static final String MOMENTUM_RESET_AT = "archaism:momentum_reset_at";
     public static final String BLOOD_EMBLEM_RESET_AT = "archaism:blood_emblem_reset_at";
     public static final String BLOOD_EMBLEM_ACTIVE_TAG = "bloodemblem_active";
+    public static final String SHRINK_IMPRESSIONS_BRACELET = "arena:shrink_impressions_bracelet_charm";
+    public static final String SHRINK_IMPRESSIONS_HITS = "arena:shrinkHits";
 
     private static final int BELT_RESET_DELAY_TICKS = 240;
     private static final String BELT_RESET_AT = "archaism:belt_reset_at";
@@ -89,6 +91,22 @@ public final class SourceCounterService {
             }
         }
         return spikesDamage;
+    }
+
+    /**
+     * Count incoming hits from living attackers while Shrink Impressions is equipped.
+     * The source grants hidden Resistance II for 80 ticks on every sixth hit.
+     */
+    public static boolean onShrinkImpressionsHit(
+            SourceDynamicPropertyStore store,
+            Set<String> activeOwnerKeys,
+            boolean hasLivingAttacker
+    ) {
+        if (!hasLivingAttacker || !activeOwnerKeys.contains(SHRINK_IMPRESSIONS_BRACELET)) return false;
+        int hits = store.increment(SHRINK_IMPRESSIONS_HITS);
+        if (hits < 6) return false;
+        store.setInt(SHRINK_IMPRESSIONS_HITS, 0);
+        return true;
     }
 
     /**

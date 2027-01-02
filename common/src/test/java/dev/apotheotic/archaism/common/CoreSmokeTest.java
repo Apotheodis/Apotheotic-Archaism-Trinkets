@@ -1595,6 +1595,33 @@ public final class CoreSmokeTest {
                 || dynamic.getInt("heroshield", -1) != 0) {
             throw new AssertionError("Flesh Knuckles/Hero Shield third-hit retaliation failed: " + reflectedDamage);
         }
+        Set<String> shrinkOwners = Set.of(SourceCounterService.SHRINK_IMPRESSIONS_BRACELET);
+        if (SourceCounterService.onShrinkImpressionsHit(dynamic, shrinkOwners, false)
+                || dynamic.getInt(SourceCounterService.SHRINK_IMPRESSIONS_HITS, 0) != 0) {
+            throw new AssertionError("Shrink Impressions must ignore damage without a living attacker");
+        }
+        if (SourceCounterService.onShrinkImpressionsHit(dynamic, Set.of(), true)
+                || dynamic.getInt(SourceCounterService.SHRINK_IMPRESSIONS_HITS, 0) != 0) {
+            throw new AssertionError("Shrink Impressions must only count while equipped");
+        }
+        for (int hit = 1; hit <= 5; hit++) {
+            if (SourceCounterService.onShrinkImpressionsHit(dynamic, shrinkOwners, true)) {
+                throw new AssertionError("Shrink Impressions triggered before the sixth living-attacker hit");
+            }
+        }
+        if (dynamic.getInt(SourceCounterService.SHRINK_IMPRESSIONS_HITS, 0) != 5
+                || !SourceCounterService.onShrinkImpressionsHit(dynamic, shrinkOwners, true)
+                || dynamic.getInt(SourceCounterService.SHRINK_IMPRESSIONS_HITS, -1) != 0) {
+            throw new AssertionError("Shrink Impressions must grant its sixth-hit proc and reset its counter");
+        }
+        for (int hit = 1; hit <= 5; hit++) {
+            if (SourceCounterService.onShrinkImpressionsHit(dynamic, shrinkOwners, true)) {
+                throw new AssertionError("Shrink Impressions retriggered before a new six-hit cycle");
+            }
+        }
+        if (!SourceCounterService.onShrinkImpressionsHit(dynamic, shrinkOwners, true)) {
+            throw new AssertionError("Shrink Impressions failed to trigger on the next sixth-hit cycle");
+        }
 
         SourceCounterService.onMomentumBlockBroken(dynamic, Set.of(SourceCounterService.MOMENTUM_AMULET), 8000);
         if (dynamic.getInt(SourceCounterService.MOMENTUM_AMULET, 0) != 1) throw new AssertionError("Momentum counter did not increment");
