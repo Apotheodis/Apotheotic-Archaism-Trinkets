@@ -1696,7 +1696,7 @@ final class ForgePassiveEffects {
         int counterDamage = SourceCounterService.onPlayerDamaged(
                 dynamicStore(victim), owners, attacker != null && attacker != victim);
         boolean shrinkImpressionsReady = SourceCounterService.onShrinkImpressionsHit(
-                dynamicStore(victim), owners, attacker != null && attacker != victim);
+                dynamicStore(victim), owners, attacker != null);
         String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
                 BuiltInRegistries.ITEM.getKey(victim.getMainHandItem().getItem()).toString());
         String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,

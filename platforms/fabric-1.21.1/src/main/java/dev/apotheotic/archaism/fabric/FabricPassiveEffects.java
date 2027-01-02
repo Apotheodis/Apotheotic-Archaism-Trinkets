@@ -1820,7 +1820,7 @@ final class FabricPassiveEffects {
         int counterDamage = SourceCounterService.onPlayerDamaged(
                 dynamicStore(victim), owners, attacker != null && attacker != victim);
         boolean shrinkImpressionsReady = SourceCounterService.onShrinkImpressionsHit(
-                dynamicStore(victim), owners, attacker != null && attacker != victim);
+                dynamicStore(victim), owners, attacker != null);
         String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
                 Registries.ITEM.getId(victim.getMainHandStack().getItem()).toString());
         String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,

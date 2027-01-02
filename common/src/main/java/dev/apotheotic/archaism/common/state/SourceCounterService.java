@@ -100,9 +100,9 @@ public final class SourceCounterService {
     public static boolean onShrinkImpressionsHit(
             SourceDynamicPropertyStore store,
             Set<String> activeOwnerKeys,
-            boolean hasLivingAttacker
+            boolean hasAttacker
     ) {
-        if (!hasLivingAttacker || !activeOwnerKeys.contains(SHRINK_IMPRESSIONS_BRACELET)) return false;
+        if (!hasAttacker || !activeOwnerKeys.contains(SHRINK_IMPRESSIONS_BRACELET)) return false;
         int hits = store.increment(SHRINK_IMPRESSIONS_HITS);
         if (hits < 6) return false;
         store.setInt(SHRINK_IMPRESSIONS_HITS, 0);
