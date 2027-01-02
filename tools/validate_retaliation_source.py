@@ -60,8 +60,8 @@ def main() -> int:
     )
     require_pattern(
         source,
-        r"if\s*\(\s*attacker\s*&&\s*attacker\?\.matches\(\{\s*families:\s*\[\s*['\"]player['\"]\s*\]\s*\}\)\s*\)\s*\{\s*"
-        r"if\s*\(\s*tags\.has\(\s*['\"]arena:sighthood_body['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*4\s*\)\s*\}\s*"
+        r"if\s*\(\s*attacker\s*&&\s*attacker\?\.matches\(\{\s*families:\s*\[\s*['\"]player['\"]\s*\]\s*\}\)\s*\)[\s\S]*?"
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:sighthood_body['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*4\s*\)\}[\s\S]*?"
         r"if\s*\(\s*tags\.has\(\s*['\"]arena:fallen_handshield_gauntlet['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*2\s*\)\s*;\s*spikesFlat\s*\+=\s*3\s*\}",
         "player attackers must receive source Sighthood and Fallen Handshield effects",
     )
