@@ -5,15 +5,15 @@ import dev.apotheotic.archaism.common.combat.VictimHitAbilityCalculator;
 import dev.apotheotic.archaism.common.state.SourceCounterService;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.fabricmc.fabric.api.gametest.v1.TestContext;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /** Source-backed common gameplay checks executed by Minecraft's GameTest server. */
-public final class ArchaismFabricGameTests {
+public final class ArchaismFabricGameTests implements FabricGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
     public void sourceGameplayRules(TestContext context) {
         verifySourceGameplayRules();

@@ -38,7 +38,9 @@ def main() -> int:
         entrypoints = metadata.get("entrypoints", {}).get("fabric-gametest", [])
         if "dev.apotheotic.archaism.fabric.ArchaismFabricGameTests" not in entrypoints:
             failures.append(f"{target}: missing fabric-gametest entrypoint")
-        for required in ("@GameTest(", "TestContext context", "context.complete();", "sourceGameplayRules"):
+        for required in ("implements FabricGameTest", "import net.minecraft.test.GameTest;",
+                         "import net.minecraft.test.TestContext;", "@GameTest(",
+                         "TestContext context", "context.complete();", "sourceGameplayRules"):
             if required not in source:
                 failures.append(f"{target}: missing {required!r}")
 
