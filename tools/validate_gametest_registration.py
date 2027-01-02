@@ -62,15 +62,23 @@ def main() -> int:
 
     neo_path = ROOT / "platforms/neoforge-1.21.1/src/main/java/dev/apotheotic/archaism/neoforge/ArchaismNeoForgeGameTests.java"
     neo_main_path = ROOT / "platforms/neoforge-1.21.1/src/main/java/dev/apotheotic/archaism/neoforge/ArchaismTrinketsNeoForge.java"
+    neo_template_path = ROOT / "platforms/neoforge-1.21.1/src/main/resources/data/archaism_trinkets/structure/empty.nbt"
     try:
         neo = read(neo_path)
         neo_main = read(neo_main_path)
+        template_bytes = neo_template_path.read_bytes()
+        import gzip
+        decoded_template = gzip.decompress(template_bytes)
+        if not all(marker in decoded_template for marker in (b"DataVersion", b"minecraft:air", b"palette", b"blocks", b"entities")):
+            failures.append("neoforge-1.21.1: empty GameTest structure NBT is missing required template tags")
+        if b"\x00\x00\x0f\x73" not in decoded_template:
+            failures.append("neoforge-1.21.1: empty GameTest structure is not marked with Minecraft 1.21.1 DataVersion 3955")
         for required in (
             "package dev.apotheotic.archaism.neoforge;",
             '@GameTestHolder("archaism_trinkets")',
             "import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;",
             "@PrefixGameTestTemplate(false)",
-            '@GameTest(template = "empty", templateNamespace = "minecraft")',
+            '@GameTest(template = "empty", templateNamespace = "archaism_trinkets")',
             "helper.succeed();",
         ):
             if required not in neo:

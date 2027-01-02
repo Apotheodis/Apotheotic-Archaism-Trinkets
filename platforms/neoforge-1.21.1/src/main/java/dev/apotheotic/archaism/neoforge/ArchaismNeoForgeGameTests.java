@@ -21,13 +21,13 @@ import java.util.Set;
 @GameTestHolder("archaism_trinkets")
 @PrefixGameTestTemplate(false)
 public final class ArchaismNeoForgeGameTests {
-    @GameTest(template = "empty", templateNamespace = "minecraft")
+    @GameTest(template = "empty", templateNamespace = "archaism_trinkets")
     public static void sourceGameplayRules(GameTestHelper helper) {
         verifySourceGameplayRules();
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft")
+    @GameTest(template = "empty", templateNamespace = "archaism_trinkets")
     public static void ambarTotemDamageEvent(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -40,7 +40,7 @@ public final class ArchaismNeoForgeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft")
+    @GameTest(template = "empty", templateNamespace = "archaism_trinkets")
     public static void hydraFireballReflectsWhenDamaged(GameTestHelper helper) {
         var level = helper.getLevel();
         ServerPlayer originalOwner = helper.makeMockServerPlayer(false);
