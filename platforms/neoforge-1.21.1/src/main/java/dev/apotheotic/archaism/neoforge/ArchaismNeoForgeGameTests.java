@@ -17,7 +17,7 @@ import java.util.Set;
 @GameTestHolder("archaism_trinkets")
 @PrefixGameTestTemplate(false)
 public final class ArchaismNeoForgeGameTests {
-    @GameTest(template = "empty", templateNamespace = "minecraft")
+    @GameTest(template = "empty", templateNamespace = "archaism_trinkets")
     public static void sourceGameplayRules(GameTestHelper helper) {
         verifySourceGameplayRules();
         helper.succeed();
