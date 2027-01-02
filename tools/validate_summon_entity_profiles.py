@@ -346,6 +346,7 @@ def main() -> int:
         or projectile.get("uncertainty_base") != 0
         or projectile.get("uncertainty_multiplier") != 0
         or projectile.get("anchor") != 1
+        or projectile.get("offset") != [0, 0, 1]
         or projectile.get("reflect_on_hurt") is not True
         or projectile.get("catch_fire") is not True
     ):
