@@ -157,9 +157,38 @@ public final class CoreSmokeTest {
         }
         RetaliationCalculator.DamageOutcome nonCombatOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of("arena:thorn_pendant_necklace"), "minecraft:air", "minecraft:air", false, false);
-        if (nonCombatOutcome.totalDamage() != 0.0) {
+        if (nonCombatOutcome.totalDamage() != 0.0 || nonCombatOutcome.healingAmount() != 0.0) {
             throw new AssertionError("Thorns must not trigger for non-entity damage");
         }
+        RetaliationCalculator.DamageOutcome voodooOutcome = RetaliationCalculator.calculate(
+                20.0, Set.of("twm:voodoo_doll"), "minecraft:air", "minecraft:air", false, true);
+        if (Math.abs(voodooOutcome.multiplier() - 0.10D) > 1.0e-9
+                || Math.abs(voodooOutcome.totalDamage() - 2.0D) > 1.0e-9
+                || Math.abs(voodooOutcome.healingAmount() - 2.0D) > 1.0e-9) {
+            throw new AssertionError("Voodoo Doll must heal and reflect 10% of incoming combat damage");
+        }
+        RetaliationCalculator.DamageOutcome sacredHeartOutcome = RetaliationCalculator.calculate(
+                20.0, Set.of("arena:archaic_sacret_heart_archaiccharm"),
+                "minecraft:air", "minecraft:air", false, true);
+        if (Math.abs(sacredHeartOutcome.multiplier() - 0.50D) > 1.0e-9
+                || Math.abs(sacredHeartOutcome.totalDamage() - 10.0D) > 1.0e-9
+                || Math.abs(sacredHeartOutcome.healingAmount() - 5.0D) > 1.0e-9) {
+            throw new AssertionError("Sacred Heart must heal 25% and reflect 50% of incoming combat damage");
+        }
+        RetaliationCalculator.DamageOutcome stackedHeartOutcome = RetaliationCalculator.calculate(
+                20.0, Set.of("twm:voodoo_doll", "arena:archaic_sacret_heart_archaiccharm"),
+                "minecraft:air", "minecraft:air", false, false);
+        if (stackedHeartOutcome.totalDamage() != 0.0D
+                || Math.abs(stackedHeartOutcome.healingAmount() - 7.0D) > 1.0e-9) {
+            throw new AssertionError("Voodoo Doll and Sacred Heart healing must stack on non-combat damage");
+        }
+        RetaliationCalculator.DamageOutcome stackedCombatOutcome = RetaliationCalculator.calculate(
+                20.0, Set.of("twm:voodoo_doll", "arena:archaic_sacret_heart_archaiccharm"),
+                "minecraft:air", "minecraft:air", false, true);
+        if (Math.abs(stackedCombatOutcome.multiplier() - 0.60D) > 1.0e-9
+                || Math.abs(stackedCombatOutcome.totalDamage() - 12.0D) > 1.0e-9
+                || Math.abs(stackedCombatOutcome.healingAmount() - 7.0D) > 1.0e-9) {
+            throw new AssertionError("Voodoo Doll and Sacred Heart combat bonuses must stack independently");
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),
                 AccessoryEffectService.resolveSourceIdentifier(generated, "archaism_trinkets:hemlock_gauntlets"),

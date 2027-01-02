@@ -37,8 +37,9 @@ public final class RetaliationCalculator {
     private RetaliationCalculator() {}
 
     /**
-     * Calculate reflected damage for a direct entity attack or projectile.
-     * Damage uses the damage value supplied by the platform damage event.
+     * Calculate damage reflection and source healing from the incoming damage.
+     * Healing applies to every positive damage cause; reflected damage is limited
+     * to direct entity attacks and projectiles, as in handlePlayerAsVictim.js.
      */
     public static DamageOutcome calculate(
             double incomingDamage,
@@ -48,12 +49,20 @@ public final class RetaliationCalculator {
             boolean sneaking,
             boolean entityAttackOrProjectile
     ) {
-        if (!entityAttackOrProjectile || !Double.isFinite(incomingDamage) || incomingDamage <= 0) {
+        if (!Double.isFinite(incomingDamage) || incomingDamage <= 0) {
             return DamageOutcome.NONE;
         }
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
-        double multiplier = 0.0;
-        double flat = 0.0;
+        double healingFraction = (owners.contains("twm:voodoo_doll") ? 0.10D : 0.0D)
+                + (owners.contains("arena:archaic_sacret_heart_archaiccharm") ? 0.25D : 0.0D);
+        double healingAmount = incomingDamage * healingFraction;
+        if (!entityAttackOrProjectile) {
+            return healingAmount > 0.0D
+                    ? new DamageOutcome(0.0D, 0.0D, 0.0D, healingAmount)
+                    : DamageOutcome.NONE;
+        }
+        double multiplier = healingFraction;
+        double flat = 0.0D;
         for (Map.Entry<String, Double> entry : SPIKES_MULTIPLIERS.entrySet()) {
             if (owners.contains(entry.getKey())) multiplier += entry.getValue();
         }
@@ -65,11 +74,15 @@ public final class RetaliationCalculator {
             if (sneaking) flat += 2.0;
         }
         if ("arena:ornament_boots".equals(feetItemId)) flat += 2.0;
-        if (multiplier <= 0.0 && flat <= 0.0) return DamageOutcome.NONE;
-        return new DamageOutcome(multiplier, flat, incomingDamage * multiplier + flat);
+        if (multiplier <= 0.0 && flat <= 0.0) {
+            return healingAmount > 0.0D
+                    ? new DamageOutcome(0.0D, 0.0D, 0.0D, healingAmount)
+                    : DamageOutcome.NONE;
+        }
+        return new DamageOutcome(multiplier, flat, incomingDamage * multiplier + flat, healingAmount);
     }
 
-    public record DamageOutcome(double multiplier, double flatDamage, double totalDamage) {
-        public static final DamageOutcome NONE = new DamageOutcome(0.0, 0.0, 0.0);
+    public record DamageOutcome(double multiplier, double flatDamage, double totalDamage, double healingAmount) {
+        public static final DamageOutcome NONE = new DamageOutcome(0.0D, 0.0D, 0.0D, 0.0D);
     }
 }

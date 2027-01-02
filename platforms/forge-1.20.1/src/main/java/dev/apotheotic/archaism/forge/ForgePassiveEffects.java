@@ -1396,12 +1396,16 @@ final class ForgePassiveEffects {
         if (event.getEntity() instanceof ServerPlayer victim
                 && !victim.getTags().contains("arena:cursed_active")) {
             applyVictimHitEffects(victim, event.getSource().getEntity() != null);
-            if (event.getSource().getEntity() instanceof LivingEntity attacker) {
-                applyReflectiveSpikes(victim, attacker, event.getAmount(),
-                        event.getSource().getDirectEntity() == attacker
-                                || event.getSource().getDirectEntity() instanceof Projectile);
+            LivingEntity attacker = event.getSource().getEntity() instanceof LivingEntity livingAttacker
+                    ? livingAttacker : null;
+            boolean entityAttackOrProjectile = attacker != null
+                    && (event.getSource().getDirectEntity() == attacker
+                            || event.getSource().getDirectEntity() instanceof Projectile);
+            applyReflectiveSpikes(victim, attacker, event.getAmount(), entityAttackOrProjectile, false);
+            if (attacker != null) {
                 applyRetaliatoryHitEffects(victim, attacker);
-                applySacredSkullRetaliation(victim, attacker, event.getAmount(), event.getSource().getDirectEntity() == attacker, false);
+                applySacredSkullRetaliation(victim, attacker, event.getAmount(),
+                        event.getSource().getDirectEntity() == attacker, false);
             }
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
@@ -1682,18 +1686,31 @@ final class ForgePassiveEffects {
     }
 
     private static void applyReflectiveSpikes(ServerPlayer victim, LivingEntity attacker,
-            double incomingDamage, boolean entityAttackOrProjectile) {
-        if (attacker == victim) return;
+            double incomingDamage, boolean entityAttackOrProjectile, boolean deferHealingUntilAfterDamage) {
         Set<String> owners = activeOwnerKeys(victim);
-        int counterDamage = SourceCounterService.onPlayerDamaged(dynamicStore(victim), owners, true);
+        int counterDamage = SourceCounterService.onPlayerDamaged(
+                dynamicStore(victim), owners, attacker != null && attacker != victim);
         String mainHandId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
                 BuiltInRegistries.ITEM.getKey(victim.getMainHandItem().getItem()).toString());
         String feetItemId = AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
                 BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString());
         RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
                 incomingDamage, owners, mainHandId, feetItemId, victim.isCrouching(), entityAttackOrProjectile);
-        double reflectedDamage = entityAttackOrProjectile ? outcome.totalDamage() + counterDamage : 0.0;
-        if (reflectedDamage <= 0.0) return;
+
+        Runnable applyHealing = () -> {
+            if (outcome.healingAmount() > 0.0D && victim.isAlive()) {
+                victim.heal((float) outcome.healingAmount());
+            }
+        };
+        if (deferHealingUntilAfterDamage && victim.getServer() != null) {
+            victim.getServer().execute(applyHealing);
+        } else {
+            applyHealing.run();
+        }
+
+        double reflectedDamage = entityAttackOrProjectile && attacker != null && attacker != victim
+                ? outcome.totalDamage() + counterDamage : 0.0D;
+        if (reflectedDamage <= 0.0D) return;
         APPLYING_SPIKES.set(true);
         try {
             attacker.hurt(victim.damageSources().playerAttack(victim), (float) reflectedDamage);
