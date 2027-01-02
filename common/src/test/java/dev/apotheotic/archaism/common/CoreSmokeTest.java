@@ -1388,6 +1388,13 @@ public final class CoreSmokeTest {
                 "arena:conscious_charge", "arena:mask_charged", "archaic_scroll", "bloodemblem_active"))) {
             throw new AssertionError("Non-equipment passive owner keys were not identified");
         }
+        if (!AccessoryRuntimeData.runtimeOwnerKeys().contains("new:ambar_totem_charm")
+                || !AccessoryRuntimeData.collectRuntimeOwnerKeys(Set.of("new:ambar_totem_charm"))
+                        .contains("new:ambar_totem_charm")
+                || AccessoryRuntimeData.collectRuntimeOwnerKeys(Set.of("new:unknown_owner"))
+                        .contains("new:unknown_owner")) {
+            throw new AssertionError("Optional Ambar Totem runtime owner key must be explicitly whitelisted");
+        }
 
         ManagedStatusEffectOwnership.Ownership previousEffect = new ManagedStatusEffectOwnership.Ownership(
                 "minecraft:speed", true, 1, 240, false, true, true, 500L, 2);

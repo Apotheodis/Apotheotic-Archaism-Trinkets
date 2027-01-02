@@ -24,6 +24,8 @@ public final class AccessoryRuntimeData {
     public static final Map<String, Set<String>> IMMUNITIES = GeneratedPassiveImmunityCatalog.IMMUNITIES;
     private static final Set<String> ACCESSORY_OWNER_KEYS = buildAccessoryOwnerKeys();
     private static final Set<String> RUNTIME_OWNER_KEYS = buildRuntimeOwnerKeys();
+    /** Optional companion item with no bundled Bedrock item definition; activated only by an explicit runtime owner tag. */
+    private static final Set<String> EXTERNAL_RUNTIME_OWNER_KEYS = Set.of("new:ambar_totem_charm");
 
     private AccessoryRuntimeData() {}
 
@@ -62,6 +64,10 @@ public final class AccessoryRuntimeData {
         for (String immunityOwnerKey : IMMUNITIES.keySet()) {
             if (!ACCESSORY_OWNER_KEYS.contains(immunityOwnerKey)) keys.add(immunityOwnerKey);
         }
+        // The original Bedrock handler supports this optional companion owner key,
+        // but its item definition is not present in our bundled source archives.
+        // Native integrations must add the tag only while the external accessory is equipped.
+        keys.addAll(EXTERNAL_RUNTIME_OWNER_KEYS);
         return Set.copyOf(keys);
     }
 }
