@@ -1,6 +1,7 @@
 package dev.apotheotic.archaism.fabric;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -46,6 +47,8 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityGroup;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.entity.mob.MobEntity;
@@ -1829,6 +1832,10 @@ final class FabricPassiveEffects {
                 AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES, Registries.ITEM.getId(victim.getEquippedStack(EquipmentSlot.FEET).getItem()).toString()));
         ArmorSetRetaliationCalculator.Outcome armorOutcome = ArmorSetRetaliationCalculator.calculate(
                 incomingDamage, armorSourceIds, owners, attacker instanceof Monster);
+        AttackerFamilyRetaliationCalculator.Outcome familyOutcome =
+                AttackerFamilyRetaliationCalculator.calculate(owners,
+                        attacker != null && attacker.getGroup() == EntityGroup.UNDEAD,
+                        attacker instanceof PlayerEntity);
 
         Runnable applySourceEffects = () -> {
             if (outcome.healingAmount() > 0.0D && victim.isAlive()) {
@@ -1840,6 +1847,11 @@ final class FabricPassiveEffects {
             if (attacker != null && armorOutcome.attackerFireSeconds() > 0) {
                 attacker.setOnFireFor(armorOutcome.attackerFireSeconds());
             }
+            if (attacker != null) {
+                for (int seconds : familyOutcome.fireDurations()) {
+                    attacker.setOnFireFor(seconds);
+                }
+            }
         };
         if (deferEffectsUntilAfterDamage && victim.getServer() != null) {
             victim.getServer().execute(applySourceEffects);
@@ -1849,7 +1861,7 @@ final class FabricPassiveEffects {
 
         double reflectedDamage = entityAttackOrProjectile && attacker != null && attacker != victim
                 ? outcome.totalDamage() + incomingDamage * armorOutcome.damageMultiplier()
-                        + armorOutcome.flatDamage() + counterDamage
+                        + armorOutcome.flatDamage() + familyOutcome.flatDamage() + counterDamage
                 : 0.0D;
         if (reflectedDamage <= 0.0D) return;
         APPLYING_SPIKES.set(true);

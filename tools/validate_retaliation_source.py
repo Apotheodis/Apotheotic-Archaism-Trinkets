@@ -50,7 +50,23 @@ def main() -> int:
         "reflected damage must remain limited to entity attacks and projectiles",
     )
 
-    print("Voodoo Doll and Sacred Heart source semantics validated.")
+    # Source-specific attacker-family handlers: undead receive Marble, players receive Fallen.
+    require_pattern(
+        source,
+        r"if\s*\(\s*attacker\s*&&\s*attacker\?\.matches\(\{\s*families:\s*\[\s*['\"]undead['\"]\s*\]\s*\}\)\s*\)\s*\{\s*"
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:sighthood_body['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*4\s*\)\s*\}\s*"
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:marble_handshield_gauntlet['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*2\s*\)\s*;\s*spikesFlat\s*\+=\s*3\s*\}",
+        "undead attackers must receive source Sighthood and Marble Handshield effects",
+    )
+    require_pattern(
+        source,
+        r"if\s*\(\s*attacker\s*&&\s*attacker\?\.matches\(\{\s*families:\s*\[\s*['\"]player['\"]\s*\]\s*\}\)\s*\)\s*\{\s*"
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:sighthood_body['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*4\s*\)\s*\}\s*"
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:fallen_handshield_gauntlet['\"]\s*\)\s*\)\s*\{\s*attacker\?\.setOnFire\(\s*2\s*\)\s*;\s*spikesFlat\s*\+=\s*3\s*\}",
+        "player attackers must receive source Sighthood and Fallen Handshield effects",
+    )
+
+    print("Voodoo Doll, Sacred Heart, and attacker-family source semantics validated.")
     return 0
 
 

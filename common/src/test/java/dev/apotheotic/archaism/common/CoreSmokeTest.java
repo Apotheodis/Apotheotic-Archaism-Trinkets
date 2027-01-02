@@ -4,6 +4,7 @@ import java.util.UUID;
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -214,6 +215,36 @@ public final class CoreSmokeTest {
                 || nonMonsterMarble.bonusExperience() != 0
                 || nonMonsterMarble.attackerFireSeconds() != 0) {
             throw new AssertionError("Marble armor retaliation must require a Monster-family attacker");
+        }
+        AttackerFamilyRetaliationCalculator.Outcome undeadHandshield =
+                AttackerFamilyRetaliationCalculator.calculate(
+                        Set.of("arena:sighthood_body", "arena:marble_handshield_gauntlet",
+                                "arena:marble_handshield_gauntletleft"),
+                        true, false);
+        if (Math.abs(undeadHandshield.flatDamage() - 6.0D) > 1.0e-9
+                || !undeadHandshield.fireDurations().equals(List.of(4, 2, 2))) {
+            throw new AssertionError("Undead attacker must receive Sighthood and both Marble Handshield source effects");
+        }
+        AttackerFamilyRetaliationCalculator.Outcome playerHandshield =
+                AttackerFamilyRetaliationCalculator.calculate(
+                        Set.of("arena:sighthood_body", "arena:fallen_handshield_gauntlet",
+                                "arena:fallen_handshield_gauntletleft"),
+                        false, true);
+        if (Math.abs(playerHandshield.flatDamage() - 6.0D) > 1.0e-9
+                || !playerHandshield.fireDurations().equals(List.of(4, 2, 2))) {
+            throw new AssertionError("Player attacker must receive Sighthood and both Fallen Handshield source effects");
+        }
+        AttackerFamilyRetaliationCalculator.Outcome wrongFamily =
+                AttackerFamilyRetaliationCalculator.calculate(
+                        Set.of("arena:marble_handshield_gauntlet", "arena:fallen_handshield_gauntlet"),
+                        true, false);
+        if (wrongFamily.flatDamage() != 3.0D || !wrongFamily.fireDurations().equals(List.of(2))) {
+            throw new AssertionError("Handshield bonuses must remain restricted to their source attacker families");
+        }
+        AttackerFamilyRetaliationCalculator.Outcome nonFamily =
+                AttackerFamilyRetaliationCalculator.calculate(Set.of("arena:sighthood_body"), false, false);
+        if (nonFamily.flatDamage() != 0.0D || !nonFamily.fireDurations().isEmpty()) {
+            throw new AssertionError("Sighthood must not trigger for non-player, non-undead attackers");
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),
