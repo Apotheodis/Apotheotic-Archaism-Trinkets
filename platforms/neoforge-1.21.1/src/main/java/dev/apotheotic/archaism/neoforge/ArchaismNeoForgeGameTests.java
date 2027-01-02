@@ -43,8 +43,8 @@ public final class ArchaismNeoForgeGameTests {
     @GameTest(template = "empty", templateNamespace = "archaism_trinkets")
     public static void hydraFireballReflectsWhenDamaged(GameTestHelper helper) {
         var level = helper.getLevel();
-        ServerPlayer originalOwner = helper.makeMockServerPlayer(false);
-        ServerPlayer attacker = helper.makeMockServerPlayer(false);
+        ServerPlayer originalOwner = helper.makeMockServerPlayerInLevel();
+        ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
         HydraFireballEntity fireball = new HydraFireballEntity(
                 level, originalOwner, new Vec3(0.0D, 1.0D, 0.0D));
         require(level.addFreshEntity(fireball), "Hydra Fireball did not spawn");
