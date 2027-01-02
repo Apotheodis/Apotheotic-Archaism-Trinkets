@@ -58,6 +58,8 @@ jobs:
         run: python tools/validate_death_mark_source.py
       - name: Validate kill XP source rules
         run: python tools/validate_kill_experience_source.py
+      - name: Validate Voodoo Doll and Sacred Heart retaliation source rules
+        run: python tools/validate_retaliation_source.py
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
