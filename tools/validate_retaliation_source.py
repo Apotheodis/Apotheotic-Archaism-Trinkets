@@ -50,6 +50,14 @@ def main() -> int:
         "reflected damage must remain limited to entity attacks and projectiles",
     )
 
+    require_pattern(
+        source,
+        r"if\s*\(\s*tags\.has\(\s*['\"]new:ambar_totem_charm['\"]\s*\)\s*\)\s*"
+        r"\{\s*hurtEntity\.addEffect\(\s*['\"]health_boost['\"]\s*,\s*330\s*,\s*"
+        r"\{\s*amplifier:\s*1\s*,\s*showParticles:\s*false\s*\}\s*\)\s*;\s*\}",
+        "Ambar Totem must grant hidden Health Boost II for 330 ticks on victim damage",
+    )
+
     # Source-specific attacker-family handlers: undead receive Marble, players receive Fallen.
     require_pattern(
         source,

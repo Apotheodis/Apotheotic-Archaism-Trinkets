@@ -1241,12 +1241,20 @@ public final class CoreSmokeTest {
         if (!victimAbilities.igniteAttacker() || !victimAbilities.grantSpeedToVictim()) {
             throw new AssertionError("Source Blaze Skull Mask/Regeneration Necklace victim-hit abilities were not mapped");
         }
+        VictimHitAbilityCalculator.Outcome ambarTotem = VictimHitAbilityCalculator.calculate(
+                Set.of("new:ambar_totem_charm"), false);
+        VictimHitAbilityCalculator.Outcome ambarTotemWithAttacker = VictimHitAbilityCalculator.calculate(
+                Set.of("new:ambar_totem_charm"), true);
+        if (!ambarTotem.grantHealthBoost() || !ambarTotemWithAttacker.grantHealthBoost()) {
+            throw new AssertionError("Ambar Totem Health Boost must apply on every victim hit, independent of attacker presence");
+        }
         VictimHitAbilityCalculator.Outcome noVictimAbilities = VictimHitAbilityCalculator.calculate(Set.of());
         if (noVictimAbilities.igniteAttacker() || noVictimAbilities.grantSpeedToVictim()
                 || noVictimAbilities.igniteNearbyEntities()
                 || noVictimAbilities.applyFrozenShieldSlow()
                 || noVictimAbilities.applyEndOfTimeSlow()
-                || noVictimAbilities.applySculkBeltAura()) {
+                || noVictimAbilities.applySculkBeltAura()
+                || noVictimAbilities.grantHealthBoost()) {
             throw new AssertionError("Unequipped victim-hit abilities were incorrectly enabled");
         }
         VictimHitAbilityCalculator.Outcome areaAuras = VictimHitAbilityCalculator.calculate(Set.of(

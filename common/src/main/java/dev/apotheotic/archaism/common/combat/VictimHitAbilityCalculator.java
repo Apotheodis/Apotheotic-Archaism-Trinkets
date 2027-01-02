@@ -6,6 +6,7 @@ import java.util.Set;
 public final class VictimHitAbilityCalculator {
     private static final String BLAZE_SKULL_MASK = "arena:blaze_skull_mask_face";
     private static final String REGENERATION_NECKLACE = "arena:regeneration_necklace_necklace";
+    private static final String AMBAR_TOTEM = "new:ambar_totem_charm";
     private static final String SKULL_ROSE = "arena:skull_rose_head";
     private static final Set<String> UNCONDITIONAL_FIRE_AURAS = Set.of(
             "arena:molten_skull_rose_head",
@@ -30,7 +31,8 @@ public final class VictimHitAbilityCalculator {
                 igniteNearby,
                 attackerPresent && owners.contains("arena:frozen_shield_charm"),
                 attackerPresent && owners.contains("arena:end_of_the_time_charm"),
-                attackerPresent && owners.contains("arena:sculk_belt_body")
+                attackerPresent && owners.contains("arena:sculk_belt_body"),
+                owners.contains(AMBAR_TOTEM)
         );
     }
 
@@ -40,6 +42,7 @@ public final class VictimHitAbilityCalculator {
             boolean igniteNearbyEntities,
             boolean applyFrozenShieldSlow,
             boolean applyEndOfTimeSlow,
-            boolean applySculkBeltAura
+            boolean applySculkBeltAura,
+            boolean grantHealthBoost
     ) {}
 }

@@ -1601,6 +1601,9 @@ final class ForgePassiveEffects {
             MobEffect speed = BuiltInRegistries.MOB_EFFECT.get(ResourceLocation.tryParse("minecraft:speed"));
             if (speed != null) victim.addEffect(new MobEffectInstance(speed, 120, 1, false, false, true));
         }
+        if (abilities.grantHealthBoost()) {
+            victim.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, 330, 1, false, false, true));
+        }
         if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
                 && !abilities.applyEndOfTimeSlow() && !abilities.applySculkBeltAura()) return;
         for (LivingEntity nearby : victim.serverLevel().getEntitiesOfClass(

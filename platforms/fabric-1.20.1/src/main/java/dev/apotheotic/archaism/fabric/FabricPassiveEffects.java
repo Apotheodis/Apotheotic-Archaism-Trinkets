@@ -1724,6 +1724,9 @@ final class FabricPassiveEffects {
         if (abilities.grantSpeedToVictim()) {
             victim.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 120, 1, false, false, true));
         }
+        if (abilities.grantHealthBoost()) {
+            victim.addStatusEffect(new StatusEffectInstance(StatusEffects.HEALTH_BOOST, 330, 1, false, false, true));
+        }
         if (!abilities.igniteNearbyEntities() && !abilities.applyFrozenShieldSlow()
                 && !abilities.applyEndOfTimeSlow() && !abilities.applySculkBeltAura()) return;
         for (LivingEntity nearby : victim.getWorld().getEntitiesByClass(
