@@ -189,6 +189,7 @@ public final class CoreSmokeTest {
                 || Math.abs(stackedCombatOutcome.totalDamage() - 12.0D) > 1.0e-9
                 || Math.abs(stackedCombatOutcome.healingAmount() - 7.0D) > 1.0e-9) {
             throw new AssertionError("Voodoo Doll and Sacred Heart combat bonuses must stack independently");
+        }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),
                 AccessoryEffectService.resolveSourceIdentifier(generated, "archaism_trinkets:hemlock_gauntlets"),
