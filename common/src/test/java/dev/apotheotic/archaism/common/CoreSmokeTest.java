@@ -727,6 +727,27 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.sourceSummonMaxHealth("arena:skeleton", 45) != 104.0D) {
             throw new AssertionError("Source summon base health or life-bonus scaling changed");
         }
+        if (!StaffSummonCalculator.sourceEntityTag("arena:vex").equals("archaism:source_entity_arena_vex")
+                || !StaffSummonCalculator.sourceEntityTag("arena:angelic_vex").equals("archaism:source_entity_arena_angelic_vex")
+                || !StaffSummonCalculator.sourceEntityTag("arena:arcane_vex").equals("archaism:source_entity_arena_arcane_vex")
+                || !StaffSummonCalculator.sourceEntityTag("arena:skeleton").equals("archaism:source_entity_arena_skeleton")
+                || !StaffSummonCalculator.sourceEntityTag("arena:parched").equals("archaism:source_entity_arena_parched")
+                || !StaffSummonCalculator.sourceEntityTag("arena:stray").equals("archaism:source_entity_arena_stray")
+                || !StaffSummonCalculator.sourceEntityTag("arena:skeleton_piglin").equals("archaism:source_entity_arena_skeleton_piglin")
+                || !StaffSummonCalculator.sourceEntityTag("arena:bogged").equals("archaism:source_entity_arena_bogged")
+                || !StaffSummonCalculator.sourceEntityTag("arena:skeleton_illager").equals("archaism:source_entity_arena_skeleton_illager")
+                || !StaffSummonCalculator.sourceEntityTag("arena:wither_skeleton").equals("archaism:source_entity_arena_wither_skeleton")
+                || !StaffSummonCalculator.sourceEntityTag("arena:calamity_wither_skeleton").equals("archaism:source_entity_arena_calamity_wither_skeleton")
+                || !StaffSummonCalculator.ANGELIC_VEX_SOURCE_TAG.equals(
+                        StaffSummonCalculator.sourceEntityTag("arena:angelic_vex"))
+                || !StaffSummonCalculator.ownerHurtByTimestampTag(17).equals("archaism:owner_hurt_by_tick_17")
+                || !StaffSummonCalculator.ownerHurtTargetTimestampTag(23).equals("archaism:owner_hurt_target_tick_23")
+                || !StaffSummonCalculator.isWithinOwnerTargetRange(4096.0D)
+                || StaffSummonCalculator.isWithinOwnerTargetRange(4096.01D)
+                || !StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(4900.0D)
+                || StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(4900.01D)) {
+            throw new AssertionError("Source summon identities or owner-target distance boundaries changed");
+        }
         if (!StaffSummonCalculator.OWNER_FOLLOW_TAG.equals("archaism:following_owner")
                 || StaffSummonCalculator.OWNER_FOLLOW_SPEED != 1.0D
                 || StaffSummonCalculator.shouldStartOwnerFollow(64.0D)

@@ -319,34 +319,91 @@ final class ForgePassiveEffects {
             player.removeTag("archaism:has_staff_summons");
             return;
         }
-        Monster target = player.serverLevel().getEntities(EntityTypeTest.forClass(Monster.class),
-                mob -> mob.isAlive() && !(mob instanceof Vex) && !mob.isAlliedTo(player))
-                .stream().min(java.util.Comparator.comparingDouble(mob -> mob.distanceToSqr(player)))
-                .filter(mob -> mob.distanceToSqr(player) <= 24.0D * 24.0D).orElse(null);
-        if (controller != null) controller.setTarget(target);
         for (LivingEntity summon : summons) {
             addToVexTeam(player, summon);
             if (summon instanceof Vex vex) {
                 if (controller != null && vex.getOwner() != controller) vex.setOwner(controller);
-                if (target == null || !target.isAlive()) vex.setTarget(null);
-                else if (vex.getTarget() == null || !vex.getTarget().isAlive()) vex.setTarget(target);
-            } else if (summon instanceof Mob mob) {
-                LivingEntity assignedTarget = target;
-                if (mob.getTags().contains("archaism:piglin_ranged") && assignedTarget != null
-                        && !StaffPiglinSummonCalculator.canAcquireRangedTarget(
-                                mob.distanceToSqr(assignedTarget),
-                                java.util.stream.IntStream.rangeClosed(0, 10)
-                                        .filter(candidate -> mob.getTags().contains(
-                                                StaffPiglinSummonCalculator.rangedBonusTag(candidate)))
-                                        .findFirst().orElse(0))) {
-                    assignedTarget = null;
-                }
-                if (assignedTarget == null || !assignedTarget.isAlive()) mob.setTarget(null);
-                else if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.setTarget(assignedTarget);
+            }
+            if (summon instanceof Mob mob) {
+                updateOwnedSummonTargeting(player, mob, controller);
                 updateOwnedSummonFollow(player, mob);
             }
         }
     }
+
+    /**
+     * Mirrors the source owner_hurt_by_target (priority 1) and owner_hurt_target
+     * (priority 2) goals. Each combat-history timestamp is consumed once per
+     * summon, and valid self-defense targets remain untouched without a new event.
+     */
+    private static void updateOwnedSummonTargeting(ServerPlayer player, Mob mob,
+            Evoker controller) {
+        LivingEntity attacker = player.getLastHurtByMob();
+        int attackerTimestamp = player.getLastHurtByMobTimestamp();
+        String attackerTimestampTag = StaffSummonCalculator.ownerHurtByTimestampTag(attackerTimestamp);
+        boolean hasNewAttackerEvent = !mob.getTags().contains(attackerTimestampTag);
+        LivingEntity ownerTarget = null;
+        if (hasNewAttackerEvent) {
+            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_BY_TIMESTAMP_PREFIX,
+                    attackerTimestampTag);
+            if (isValidOwnedSummonTarget(player, mob, attacker, controller)
+                    && canOwnedSummonAttackTarget(mob, attacker)) {
+                ownerTarget = attacker;
+            }
+        }
+
+        LivingEntity attackedTarget = player.getLastHurtMob();
+        int targetTimestamp = player.getLastHurtMobTimestamp();
+        String targetTimestampTag = StaffSummonCalculator.ownerHurtTargetTimestampTag(targetTimestamp);
+        boolean hasNewOwnerTargetEvent = !mob.getTags().contains(targetTimestampTag);
+        if (hasNewOwnerTargetEvent) {
+            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_TARGET_TIMESTAMP_PREFIX,
+                    targetTimestampTag);
+            if (ownerTarget == null && isValidOwnedSummonTarget(player, mob, attackedTarget, controller)
+                    && canOwnedSummonAttackTarget(mob, attackedTarget)) {
+                ownerTarget = attackedTarget;
+            }
+        }
+        if (ownerTarget != null) {
+            mob.setTarget(ownerTarget);
+            return;
+        }
+
+        if (!mob.getTags().contains(StaffSummonCalculator.ANGELIC_VEX_SOURCE_TAG)
+                || (mob.getTarget() != null && mob.getTarget().isAlive())) return;
+        Monster nearest = player.serverLevel().getEntitiesByType(
+                EntityTypeTest.forClass(Monster.class),
+                mob.getBoundingBox().inflate(70.0D),
+                candidate -> candidate.isAlive() && candidate != mob && candidate != controller
+                        && !candidate.isAlliedTo(player) && mob.hasLineOfSight(candidate)
+                        && StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(mob.distanceToSqr(candidate)))
+                .stream().min(java.util.Comparator.comparingDouble(candidate -> mob.distanceToSqr(candidate))).orElse(null);
+        if (nearest != null) mob.setTarget(nearest);
+    }
+
+    private static boolean isValidOwnedSummonTarget(ServerPlayer player, Mob mob,
+            LivingEntity target, Evoker controller) {
+        return target != null && target.isAlive() && target != player && target != mob && target != controller
+                && !target.isAlliedTo(player)
+                && StaffSummonCalculator.isWithinOwnerTargetRange(mob.distanceToSqr(target));
+    }
+
+    private static boolean canOwnedSummonAttackTarget(Mob mob, LivingEntity target) {
+        if (!mob.getTags().contains("archaism:piglin_ranged")) return true;
+        int bonus = java.util.stream.IntStream.rangeClosed(0, 10)
+                .filter(candidate -> mob.getTags().contains(
+                        StaffPiglinSummonCalculator.rangedBonusTag(candidate)))
+                .findFirst().orElse(0);
+        return StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.distanceToSqr(target), bonus);
+    }
+
+    private static void replaceOwnedSummonTimestampTag(Mob mob, String prefix, String replacement) {
+        for (String tag : new ArrayList<>(mob.getTags())) {
+            if (tag.startsWith(prefix)) mob.removeTag(tag);
+        }
+        mob.addTag(replacement);
+    }
+
 
     /**
      * Bedrock owner-follow equivalent: start beyond 8 blocks, stop inside 4,
@@ -429,6 +486,7 @@ final class ForgePassiveEffects {
             vex.addTag(ownerTag);
             vex.addTag(staffOwnerTag);
             vex.addTag("archaism:staff_summon");
+            vex.addTag(StaffSummonCalculator.sourceEntityTag(sourceEntityId));
             var attack = vex.getAttribute(Attributes.ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(
                     StaffSummonCalculator.sourceSummonAttackDamage(sourceEntityId) + bonuses.meleeDamage());
@@ -629,6 +687,8 @@ final class ForgePassiveEffects {
             summon.moveTo(x, y, z, player.getYRot(), player.getXRot());
             summon.addTag(ownerTag);
             summon.addTag("archaism:staff_summon");
+            summon.addTag(StaffSummonCalculator.sourceEntityTag(
+                    StaffSkeletonSummonCalculator.sourceEntityId(variant)));
             if (variant == StaffSkeletonSummonCalculator.SourceVariant.STRAY) {
                 summon.addTag(StaffSummonCalculator.STRAY_SUMMON_TAG);
                 summon.addTag(StaffSummonCalculator.strayMeleeBonusTag(bonuses.meleeDamage()));
@@ -719,6 +779,7 @@ final class ForgePassiveEffects {
             knight.addTag(ownerTag);
             knight.addTag(StaffSummonCalculator.CALAMITY_KNIGHT_TAG);
             knight.addTag("archaism:staff_summon");
+            knight.addTag(StaffSummonCalculator.sourceEntityTag("arena:calamity_wither_skeleton"));
             var attack = knight.getAttribute(Attributes.ATTACK_DAMAGE);
             if (attack != null) attack.setBaseValue(StaffSummonCalculator.sourceSummonAttackDamage("arena:calamity_wither_skeleton") + bonuses.meleeDamage());
             var movement = knight.getAttribute(Attributes.MOVEMENT_SPEED);

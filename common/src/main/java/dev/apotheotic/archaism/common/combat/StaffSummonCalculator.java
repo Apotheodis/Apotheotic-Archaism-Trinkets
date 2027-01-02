@@ -17,6 +17,40 @@ public final class StaffSummonCalculator {
     public static final double OWNER_FOLLOW_SPEED = 1.0D;
     public static final double OWNER_FOLLOW_START_DISTANCE_SQUARED = 64.0D;
     public static final double OWNER_FOLLOW_STOP_DISTANCE_SQUARED = 16.0D;
+    public static final double OWNER_TARGET_MAX_DISTANCE = 64.0D;
+    public static final double ANGELIC_VEX_MONSTER_TARGET_MAX_DISTANCE = 70.0D;
+    public static final String OWNER_HURT_BY_TIMESTAMP_PREFIX = "archaism:owner_hurt_by_tick_";
+    public static final String OWNER_HURT_TARGET_TIMESTAMP_PREFIX = "archaism:owner_hurt_target_tick_";
+    public static final String ANGELIC_VEX_SOURCE_TAG = "archaism:source_entity_arena_angelic_vex";
+
+    /** Stable scoreboard tag for the Bedrock source identity carried by a Java fallback entity. */
+    public static String sourceEntityTag(String sourceEntityId) {
+        if (sourceEntityId == null || !sourceEntityId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
+            throw new IllegalArgumentException("Invalid source entity identifier: " + sourceEntityId);
+        }
+        return "archaism:source_entity_" + sourceEntityId.replace(':', '_');
+    }
+
+    public static String ownerHurtByTimestampTag(int timestamp) {
+        return OWNER_HURT_BY_TIMESTAMP_PREFIX + timestamp;
+    }
+
+    public static String ownerHurtTargetTimestampTag(int timestamp) {
+        return OWNER_HURT_TARGET_TIMESTAMP_PREFIX + timestamp;
+    }
+
+    public static boolean isWithinOwnerTargetRange(double distanceSquared) {
+        return isWithinTargetRange(distanceSquared, OWNER_TARGET_MAX_DISTANCE);
+    }
+
+    public static boolean isWithinAngelicVexMonsterTargetRange(double distanceSquared) {
+        return isWithinTargetRange(distanceSquared, ANGELIC_VEX_MONSTER_TARGET_MAX_DISTANCE);
+    }
+
+    private static boolean isWithinTargetRange(double distanceSquared, double maxDistance) {
+        return Double.isFinite(distanceSquared) && distanceSquared >= 0.0D
+                && distanceSquared <= maxDistance * maxDistance;
+    }
 
     public static boolean shouldStartOwnerFollow(double distanceSquared) {
         return distanceSquared > OWNER_FOLLOW_START_DISTANCE_SQUARED;

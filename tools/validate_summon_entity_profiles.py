@@ -14,6 +14,9 @@ SOURCE_FILES = {
     "arena:parched": "pached.json",
     "arena:stray": "stray.json",
     "arena:skeleton_piglin": "skeleton_piglin.json",
+    "arena:bogged": "bogged.json",
+    "arena:skeleton_illager": "skeleton_illager.json",
+    "arena:wither_skeleton": "wither_skeleton.json",
     "arena:vex": "vex.json",
     "arena:arcane_vex": "arcane_vex.json",
     "arena:angelic_vex": "angelic_vex.json",
@@ -26,6 +29,12 @@ EXPECTED = {
     "arena:parched": {"health": 20, "attack": None},
     "arena:stray": {"health": 24, "attack": None},
     "arena:skeleton_piglin": {"health": 26, "attack": None},
+    "arena:bogged": {"health": 20, "attack": None},
+    "arena:skeleton_illager": {"health": 24, "attack": None},
+    "arena:wither_skeleton": {
+        "health": 24,
+        "attack": {"damage": 1, "effect_name": "wither", "effect_duration": 12},
+    },
     "arena:vex": {"health": 14, "attack": {"damage": 3}},
     "arena:arcane_vex": {"health": 14, "attack": {"damage": 2}},
     "arena:angelic_vex": {"health": 12, "attack": {"damage": 5}},
@@ -85,6 +94,9 @@ def main() -> int:
             "arena:arcane_vex": 0.5,
             "arena:angelic_vex": 1.35,
             "arena:calamity_wither_skeleton": 0.19,
+            "arena:bogged": 0.26,
+            "arena:skeleton_illager": 0.26,
+            "arena:wither_skeleton": 0.25,
         }.get(identifier)
         if expected_movement is not None:
             actual_movement = components.get("minecraft:movement", {}).get("value")
@@ -138,6 +150,28 @@ def main() -> int:
         for behavior in ("minecraft:behavior.owner_hurt_target", "minecraft:behavior.owner_hurt_by_target"):
             if components.get(behavior, {}).get("max_dist") != 64:
                 raise AssertionError(f"{identifier}: {behavior} max_dist is not 64")
+
+    angelic_target = entities["arena:angelic_vex"].get("components", {}).get(
+        "minecraft:behavior.nearest_attackable_target", {}
+    )
+    angelic_types = angelic_target.get("entity_types", [])
+    angelic_filters = angelic_types[0].get("filters", {}) if angelic_types else {}
+    angelic_and = angelic_filters.get("AND", [])
+    angelic_or = angelic_and[0].get("OR", []) if angelic_and else []
+    angelic_monster_filter = angelic_or[0] if angelic_or else {}
+    if (
+        angelic_target.get("priority") != 3
+        or angelic_target.get("must_see") is not True
+        or len(angelic_types) != 1
+        or angelic_types[0].get("max_dist") != 70
+        or angelic_monster_filter.get("test") != "is_family"
+        or angelic_monster_filter.get("subject") != 1
+        or angelic_monster_filter.get("value") != "monster"
+    ):
+        raise AssertionError("Angelic Vex must retain its visible monster-family targeting at 70 blocks")
+    for identifier in ("arena:vex", "arena:arcane_vex"):
+        if "minecraft:behavior.nearest_attackable_target" in entities[identifier].get("components", {}):
+            raise AssertionError(f"{identifier}: only Angelic Vex may use nearest-monster targeting")
 
     melee_profiles = {
         "arena:skeleton": {"damage": 2},
@@ -338,7 +372,7 @@ def main() -> int:
 
     print(
         "Summon source-profile validation passed: "
-        f"{len(entities)} entities, summon health/attack/AI and Hydra projectile, "
+        f"{len(EXPECTED)} summon profiles and Hydra projectile, "
         "owner AI, distance despawn, and Calamity Wither effect."
     )
     return 0
