@@ -7,6 +7,7 @@ import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.RandomShieldRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.EvasionCalculator;
+import dev.apotheotic.archaism.common.combat.EvasionTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -390,6 +391,46 @@ public final class CoreSmokeTest {
                 || !etherealProjectile.itemTeleport() || !etherealProjectile.refundIncomingDamage()
                 || !fearedProjectile.itemTeleport() || fearedProjectile.refundIncomingDamage()) {
             throw new AssertionError("Ethereal Sight and Feared End fire escape/projectile protection diverged from source");
+        }
+        List<EvasionTeleportCalculator.Candidate> evasionCandidates =
+                EvasionTeleportCalculator.evasionCandidates(
+                        0.2D, 64.9D, -0.2D,
+                        List.of(new EvasionTeleportCalculator.Offset(0.0D, 0.0D),
+                                new EvasionTeleportCalculator.Offset(-5.9D, 5.9D)));
+        if (evasionCandidates.size() != 2
+                || evasionCandidates.get(0).blockX() != 0
+                || evasionCandidates.get(0).blockY() != 64
+                || evasionCandidates.get(0).blockZ() != -1
+                || evasionCandidates.get(0).destinationX() != 0.5D
+                || evasionCandidates.get(1).blockX() != -6
+                || evasionCandidates.get(1).blockZ() != 5) {
+            throw new AssertionError("Evasion candidates must preserve Bedrock floor/center/attempt-order projection");
+        }
+        List<EvasionTeleportCalculator.Candidate> fireCandidates =
+                EvasionTeleportCalculator.fireEscapeCandidates(
+                        0.2D, 64.9D, -0.2D,
+                        List.of(new EvasionTeleportCalculator.Offset(19.9D, 0.0D),
+                                new EvasionTeleportCalculator.Offset(0.1D, 0.1D)));
+        if (fireCandidates.size() != 16
+                || fireCandidates.get(0).blockY() != 64
+                || fireCandidates.get(0).blockX() != 0
+                || fireCandidates.get(0).blockZ() != -1
+                || fireCandidates.get(0).distanceSquared()
+                        > fireCandidates.get(fireCandidates.size() - 1).distanceSquared()) {
+            throw new AssertionError("Evasive-fire candidate search must scan eight Y levels and sort by source distance");
+        }
+        if (!EvasionTeleportCalculator.evasionCandidates(0, 64, 0, List.of()).isEmpty()
+                || !EvasionTeleportCalculator.evasionCandidates(0, 64, 0,
+                        List.of(new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0),
+                                new EvasionTeleportCalculator.Offset(0, 0))).isEmpty()) {
+            throw new AssertionError("Evasion search must remain bounded to the source eight attempts");
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),
