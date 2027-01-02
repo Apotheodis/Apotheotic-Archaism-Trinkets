@@ -1871,7 +1871,7 @@ final class FabricPassiveEffects {
                 attacker.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,
                         randomShieldOutcome.attackerSlownessTicks(),
                         randomShieldOutcome.attackerSlownessAmplifier(),
-                        false, !randomShieldOutcome.attackerSlownessVisible(), randomShieldOutcome.attackerSlownessVisible()));
+                        false, randomShieldOutcome.attackerSlownessVisible(), true));
             }
         };
         if (deferEffectsUntilAfterDamage && victim.getServer() != null) {

@@ -1738,7 +1738,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
                 attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                         randomShieldOutcome.attackerSlownessTicks(),
                         randomShieldOutcome.attackerSlownessAmplifier(),
-                        false, !randomShieldOutcome.attackerSlownessVisible(), randomShieldOutcome.attackerSlownessVisible()));
+                        false, randomShieldOutcome.attackerSlownessVisible(), true));
             }
         };
         if (deferEffectsUntilAfterDamage && victim.getServer() != null) {
