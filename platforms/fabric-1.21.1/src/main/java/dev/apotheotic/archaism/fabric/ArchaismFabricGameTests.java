@@ -8,8 +8,10 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.GameMode;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.HashSet;
 import java.util.List;
@@ -33,6 +35,22 @@ public final class ArchaismFabricGameTests implements FabricGameTest {
         require(healthBoost != null && healthBoost.getAmplifier() == 1
                 && healthBoost.getDuration() > 0,
                 "Ambar Totem did not apply Health Boost II through the damage event");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void hydraFireballReflectsWhenDamaged(TestContext context) {
+        ServerPlayerEntity originalOwner = context.createMockCreativeServerPlayerInWorld();
+        ServerPlayerEntity attacker = context.createMockCreativeServerPlayerInWorld();
+        HydraFireballEntity fireball = new HydraFireballEntity(
+                context.getWorld(), originalOwner, new Vec3d(0.0D, 1.0D, 0.0D));
+        require(context.getWorld().spawnEntity(fireball), "Hydra Fireball did not spawn");
+        Vec3d initialVelocity = fireball.getVelocity();
+        DamageSource source = attacker.getDamageSources().playerAttack(attacker);
+        require(fireball.damage(source, 1.0F), "Hydra Fireball rejected player damage");
+        require(fireball.getOwner() == attacker, "Hydra Fireball did not transfer ownership to its attacker");
+        require(fireball.getVelocity().subtract(initialVelocity).lengthSquared() > 1.0E-6,
+                "Hydra Fireball velocity did not change after being struck");
         context.complete();
     }
 

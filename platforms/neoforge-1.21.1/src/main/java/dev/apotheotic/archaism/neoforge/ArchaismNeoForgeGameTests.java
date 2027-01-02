@@ -7,6 +7,8 @@ import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.phys.Vec;
 import net.minecraft.world.effect.MobEffects;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -35,6 +37,23 @@ public final class ArchaismNeoForgeGameTests {
         require(healthBoost != null && healthBoost.getAmplifier() == 1
                 && healthBoost.getDuration() > 0,
                 "Ambar Totem did not apply Health Boost II through the damage event");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void hydraFireballReflectsWhenDamaged(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer originalOwner = helper.makeMockServerPlayer(false);
+        ServerPlayer attacker = helper.makeMockServerPlayer(false);
+        HydraFireballEntity fireball = new HydraFireballEntity(
+                level, originalOwner, new Vec(0.0D, 1.0D, 0.0D));
+        require(level.addFreshEntity(fireball), "Hydra Fireball did not spawn");
+        Vec initialVelocity = fireball.getDeltaMovement();
+        DamageSource source = level.damageSources().playerAttack(attacker);
+        require(fireball.hurt(source, 1.0F), "Hydra Fireball rejected player damage");
+        require(fireball.getOwner() == attacker, "Hydra Fireball did not transfer ownership to its attacker");
+        require(fireball.getDeltaMovement().subtract(initialVelocity).lengthSqr() > 1.0E-6,
+                "Hydra Fireball velocity did not change after being struck");
         helper.succeed();
     }
 

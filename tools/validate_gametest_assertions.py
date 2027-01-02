@@ -70,6 +70,28 @@ def main() -> int:
                 f"{path.relative_to(ROOT)}: missing event-level assertion {fragment!r}"
                 for fragment in missing_event
             )
+        if path.parts[1] == "fabric":
+            hydra_required = (
+                "public void hydraFireballReflectsWhenDamaged(TestContext context)",
+                "context.getWorld().spawnEntity(fireball)",
+                "attacker.getDamageSources().playerAttack(attacker)",
+                "fireball.getOwner() == attacker",
+                "fireball.getVelocity().subtract(initialVelocity).lengthSquared()",
+            )
+        else:
+            hydra_required = (
+                "public static void hydraFireballReflectsWhenDamaged(GameTestHelper helper)",
+                "level.addFreshEntity(fireball)",
+                "level.damageSources().playerAttack(attacker)",
+                "fireball.getOwner() == attacker",
+                "fireball.getDeltaMovement().subtract(initialVelocity).lengthSqr()",
+            )
+        missing_hydra = [fragment for fragment in hydra_required if fragment not in source]
+        if missing_hydra:
+            failures.extend(
+                f"{path.relative_to(ROOT)}: missing Hydra Fireball reflection assertion {fragment!r}"
+                for fragment in missing_hydra
+            )
         if reference is None:
             reference = assertions
         elif assertions != reference:
