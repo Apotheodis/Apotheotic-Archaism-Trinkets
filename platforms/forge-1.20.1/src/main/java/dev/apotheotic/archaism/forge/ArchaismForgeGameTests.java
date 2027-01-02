@@ -19,13 +19,13 @@ import java.util.Set;
 @GameTestHolder("archaism_trinkets")
 @PrefixGameTestTemplate(false)
 public final class ArchaismForgeGameTests {
-    @GameTest(template = "empty", templateNamespace = "minecraft")
+    @GameTest(template = "empty3x3x3", templateNamespace = "forge")
     public static void sourceGameplayRules(GameTestHelper helper) {
         verifySourceGameplayRules();
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft")
+    @GameTest(template = "empty3x3x3", templateNamespace = "forge")
     public static void ambarTotemDamageEvent(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayer(false);
         player.addTag("new:ambar_totem_charm");

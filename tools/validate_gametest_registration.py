@@ -51,7 +51,7 @@ def main() -> int:
             '@GameTestHolder("archaism_trinkets")',
             "import net.minecraftforge.gametest.PrefixGameTestTemplate;",
             "@PrefixGameTestTemplate(false)",
-            '@GameTest(template = "empty", templateNamespace = "minecraft")',
+            '@GameTest(template = "empty3x3x3", templateNamespace = "forge")',
             "GameTestHelper helper",
             "helper.succeed();",
         ):
