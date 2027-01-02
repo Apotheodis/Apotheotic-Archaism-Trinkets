@@ -3,6 +3,7 @@ package dev.apotheotic.archaism.common;
 import java.util.UUID;
 import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -189,6 +190,30 @@ public final class CoreSmokeTest {
                 || Math.abs(stackedCombatOutcome.totalDamage() - 12.0D) > 1.0e-9
                 || Math.abs(stackedCombatOutcome.healingAmount() - 7.0D) > 1.0e-9) {
             throw new AssertionError("Voodoo Doll and Sacred Heart combat bonuses must stack independently");
+        }
+        ArmorSetRetaliationCalculator.Outcome armorSetOutcome = ArmorSetRetaliationCalculator.calculate(
+                10.0D,
+                List.of(
+                        "arena:marble_helmet",
+                        "arena:ganma_hemlock_chestplate",
+                        "arena:stigma_hemlock_leggings",
+                        "arena:alpha_hemlock_boots",
+                        "arena:apollyon_hemlock_helmet",
+                        "arena:arcane_chestplate"),
+                Set.of("arena:archaic_incript_paper_archaiccharm"),
+                true);
+        if (Math.abs(armorSetOutcome.damageMultiplier() - 2.10D) > 1.0e-9
+                || Math.abs(armorSetOutcome.flatDamage() - 5.2D) > 1.0e-9
+                || armorSetOutcome.bonusExperience() != 25
+                || armorSetOutcome.attackerFireSeconds() != 3) {
+            throw new AssertionError("Source per-piece armor retaliation/XP/ignition stacking changed: " + armorSetOutcome);
+        }
+        ArmorSetRetaliationCalculator.Outcome nonMonsterMarble = ArmorSetRetaliationCalculator.calculate(
+                10.0D, List.of("arena:marble_helmet"), Set.of(), false);
+        if (nonMonsterMarble.damageMultiplier() != 0.0D
+                || nonMonsterMarble.bonusExperience() != 0
+                || nonMonsterMarble.attackerFireSeconds() != 0) {
+            throw new AssertionError("Marble armor retaliation must require a Monster-family attacker");
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),

@@ -1,5 +1,6 @@
 package dev.apotheotic.archaism.neoforge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -1678,7 +1679,7 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
     }
 
     private static void applyReflectiveSpikes(ServerPlayer victim, LivingEntity attacker,
-            double incomingDamage, boolean entityAttackOrProjectile, boolean deferHealingUntilAfterDamage) {
+            double incomingDamage, boolean entityAttackOrProjectile, boolean deferEffectsUntilAfterDamage) {
         Set<String> owners = activeOwnerKeys(victim);
         int counterDamage = SourceCounterService.onPlayerDamaged(
                 dynamicStore(victim), owners, attacker != null && attacker != victim);
@@ -1688,20 +1689,35 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
                 BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString());
         RetaliationCalculator.DamageOutcome outcome = RetaliationCalculator.calculate(
                 incomingDamage, owners, mainHandId, feetItemId, victim.isCrouching(), entityAttackOrProjectile);
+        List<String> armorSourceIds = List.of(
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES, BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES, BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.CHEST).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES, BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.LEGS).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES, BuiltInRegistries.ITEM.getKey(victim.getItemBySlot(EquipmentSlot.FEET).getItem()).toString()));
+        ArmorSetRetaliationCalculator.Outcome armorOutcome = ArmorSetRetaliationCalculator.calculate(
+                incomingDamage, armorSourceIds, owners, attacker instanceof Monster);
 
-        Runnable applyHealing = () -> {
+        Runnable applySourceEffects = () -> {
             if (outcome.healingAmount() > 0.0D && victim.isAlive()) {
                 victim.heal((float) outcome.healingAmount());
             }
+            if (armorOutcome.bonusExperience() > 0) {
+                victim.giveExperiencePoints(armorOutcome.bonusExperience());
+            }
+            if (attacker != null && armorOutcome.attackerFireSeconds() > 0) {
+                attacker.igniteForSeconds(armorOutcome.attackerFireSeconds());
+            }
         };
-        if (deferHealingUntilAfterDamage && victim.getServer() != null) {
-            victim.getServer().execute(applyHealing);
+        if (deferEffectsUntilAfterDamage && victim.getServer() != null) {
+            victim.getServer().execute(applySourceEffects);
         } else {
-            applyHealing.run();
+            applySourceEffects.run();
         }
 
         double reflectedDamage = entityAttackOrProjectile && attacker != null && attacker != victim
-                ? outcome.totalDamage() + counterDamage : 0.0D;
+                ? outcome.totalDamage() + incomingDamage * armorOutcome.damageMultiplier()
+                        + armorOutcome.flatDamage() + counterDamage
+                : 0.0D;
         if (reflectedDamage <= 0.0D) return;
         APPLYING_SPIKES.set(true);
         try {
