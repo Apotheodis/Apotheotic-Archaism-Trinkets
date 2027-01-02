@@ -30,14 +30,14 @@ def load_json(path: Path):
 
 def source_owner_keys(source: str) -> set[str]:
     return set(re.findall(
-        r"tags\\.has\\(\\s*['\\\"]([^'\\\"]+)['\\\"]\\s*\\)",
+        r"tags\.has\(\s*['\"]([^'\"]+)['\"]\s*\)",
         source,
     ))
 
 
 def declared_runtime_owner_keys(java_source: str) -> set[str]:
     match = re.search(
-        r"EXTERNAL_RUNTIME_OWNER_KEYS\\s*=\\s*Set\\.of\\((.*?)\\);",
+        r"EXTERNAL_RUNTIME_OWNER_KEYS\s*=\s*Set\.of\((.*?)\);",
         java_source,
         flags=re.DOTALL,
     )
