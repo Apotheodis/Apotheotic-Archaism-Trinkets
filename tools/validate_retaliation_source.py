@@ -32,14 +32,14 @@ def main() -> int:
         source,
         r"if\s*\(\s*tags\.has\(\s*['\"]twm:voodoo_doll['\"]\s*\)\s*\)\s*"
         r"\{\s*healthComp\.setCurrentValue\(\s*health\s*\+\s*damage\s*\*\s*0\.1\s*\)\s*;"
-        r"\s*spikesMultiplier\s*\+=\s*0\.1\s*;\s*\}",
+        r"\s*spikesMultiplier\s*\+=\s*0\.1\s*\}",
         "Voodoo Doll must heal 10% and reflect 10% of incoming damage",
     )
     require_pattern(
         source,
         r"if\s*\(\s*tags\.has\(\s*['\"]arena:archaic_sacret_heart_archaiccharm['\"]\s*\)\s*\)\s*"
         r"\{\s*healthComp\.setCurrentValue\(\s*health\s*\+\s*damage\s*\*\s*0\.25\s*\)\s*;"
-        r"\s*spikesMultiplier\s*\+=\s*0\.5\s*;\s*\}",
+        r"\s*spikesMultiplier\s*\+=\s*0\.5\s*\}",
         "Sacred Heart must heal 25% and reflect 50% of incoming damage",
     )
     require_pattern(
