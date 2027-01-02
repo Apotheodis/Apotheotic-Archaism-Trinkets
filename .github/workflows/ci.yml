@@ -1,0 +1,235 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archaism-port-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  common-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
+      - name: Generate full multi-pack catalog
+        run: python tools/generate_full_catalog.py
+      - name: Validate platform resource-pack metadata
+        run: python tools/validate_pack_metadata.py
+      - name: Validate generated Curios and Trinkets resources
+        run: python tools/validate_generated_catalog.py
+      - name: Export original Bedrock source scripts for ability audit
+        run: python tools/export_source_scripts.py --output build/bedrock-source-script-audit
+      - name: Upload original Bedrock source scripts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedrock-source-script-audit
+          path: build/bedrock-source-script-audit/
+          if-no-files-found: error
+          compression-level: 9
+      - name: Export Bedrock entity and resource definitions for source audit
+        run: python tools/export_source_entity_definitions.py --output build/bedrock-entity-definition-audit
+      - name: Upload original Bedrock entity definitions
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedrock-entity-definition-audit
+          path: build/bedrock-entity-definition-audit/
+          if-no-files-found: error
+          compression-level: 9
+      - name: Validate source summon entity profiles
+        run: python tools/validate_summon_entity_profiles.py
+      - name: Validate Archaic Arnold death-mark source script
+        run: python tools/validate_death_mark_source.py
+      - name: Validate kill XP source rules
+        run: python tools/validate_kill_experience_source.py
+      - name: Validate Voodoo Doll and Sacred Heart retaliation source rules
+        run: python tools/validate_retaliation_source.py
+      - name: Validate victim-hit source owner-key coverage
+        run: python tools/validate_victim_hit_owner_coverage.py
+      - name: Validate four-loader evasion integration
+        run: python tools/validate_evasion_loader_hooks.py
+      - name: Validate in-game GameTest registrations
+        run: python tools/validate_gametest_registration.py
+      - name: Validate GameTest source assertions
+        run: python tools/validate_gametest_assertions.py
+      - name: Build and smoke-test shared core
+        run: |
+          gradle --no-daemon :common:build :common:smokeTest
+
+  platform-builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: platforms/forge-1.20.1
+            artifact-name: forge-1.20.1
+            java-version: '17'
+          - platform: platforms/fabric-1.20.1
+            artifact-name: fabric-1.20.1
+            java-version: '21'
+          - platform: platforms/neoforge-1.21.1
+            artifact-name: neoforge-1.21.1
+            java-version: '21'
+          - platform: platforms/fabric-1.21.1
+            artifact-name: fabric-1.21.1
+            java-version: '21'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java-version }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
+      - name: Build platform jar
+        working-directory: ${{ matrix.platform }}
+        run: gradle --no-daemon build
+      - name: Verify packaged resource-pack metadata
+        run: python tools/validate_pack_metadata.py --platform "${{ matrix.artifact-name }}" --jar-dir "${{ matrix.platform }}/build/libs"
+      - name: Upload platform jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: archaism-trinkets-${{ matrix.artifact-name }}
+          path: ${{ matrix.platform }}/build/libs/*.jar
+          if-no-files-found: error
+          compression-level: 6
+
+  runtime-smoke:
+    needs: [common-core, platform-builds]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - minecraft-version: '1.20.1'
+            modloader: forge
+            runtime-test-loader: forge
+            java-version: '17'
+            artifact-name: forge-1.20.1
+            fabric-api-version: none
+            gametest-api-version: none
+            dependency-name: curios-forge-1.20.1.jar
+            dependency-url: https://www.cursemaven.com/curse/maven/curios-309927/6418456/curios-309927-6418456.jar
+          - minecraft-version: '1.20.1'
+            modloader: fabric
+            runtime-test-loader: fabric
+            java-version: '17'
+            artifact-name: fabric-1.20.1
+            fabric-api-version: '0.92.13'
+            gametest-api-version: '1.2.16+1802ada577'
+            dependency-name: trinkets-fabric-1.20.1.jar
+            dependency-url: https://api.modrinth.com/maven/maven/modrinth/5aaWibi9/AHxQGtuC/5aaWibi9-AHxQGtuC.jar
+          - minecraft-version: '1.21.1'
+            modloader: neoforge
+            runtime-test-loader: neoforge
+            java-version: '21'
+            artifact-name: neoforge-1.21.1
+            fabric-api-version: none
+            gametest-api-version: none
+            dependency-name: curios-neoforge-1.21.1.jar
+            dependency-url: https://api.modrinth.com/maven/maven/modrinth/vvuO3ImH/8lywiRts/vvuO3ImH-8lywiRts.jar
+          - minecraft-version: '1.21.1'
+            modloader: fabric
+            runtime-test-loader: fabric
+            java-version: '21'
+            artifact-name: fabric-1.21.1
+            fabric-api-version: '0.116.17'
+            gametest-api-version: '2.0.5+6fc22b9919'
+            dependency-name: trinkets-fabric-1.21.1.jar
+            dependency-url: https://api.modrinth.com/maven/maven/modrinth/5aaWibi9/JagCscwi/5aaWibi9-JagCscwi.jar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java-version }}
+      - name: Download built Archaism JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: archaism-trinkets-${{ matrix.artifact-name }}
+          path: run/mods
+      - name: Stage required accessory API
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/mods
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "${{ matrix.dependency-url }}" \
+            --output "run/mods/${{ matrix.dependency-name }}"
+          mapfile -t jars < <(find run/mods -maxdepth 1 -type f -name '*.jar' -print)
+          test "${#jars[@]}" -eq 2
+          archaism_jar=$(find run/mods -maxdepth 1 -type f -name 'archaism-trinkets-*.jar' -print -quit)
+          test -n "$archaism_jar"
+          unzip -tq "$archaism_jar"
+          unzip -tq "run/mods/${{ matrix.dependency-name }}"
+
+      - name: Stage Fabric GameTest API
+        if: matrix.modloader == 'fabric'
+        shell: bash
+        run: |
+          set -euo pipefail
+          api_version="${{ matrix.gametest-api-version }}"
+          api_jar="run/mods/fabric-gametest-api-v1-${api_version}.jar"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-gametest-api-v1/${api_version}/fabric-gametest-api-v1-${api_version}.jar" \
+            --output "$api_jar"
+          unzip -tq "$api_jar"
+          unzip -p "$api_jar" fabric.mod.json | grep -q '"id"[[:space:]]*:[[:space:]]*"fabric-gametest-api-v1"'
+
+      - name: Verify staged mod identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          archaism_jar=$(find run/mods -maxdepth 1 -type f -name 'archaism-trinkets-*.jar' -print -quit)
+          case "${{ matrix.modloader }}" in
+            fabric)
+              unzip -p "$archaism_jar" fabric.mod.json | grep -q '"id"[[:space:]]*:[[:space:]]*"archaism_trinkets"'
+              ;;
+            forge)
+              unzip -p "$archaism_jar" META-INF/mods.toml | grep -q 'modId="archaism_trinkets"'
+              ;;
+            neoforge)
+              unzip -p "$archaism_jar" META-INF/neoforge.mods.toml | grep -q 'modId="archaism_trinkets"'
+              ;;
+          esac
+      - name: Launch Minecraft and load a single-player world
+        uses: headlesshq/mc-runtime-test@1b891c928eeadfcff3009fbb169b11e15bfd29b5 # v5.1.0
+        with:
+          mc: ${{ matrix.minecraft-version }}
+          modloader: ${{ matrix.modloader }}
+          java: ${{ matrix.java-version }}
+          mc-runtime-test: ${{ matrix.runtime-test-loader }}
+          mc-runtime-test-version: 5.1.0
+          fabric-api: ${{ matrix.fabric-api-version }}
+          dummy-assets: true
+          xvfb: true
+          cache-mc: github
+          headlessmc-command: '--jvm "-Djava.awt.headless=true -DMcRuntimeGameTest=true -DMcRuntimeGameTestMinExpectedGameTests=1 -Dfabric-api.gametest -Dforge.enableGameTest=true -Dneoforge.enableGameTest=true"'

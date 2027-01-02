@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "purpose": "Source victim-hit owner keys whose Bedrock item definitions are not present in the bundled source archives and therefore require an explicit companion integration tag.",
+  "external_runtime_owner_keys": [
+    {
+      "owner_key": "new:ambar_totem_charm",
+      "source_script": "scripts/lib/handlePlayerAsVictim.js",
+      "target_item_status": "unresolved_external_item",
+      "java_item_identifier": null,
+      "native_slot": null,
+      "integration_contract": "Add this player runtime tag only while the companion Ambar Totem item is equipped; remove it on unequip."
+    },
+    {
+      "owner_key": "twm:voodoo_doll",
+      "source_script": "scripts/lib/handlePlayerAsVictim.js",
+      "target_item_status": "unresolved_external_item",
+      "java_item_identifier": null,
+      "native_slot": null,
+      "integration_contract": "Add this player runtime tag only while the companion Voodoo Doll item is equipped; remove it on unequip."
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+group = 'dev.apotheotic.archaism'
+version = '0.1.0-dev'
+base { archivesName = 'archaism-trinkets-forge-1.20.1' }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+sourceSets.main.java.srcDir('../../common/src/main/java')
+sourceSets.main.resources.srcDir('../../common/src/main/resources')
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        client {
+            workingDirectory project.file('run')
+            mods { archaism_trinkets { source sourceSets.main } }
+        }
+        server {
+            workingDirectory project.file('run-server')
+            mods { archaism_trinkets { source sourceSets.main } }
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    // ForgeGradle adds its own repository for Minecraft artifacts. Keep Log4j
+    // on Maven Central so a transient Forge Maven timeout cannot block a
+    // standard transitive dependency required by Forge's toolchain.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Log4jMavenCentral'
+                url = uri('https://repo.maven.apache.org/maven2')
+            }
+        }
+        filter {
+            includeGroup('org.apache.logging.log4j')
+        }
+    }
+    maven { url = 'https://www.cursemaven.com' }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.32'
+    implementation fg.deobf('curse.maven:curios-309927:6418456')
+}
+
+tasks.register('generateAccessoryCatalog', Exec) {
+    workingDir project.file('../..')
+    commandLine 'python3', 'tools/generate_full_catalog.py'
+}
+tasks.named('compileJava').configure { dependsOn tasks.named('generateAccessoryCatalog') }
+tasks.named('processResources').configure { dependsOn tasks.named('generateAccessoryCatalog') }
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}

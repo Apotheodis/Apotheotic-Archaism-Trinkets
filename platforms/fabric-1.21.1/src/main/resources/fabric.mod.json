@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "archaism_trinkets",
+  "version": "${version}",
+  "name": "Apotheotic Archaism Trinkets",
+  "description": "Java port of Archaism Trinkets with native Trinkets slots.",
+  "authors": ["Apotheodis"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.apotheotic.archaism.fabric.ArchaismTrinketsFabric"],
+    "client": ["dev.apotheotic.archaism.fabric.ArchaismTrinketsFabricClient"],
+    "fabric-gametest": ["dev.apotheotic.archaism.fabric.ArchaismFabricGameTests"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "trinkets": ">=3.10.0"
+  }
+}
