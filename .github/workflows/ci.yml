@@ -65,6 +65,8 @@ jobs:
         run: python tools/validate_retaliation_source.py
       - name: Validate victim-hit source owner-key coverage
         run: python tools/validate_victim_hit_owner_coverage.py
+      - name: Validate four-loader evasion integration
+        run: python tools/validate_evasion_loader_hooks.py
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
