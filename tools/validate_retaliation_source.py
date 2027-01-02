@@ -85,7 +85,20 @@ def main() -> int:
     if player_branch < 0 or cursed_fragment not in normalized[player_branch:]:
         raise AssertionError("Cursed Shield must remain a player-only 15% offhand-shield proc with 100-tick visible Slowness II")
 
-    print("Voodoo Doll, Sacred Heart, armor family, and random shield source semantics validated.")
+    require_pattern(
+        source,
+        r"if\\s*\\(\\s*attacker\\s*&&\\s*tags\\.has\\(\\s*['\"]arena:shrink_impressions_bracelet_charm['\"]\\s*\\)\\s*\\)\\s*"
+        r"\\{\\s*let\\s+shrinkHits2\\s*=\\s*hurtEntity\\.getDynamicProperty\\(\\s*['\"]arena:shrinkHits['\"]\\s*\\)\\s*\\?\\?\\s*0\\s*;\\s*"
+        r"shrinkHits2\\+\\+\\s*;\\s*"
+        r"hurtEntity\\.setDynamicProperty\\(\\s*['\"]arena:shrinkHits['\"]\\s*,\\s*shrinkHits2\\s*\\)\\s*;\\s*"
+        r"if\\s*\\(\\s*hurtEntity\\.getDynamicProperty\\(\\s*['\"]arena:shrinkHits['\"]\\s*\\)\\s*>=\\s*6\\s*\\)\\s*"
+        r"\\{\\s*hurtEntity\\.addEffect\\(\\s*['\"]resistance['\"]\\s*,\\s*80\\s*,\\s*"
+        r"\\{\\s*amplifier:\\s*1\\s*,\\s*showParticles:\\s*false\\s*\\}\\s*\\)\\s*;\\s*"
+        r"hurtEntity\\.setDynamicProperty\\(\\s*['\"]arena:shrinkHits['\"]\\s*,\\s*0\\s*\\)\\s*;\\s*\\}",
+        "Shrink Impressions must grant hidden Resistance II for 80 ticks every six living-attacker hits",
+    )
+
+    print("Voodoo Doll, Sacred Heart, armor, random shield, and Shrink Impressions source semantics validated.")
     return 0
 
 
