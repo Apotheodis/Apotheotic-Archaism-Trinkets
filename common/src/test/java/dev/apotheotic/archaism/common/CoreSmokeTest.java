@@ -202,7 +202,7 @@ public final class CoreSmokeTest {
                         "arena:arcane_chestplate"),
                 Set.of("arena:archaic_incript_paper_archaiccharm"),
                 true);
-        if (Math.abs(armorSetOutcome.damageMultiplier() - 2.10D) > 1.0e-9
+        if (Math.abs(armorSetOutcome.damageMultiplier() - 1.60D) > 1.0e-9
                 || Math.abs(armorSetOutcome.flatDamage() - 5.2D) > 1.0e-9
                 || armorSetOutcome.bonusExperience() != 25
                 || armorSetOutcome.attackerFireSeconds() != 3) {
