@@ -6,8 +6,8 @@ import java.util.Set;
 /**
  * Source-backed accessory and held-item retaliation/healing rules from
  * Archaism Trinkets V1.4.2 handlePlayerAsVictim.js. Armor-piece bonuses are
- * handled by ArmorSetRetaliationCalculator; random shield and attacker-family
- * procs remain separate source-condition work.
+ * handled by ArmorSetRetaliationCalculator; deterministic attacker-family
+ * handshield rules are handled by AttackerFamilyRetaliationCalculator.
  */
 public final class RetaliationCalculator {
     private static final Map<String, Double> SPIKES_MULTIPLIERS = Map.ofEntries(
@@ -55,13 +55,15 @@ public final class RetaliationCalculator {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         double healingFraction = (owners.contains("twm:voodoo_doll") ? 0.10D : 0.0D)
                 + (owners.contains("arena:archaic_sacret_heart_archaiccharm") ? 0.25D : 0.0D);
+        double retaliationFraction = (owners.contains("twm:voodoo_doll") ? 0.10D : 0.0D)
+                + (owners.contains("arena:archaic_sacret_heart_archaiccharm") ? 0.50D : 0.0D);
         double healingAmount = incomingDamage * healingFraction;
         if (!entityAttackOrProjectile) {
             return healingAmount > 0.0D
                     ? new DamageOutcome(0.0D, 0.0D, 0.0D, healingAmount)
                     : DamageOutcome.NONE;
         }
-        double multiplier = healingFraction;
+        double multiplier = retaliationFraction;
         double flat = 0.0D;
         for (Map.Entry<String, Double> entry : SPIKES_MULTIPLIERS.entrySet()) {
             if (owners.contains(entry.getKey())) multiplier += entry.getValue();
