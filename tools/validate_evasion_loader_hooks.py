@@ -18,7 +18,7 @@ REQUIRED = {
     "fabric-1.20.1": (
         "ServerLivingEntityEvents.ALLOW_DAMAGE.register",
         "private static boolean applyPlayerEvasion(",
-        "applyPlayerEvasion(evasionVictim, amount, source.getName()",
+        "evasionVictim, amount, source.getName()",
         "return false;",
     ),
     "fabric-1.21.1": (
@@ -26,13 +26,13 @@ REQUIRED = {
         "ServerLivingEntityEvents.ALLOW_DEATH.register",
         "ServerLivingEntityEvents.AFTER_DAMAGE.register",
         "PENDING_EVASION_HEALTH",
-        "applyPlayerEvasion(evasionVictim, baseDamage, source.getName()",
+        "evasionVictim, baseDamage, source.getName()",
     ),
     "forge-1.20.1": (
         "@SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)",
         "public static void onLivingDamage(LivingDamageEvent event)",
         "private static boolean applyPlayerEvasion(",
-        "applyPlayerEvasion(evasionVictim, event.getAmount(), event.getSource().getMsgId()",
+        "evasionVictim, event.getAmount(), event.getSource().getMsgId()",
         "event.setCanceled(true);",
     ),
     "neoforge-1.21.1": (
