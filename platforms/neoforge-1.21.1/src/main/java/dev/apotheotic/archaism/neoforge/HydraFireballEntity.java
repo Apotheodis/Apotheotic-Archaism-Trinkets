@@ -38,7 +38,8 @@ final class HydraFireballEntity extends LargeFireball {
     protected void onHit(HitResult hitResult) {
         if (level().isClientSide) return;
         if (hitResult instanceof EntityHitResult entityHitResult) {
-            entityHitResult.getEntity().setSecondsOnFire(HydraFireballCalculator.ON_HIT_FIRE_SECONDS);
+            entityHitResult.getEntity().igniteForSeconds(
+                    (float) HydraFireballCalculator.ON_HIT_FIRE_SECONDS);
         }
         boolean mobGriefing = level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         level().explode(this, getX(), getY(), getZ(),
