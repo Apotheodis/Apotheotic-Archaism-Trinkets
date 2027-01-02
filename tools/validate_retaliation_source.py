@@ -66,7 +66,26 @@ def main() -> int:
         "player attackers must receive source Sighthood and Fallen Handshield effects",
     )
 
-    print("Voodoo Doll, Sacred Heart, and attacker-family source semantics validated.")
+    # Source-ordered random shield/amulet procs, including the player-only cursed shield.
+    normalized = re.sub(r"\\s+", " ", source)
+    random_fragments = (
+        ("if (tags.has('arena:archaic_blessed_shield_archaiccharm') && Math.ceil(Math.random() * 100) <= 15 && offHandItem?.typeId == 'minecraft:shield') { spikesFlat += 10 }",
+         "Blessed Shield requires a successful 15% roll and an offhand shield"),
+        ("if (tags.has('arena:archaic_hemlock_shield_archaiccharm') && Math.ceil(Math.random() * 100) <= 15 && offHandItem?.typeId == 'minecraft:shield') { spikesFlat += 12 }",
+         "Hemlock Shield requires a successful 15% roll and an offhand shield"),
+        ("if (tags.has('g:bedrock_amulet_amulet') && Math.ceil(Math.random() * 100) <= 20) { spikesMultiplier += 0.8 }",
+         "Bedrock Amulet adds 0.8 multiplier on a successful 20% roll"),
+    )
+    for fragment, description in random_fragments:
+        if fragment not in normalized:
+            raise AssertionError(f"Bedrock source changed: {description}")
+
+    player_branch = normalized.find('if (attacker && attacker?.matches({ families: [ "player" ]}))')
+    cursed_fragment = "if (tags.has('arena:cursed_shield_archaiccharm') && Math.ceil(Math.random() * 100) <= 15 && offHandItem?.typeId == 'minecraft:shield') { spikesFlat += 15 attacker?.addEffect('slowness', 100, { amplifier: 1, showParticles: true }); }"
+    if player_branch < 0 or cursed_fragment not in normalized[player_branch:]:
+        raise AssertionError("Cursed Shield must remain a player-only 15% offhand-shield proc with 100-tick visible Slowness II")
+
+    print("Voodoo Doll, Sacred Heart, armor family, and random shield source semantics validated.")
     return 0
 
 

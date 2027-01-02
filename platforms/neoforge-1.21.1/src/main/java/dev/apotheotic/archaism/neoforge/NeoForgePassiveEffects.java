@@ -2,6 +2,7 @@ package dev.apotheotic.archaism.neoforge;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.RandomShieldRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -1703,6 +1704,20 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
                 AttackerFamilyRetaliationCalculator.calculate(owners,
                         attacker != null && attacker.getMobType() == MobType.UNDEAD,
                         attacker instanceof Player);
+        boolean offhandIsShield = BuiltInRegistries.ITEM.getKey(victim.getOffhandItem().getItem()).toString().equals("minecraft:shield");
+        int blessedShieldRoll = owners.contains("arena:archaic_blessed_shield_archaiccharm")
+                ? victim.getRandom().nextInt(100) + 1 : 0;
+        int hemlockShieldRoll = owners.contains("arena:archaic_hemlock_shield_archaiccharm")
+                ? victim.getRandom().nextInt(100) + 1 : 0;
+        int bedrockAmuletRoll = owners.contains("g:bedrock_amulet_amulet")
+                ? victim.getRandom().nextInt(100) + 1 : 0;
+        int cursedShieldRoll = attacker instanceof Player
+                && owners.contains("arena:cursed_shield_archaiccharm")
+                ? victim.getRandom().nextInt(100) + 1 : 0;
+        RandomShieldRetaliationCalculator.Outcome randomShieldOutcome =
+                RandomShieldRetaliationCalculator.calculate(
+                        owners, offhandIsShield, attacker instanceof Player,
+                        blessedShieldRoll, hemlockShieldRoll, bedrockAmuletRoll, cursedShieldRoll);
 
         Runnable applySourceEffects = () -> {
             if (outcome.healingAmount() > 0.0D && victim.isAlive()) {
@@ -1719,6 +1734,12 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
                     attacker.igniteForSeconds(seconds);
                 }
             }
+            if (attacker != null && randomShieldOutcome.attackerSlownessTicks() > 0) {
+                attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        randomShieldOutcome.attackerSlownessTicks(),
+                        randomShieldOutcome.attackerSlownessAmplifier(),
+                        false, !randomShieldOutcome.attackerSlownessVisible(), randomShieldOutcome.attackerSlownessVisible()));
+            }
         };
         if (deferEffectsUntilAfterDamage && victim.getServer() != null) {
             victim.getServer().execute(applySourceEffects);
@@ -1728,7 +1749,9 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
 
         double reflectedDamage = entityAttackOrProjectile && attacker != null && attacker != victim
                 ? outcome.totalDamage() + incomingDamage * armorOutcome.damageMultiplier()
-                        + armorOutcome.flatDamage() + familyOutcome.flatDamage() + counterDamage
+                        + armorOutcome.flatDamage() + familyOutcome.flatDamage()
+                        + randomShieldOutcome.flatDamage() + incomingDamage * randomShieldOutcome.damageMultiplier()
+                        + counterDamage
                 : 0.0D;
         if (reflectedDamage <= 0.0D) return;
         APPLYING_SPIKES.set(true);

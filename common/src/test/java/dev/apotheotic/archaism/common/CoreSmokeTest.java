@@ -5,6 +5,7 @@ import dev.apotheotic.archaism.common.accessory.AccessoryDefinition;
 import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.RandomShieldRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.KillAbilityCalculator;
 import dev.apotheotic.archaism.common.combat.KillExperienceCalculator;
 import dev.apotheotic.archaism.common.combat.SacredSkullCalculator;
@@ -245,6 +246,70 @@ public final class CoreSmokeTest {
                 AttackerFamilyRetaliationCalculator.calculate(Set.of("arena:sighthood_body"), false, false);
         if (nonFamily.flatDamage() != 0.0D || !nonFamily.fireDurations().isEmpty()) {
             throw new AssertionError("Sighthood must not trigger for non-player, non-undead attackers");
+        }
+        RandomShieldRetaliationCalculator.Outcome blessedShield =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:archaic_blessed_shield_archaiccharm"),
+                        true, false, 15, 0, 0, 0);
+        RandomShieldRetaliationCalculator.Outcome blessedShieldMiss =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:archaic_blessed_shield_archaiccharm"),
+                        true, false, 16, 0, 0, 0);
+        RandomShieldRetaliationCalculator.Outcome blessedShieldNoOffhand =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:archaic_blessed_shield_archaiccharm"),
+                        false, false, 1, 0, 0, 0);
+        if (blessedShield.flatDamage() != 10.0D || blessedShieldMiss.flatDamage() != 0.0D
+                || blessedShieldNoOffhand.flatDamage() != 0.0D) {
+            throw new AssertionError("Blessed Shield must use a 15% roll and require an offhand shield");
+        }
+        RandomShieldRetaliationCalculator.Outcome hemlockShield =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:archaic_hemlock_shield_archaiccharm"),
+                        true, false, 0, 15, 0, 0);
+        if (hemlockShield.flatDamage() != 12.0D) {
+            throw new AssertionError("Hemlock Shield must add 12 flat damage on a successful 15% roll");
+        }
+        RandomShieldRetaliationCalculator.Outcome bedrockAmulet =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("g:bedrock_amulet_amulet"),
+                        false, false, 0, 0, 20, 0);
+        RandomShieldRetaliationCalculator.Outcome bedrockAmuletMiss =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("g:bedrock_amulet_amulet"),
+                        false, false, 0, 0, 21, 0);
+        if (Math.abs(bedrockAmulet.damageMultiplier() - 0.8D) > 1.0e-9
+                || bedrockAmuletMiss.damageMultiplier() != 0.0D) {
+            throw new AssertionError("Bedrock Amulet must add 0.8 multiplier on a successful 20% roll");
+        }
+        RandomShieldRetaliationCalculator.Outcome cursedShield =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:cursed_shield_archaiccharm"),
+                        true, true, 0, 0, 0, 15);
+        RandomShieldRetaliationCalculator.Outcome cursedShieldMiss =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:cursed_shield_archaiccharm"),
+                        true, true, 0, 0, 0, 16);
+        RandomShieldRetaliationCalculator.Outcome cursedShieldWrongFamily =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:cursed_shield_archaiccharm"),
+                        true, false, 0, 0, 0, 1);
+        if (cursedShield.flatDamage() != 15.0D || cursedShield.attackerSlownessTicks() != 100
+                || cursedShield.attackerSlownessAmplifier() != 1 || !cursedShield.attackerSlownessVisible()
+                || cursedShieldMiss.flatDamage() != 0.0D || cursedShieldWrongFamily.flatDamage() != 0.0D) {
+            throw new AssertionError("Cursed Shield must apply its player-only 15% damage/Slowness II proc");
+        }
+        RandomShieldRetaliationCalculator.Outcome stackedRandomProcs =
+                RandomShieldRetaliationCalculator.calculate(
+                        Set.of("arena:archaic_blessed_shield_archaiccharm",
+                                "arena:archaic_hemlock_shield_archaiccharm",
+                                "g:bedrock_amulet_amulet",
+                                "arena:cursed_shield_archaiccharm"),
+                        true, true, 15, 15, 20, 15);
+        if (stackedRandomProcs.flatDamage() != 37.0D
+                || Math.abs(stackedRandomProcs.damageMultiplier() - 0.8D) > 1.0e-9
+                || stackedRandomProcs.attackerSlownessTicks() != 100) {
+            throw new AssertionError("All source random shield/amulet procs must stack independently");
         }
         RetaliationCalculator.DamageOutcome weaponOutcome = RetaliationCalculator.calculate(
                 10.0, Set.of(),
