@@ -69,6 +69,8 @@ jobs:
         run: python tools/validate_evasion_loader_hooks.py
       - name: Validate in-game GameTest registrations
         run: python tools/validate_gametest_registration.py
+      - name: Validate GameTest source assertions
+        run: python tools/validate_gametest_assertions.py
       - name: Build and smoke-test shared core
         run: |
           gradle --no-daemon :common:build :common:smokeTest
