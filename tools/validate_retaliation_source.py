@@ -67,7 +67,7 @@ def main() -> int:
     )
 
     # Source-ordered random shield/amulet procs, including the player-only cursed shield.
-    normalized = re.sub(r"\\s+", " ", source)
+    normalized = re.sub(r"\s+", " ", source)
     random_fragments = (
         ("if (tags.has('arena:archaic_blessed_shield_archaiccharm') && Math.ceil(Math.random() * 100) <= 15 && offHandItem?.typeId == 'minecraft:shield') { spikesFlat += 10 }",
          "Blessed Shield requires a successful 15% roll and an offhand shield"),
