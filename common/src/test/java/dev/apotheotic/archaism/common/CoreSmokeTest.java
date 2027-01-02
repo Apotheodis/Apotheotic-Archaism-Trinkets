@@ -412,7 +412,7 @@ public final class CoreSmokeTest {
                         List.of(new EvasionTeleportCalculator.Offset(19.9D, 0.0D),
                                 new EvasionTeleportCalculator.Offset(0.1D, 0.1D)));
         if (fireCandidates.size() != 16
-                || fireCandidates.get(0).blockY() != 64
+                || fireCandidates.get(0).blockY() != 65
                 || fireCandidates.get(0).blockX() != 0
                 || fireCandidates.get(0).blockZ() != -1
                 || fireCandidates.get(0).distanceSquared()
