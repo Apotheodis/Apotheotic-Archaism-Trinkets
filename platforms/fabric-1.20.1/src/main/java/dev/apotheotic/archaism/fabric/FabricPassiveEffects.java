@@ -470,6 +470,10 @@ final class FabricPassiveEffects {
         int targetTimestamp = player.getLastAttackTime();
         String targetTimestampTag = StaffSummonCalculator.ownerHurtTargetTimestampTag(targetTimestamp);
         boolean attackedTargetEventPending = !mob.getCommandTags().contains(targetTimestampTag);
+
+        // A consumed priority-1 owner-hurt-by goal continues to hold the target while it remains alive.
+        if (attacker != null && attacker.isAlive() && mob.getTarget() == attacker
+                && mob.getCommandTags().contains(attackerTimestampTag)) return;
         boolean attackedTargetValid = isValidOwnedSummonTarget(player, mob, attackedTarget, controller);
 
         StaffSummonCalculator.OwnerTargetEvent event = StaffSummonCalculator.selectOwnerTargetEvent(

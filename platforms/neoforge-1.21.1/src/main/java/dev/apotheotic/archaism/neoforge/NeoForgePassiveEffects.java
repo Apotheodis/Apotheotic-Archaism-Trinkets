@@ -346,6 +346,10 @@ final class NeoForgePassiveEffects {
         int targetTimestamp = player.getLastHurtMobTimestamp();
         String targetTimestampTag = StaffSummonCalculator.ownerHurtTargetTimestampTag(targetTimestamp);
         boolean attackedTargetEventPending = !mob.getTags().contains(targetTimestampTag);
+
+        // A consumed priority-1 owner-hurt-by goal continues to hold the target while it remains alive.
+        if (attacker != null && attacker.isAlive() && mob.getTarget() == attacker
+                && mob.getTags().contains(attackerTimestampTag)) return;
         boolean attackedTargetValid = isValidOwnedSummonTarget(player, mob, attackedTarget, controller);
 
         StaffSummonCalculator.OwnerTargetEvent event = StaffSummonCalculator.selectOwnerTargetEvent(
