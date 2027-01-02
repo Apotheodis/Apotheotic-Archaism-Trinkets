@@ -29,22 +29,7 @@ public final class EvasionCalculator {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         DamageCause cause = damageCause == null ? DamageCause.OTHER : damageCause;
 
-        int chance = 0;
-        if (owners.contains("arena:black_belt_body")) chance += 10;
-        if (owners.contains("arena:deformed_cross_talisman")) chance += 15;
-        if (owners.contains("twm:strong_ender_ring_witherring")) chance += 10;
-        if (owners.contains("twm:strong_ender_ring_witherringdown")) chance += 10;
-        if (owners.contains("arena:rune_of_clarity_rune")) chance += 4;
-        if (owners.contains("arena:rune_of_clarity_runedown")) chance += 4;
-
-        if (armorSourceIds != null) {
-            for (String sourceId : armorSourceIds) {
-                if (sourceId != null && sourceId.startsWith("arena:fallen_marble_")) {
-                    chance -= 3;
-                }
-            }
-        }
-
+        int chance = evasionChancePercent(owners, armorSourceIds);
         boolean randomTeleport = chance > 0 && oneBasedRoll >= 1 && oneBasedRoll <= 100
                 && oneBasedRoll <= chance;
         boolean fireCause = cause == DamageCause.FIRE
@@ -64,6 +49,28 @@ public final class EvasionCalculator {
         return new Outcome(chance, randomTeleport, genericItemTeleport,
                 enderRingTeleport, evasiveFire,
                 randomTeleport || etherealProjectileRefund);
+    }
+
+    /**
+     * Calculates the source chance map plus the per-piece Fallen Marble deduction.
+     * This is exposed separately so loaders can avoid consuming a random value when
+     * no positive percentage chance is active.
+     */
+    public static int evasionChancePercent(Set<String> activeOwnerKeys, List<String> armorSourceIds) {
+        Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
+        int chance = 0;
+        if (owners.contains("arena:black_belt_body")) chance += 10;
+        if (owners.contains("arena:deformed_cross_talisman")) chance += 15;
+        if (owners.contains("twm:strong_ender_ring_witherring")) chance += 10;
+        if (owners.contains("twm:strong_ender_ring_witherringdown")) chance += 10;
+        if (owners.contains("arena:rune_of_clarity_rune")) chance += 4;
+        if (owners.contains("arena:rune_of_clarity_runedown")) chance += 4;
+        if (armorSourceIds != null) {
+            for (String sourceId : armorSourceIds) {
+                if (sourceId != null && sourceId.startsWith("arena:fallen_marble_")) chance -= 3;
+            }
+        }
+        return chance;
     }
 
     public record Outcome(

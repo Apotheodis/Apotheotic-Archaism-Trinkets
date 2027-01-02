@@ -323,7 +323,12 @@ public final class CoreSmokeTest {
                         "twm:strong_ender_ring_witherring", "twm:strong_ender_ring_witherringdown",
                         "arena:rune_of_clarity_rune", "arena:rune_of_clarity_runedown"),
                 List.of(), 20.0D, EvasionCalculator.DamageCause.OTHER, 54);
-        if (fullEvasionSet.evasionChancePercent() != 53
+        if (EvasionCalculator.evasionChancePercent(
+                    Set.of("arena:black_belt_body", "arena:deformed_cross_talisman",
+                            "twm:strong_ender_ring_witherring", "twm:strong_ender_ring_witherringdown",
+                            "arena:rune_of_clarity_rune", "arena:rune_of_clarity_runedown"),
+                    List.of()) != 53
+                || fullEvasionSet.evasionChancePercent() != 53
                 || !fullEvasionSet.randomTeleport()
                 || !fullEvasionSet.refundIncomingDamage()
                 || fullEvasionSet.normalTeleportCount() != 1
