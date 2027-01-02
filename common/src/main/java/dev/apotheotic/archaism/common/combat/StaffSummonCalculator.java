@@ -39,6 +39,21 @@ public final class StaffSummonCalculator {
         return OWNER_HURT_TARGET_TIMESTAMP_PREFIX + timestamp;
     }
 
+    /** Selects the highest-priority source owner-target goal that can acquire its candidate. */
+    public static OwnerTargetEvent selectOwnerTargetEvent(
+            boolean attackerEventPending, boolean attackerTargetValid,
+            boolean attackedTargetEventPending, boolean attackedTargetValid) {
+        if (attackerEventPending && attackerTargetValid) return OwnerTargetEvent.OWNER_HURT_BY;
+        if (attackedTargetEventPending && attackedTargetValid) return OwnerTargetEvent.OWNER_HURT_TARGET;
+        return OwnerTargetEvent.NONE;
+    }
+
+    public enum OwnerTargetEvent {
+        NONE,
+        OWNER_HURT_BY,
+        OWNER_HURT_TARGET
+    }
+
     public static boolean isWithinOwnerTargetRange(double distanceSquared) {
         return isWithinTargetRange(distanceSquared, OWNER_TARGET_MAX_DISTANCE);
     }

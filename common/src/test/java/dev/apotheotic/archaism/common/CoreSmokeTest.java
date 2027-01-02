@@ -748,6 +748,18 @@ public final class CoreSmokeTest {
                 || StaffSummonCalculator.isWithinAngelicVexMonsterTargetRange(4900.01D)) {
             throw new AssertionError("Source summon identities or owner-target distance boundaries changed");
         }
+        if (StaffSummonCalculator.selectOwnerTargetEvent(true, true, true, true)
+                        != StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_BY
+                || StaffSummonCalculator.selectOwnerTargetEvent(true, false, true, true)
+                        != StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_TARGET
+                || StaffSummonCalculator.selectOwnerTargetEvent(true, false, true, false)
+                        != StaffSummonCalculator.OwnerTargetEvent.NONE
+                || StaffSummonCalculator.selectOwnerTargetEvent(false, false, true, true)
+                        != StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_TARGET
+                || StaffSummonCalculator.selectOwnerTargetEvent(false, false, false, false)
+                        != StaffSummonCalculator.OwnerTargetEvent.NONE) {
+            throw new AssertionError("Owner target goals must preserve source priorities and retry invalid candidates");
+        }
         if (!StaffSummonCalculator.OWNER_FOLLOW_TAG.equals("archaism:following_owner")
                 || StaffSummonCalculator.OWNER_FOLLOW_SPEED != 1.0D
                 || StaffSummonCalculator.shouldStartOwnerFollow(64.0D)

@@ -341,33 +341,34 @@ final class ForgePassiveEffects {
         LivingEntity attacker = player.getLastHurtByMob();
         int attackerTimestamp = player.getLastHurtByMobTimestamp();
         String attackerTimestampTag = StaffSummonCalculator.ownerHurtByTimestampTag(attackerTimestamp);
-        boolean hasNewAttackerEvent = !mob.getTags().contains(attackerTimestampTag);
-        LivingEntity ownerTarget = null;
-        if (hasNewAttackerEvent) {
-            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_BY_TIMESTAMP_PREFIX,
-                    attackerTimestampTag);
-            if (isValidOwnedSummonTarget(player, mob, attacker, controller)
-                    && canOwnedSummonAttackTarget(mob, attacker)) {
-                ownerTarget = attacker;
-            }
-        }
+        boolean attackerEventPending = !mob.getTags().contains(attackerTimestampTag);
+        boolean attackerTargetValid = isValidOwnedSummonTarget(player, mob, attacker, controller);
 
         LivingEntity attackedTarget = player.getLastHurtMob();
         int targetTimestamp = player.getLastHurtMobTimestamp();
         String targetTimestampTag = StaffSummonCalculator.ownerHurtTargetTimestampTag(targetTimestamp);
-        boolean hasNewOwnerTargetEvent = !mob.getTags().contains(targetTimestampTag);
-        if (hasNewOwnerTargetEvent) {
-            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_TARGET_TIMESTAMP_PREFIX,
-                    targetTimestampTag);
-            if (ownerTarget == null && isValidOwnedSummonTarget(player, mob, attackedTarget, controller)
-                    && canOwnedSummonAttackTarget(mob, attackedTarget)) {
-                ownerTarget = attackedTarget;
-            }
-        }
-        if (ownerTarget != null) {
-            mob.setTarget(ownerTarget);
+        boolean attackedTargetEventPending = !mob.getTags().contains(targetTimestampTag);
+        boolean attackedTargetValid = isValidOwnedSummonTarget(player, mob, attackedTarget, controller);
+
+        StaffSummonCalculator.OwnerTargetEvent event = StaffSummonCalculator.selectOwnerTargetEvent(
+                attackerEventPending, attackerTargetValid,
+                attackedTargetEventPending, attackedTargetValid);
+        if (event == StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_BY) {
+            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_BY_TIMESTAMP_PREFIX,
+                    attackerTimestampTag);
+            mob.setTarget(attacker);
             return;
         }
+        if (event == StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_TARGET) {
+            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_TARGET_TIMESTAMP_PREFIX,
+                    targetTimestampTag);
+            mob.setTarget(attackedTarget);
+            return;
+        }
+
+        // Preserve valid self-defence or previously selected owner targets when no new goal can acquire.
+        if (mob.getTarget() != null && mob.getTarget().isAlive()) return;
+        if (!mob.getTags().contains(StaffSummonCalculator.ANGELIC_VEX_SOURCE_TAG)) return;
 
         LivingEntity nearest = player.serverLevel().getEntitiesOfClass(
                 LivingEntity.class, mob.getBoundingBox().inflate(70.0D),
@@ -381,20 +382,12 @@ final class ForgePassiveEffects {
         if (nearest != null) mob.setTarget(nearest);
     }
 
+
     private static boolean isValidOwnedSummonTarget(ServerPlayer player, Mob mob,
             LivingEntity target, Evoker controller) {
         return target != null && target.isAlive() && target != player && target != mob && target != controller
                 && !target.isAlliedTo(player)
                 && StaffSummonCalculator.isWithinOwnerTargetRange(mob.distanceToSqr(target));
-    }
-
-    private static boolean canOwnedSummonAttackTarget(Mob mob, LivingEntity target) {
-        if (!mob.getTags().contains("archaism:piglin_ranged")) return true;
-        int bonus = java.util.stream.IntStream.rangeClosed(0, 10)
-                .filter(candidate -> mob.getTags().contains(
-                        StaffPiglinSummonCalculator.rangedBonusTag(candidate)))
-                .findFirst().orElse(0);
-        return StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.distanceToSqr(target), bonus);
     }
 
     private static void replaceOwnedSummonTimestampTag(Mob mob, String prefix, String replacement) {

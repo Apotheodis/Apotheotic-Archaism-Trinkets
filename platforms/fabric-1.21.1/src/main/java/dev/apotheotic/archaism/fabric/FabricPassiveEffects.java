@@ -429,7 +429,7 @@ final class FabricPassiveEffects {
                 Scoreboard scoreboard = player.getServer().getScoreboard();
                 Team team = scoreboard.getTeam(vexTeamName(player));
                 if (team != null) {
-                    scoreboard.removePlayerFromTeam(player.getName().getString(), team);
+                    scoreboard.removeScoreHolderFromTeam(player.getName().getString(), team);
                     scoreboard.removeTeam(team);
                 }
                 player.getCommandTags().remove("archaism:vex_temp_team");
@@ -460,33 +460,34 @@ final class FabricPassiveEffects {
         LivingEntity attacker = player.getAttacker();
         int attackerTimestamp = player.getLastAttackedTime();
         String attackerTimestampTag = StaffSummonCalculator.ownerHurtByTimestampTag(attackerTimestamp);
-        boolean hasNewAttackerEvent = !mob.getCommandTags().contains(attackerTimestampTag);
-        LivingEntity ownerTarget = null;
-        if (hasNewAttackerEvent) {
-            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_BY_TIMESTAMP_PREFIX,
-                    attackerTimestampTag);
-            if (isValidOwnedSummonTarget(player, mob, attacker, controller)
-                    && canOwnedSummonAttackTarget(mob, attacker)) {
-                ownerTarget = attacker;
-            }
-        }
+        boolean attackerEventPending = !mob.getCommandTags().contains(attackerTimestampTag);
+        boolean attackerTargetValid = isValidOwnedSummonTarget(player, mob, attacker, controller);
 
         LivingEntity attackedTarget = player.getAttacking();
         int targetTimestamp = player.getLastAttackTime();
         String targetTimestampTag = StaffSummonCalculator.ownerHurtTargetTimestampTag(targetTimestamp);
-        boolean hasNewOwnerTargetEvent = !mob.getCommandTags().contains(targetTimestampTag);
-        if (hasNewOwnerTargetEvent) {
-            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_TARGET_TIMESTAMP_PREFIX,
-                    targetTimestampTag);
-            if (ownerTarget == null && isValidOwnedSummonTarget(player, mob, attackedTarget, controller)
-                    && canOwnedSummonAttackTarget(mob, attackedTarget)) {
-                ownerTarget = attackedTarget;
-            }
-        }
-        if (ownerTarget != null) {
-            mob.setTarget(ownerTarget);
+        boolean attackedTargetEventPending = !mob.getCommandTags().contains(targetTimestampTag);
+        boolean attackedTargetValid = isValidOwnedSummonTarget(player, mob, attackedTarget, controller);
+
+        StaffSummonCalculator.OwnerTargetEvent event = StaffSummonCalculator.selectOwnerTargetEvent(
+                attackerEventPending, attackerTargetValid,
+                attackedTargetEventPending, attackedTargetValid);
+        if (event == StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_BY) {
+            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_BY_TIMESTAMP_PREFIX,
+                    attackerTimestampTag);
+            mob.setTarget(attacker);
             return;
         }
+        if (event == StaffSummonCalculator.OwnerTargetEvent.OWNER_HURT_TARGET) {
+            replaceOwnedSummonTimestampTag(mob, StaffSummonCalculator.OWNER_HURT_TARGET_TIMESTAMP_PREFIX,
+                    targetTimestampTag);
+            mob.setTarget(attackedTarget);
+            return;
+        }
+
+        // Preserve valid self-defence or previously selected owner targets when no new goal can acquire.
+        if (mob.getTarget() != null && mob.getTarget().isAlive()) return;
+        if (!mob.getCommandTags().contains(StaffSummonCalculator.ANGELIC_VEX_SOURCE_TAG)) return;
 
         LivingEntity nearest = player.getServerWorld().getEntitiesByType(
                 net.minecraft.util.TypeFilter.instanceOf(LivingEntity.class),
@@ -501,20 +502,12 @@ final class FabricPassiveEffects {
         if (nearest != null) mob.setTarget(nearest);
     }
 
+
     private static boolean isValidOwnedSummonTarget(ServerPlayerEntity player, MobEntity mob,
             LivingEntity target, EvokerEntity controller) {
         return target != null && target.isAlive() && target != player && target != mob && target != controller
                 && !target.isTeammate(player)
                 && StaffSummonCalculator.isWithinOwnerTargetRange(mob.squaredDistanceTo(target));
-    }
-
-    private static boolean canOwnedSummonAttackTarget(MobEntity mob, LivingEntity target) {
-        if (!mob.getCommandTags().contains("archaism:piglin_ranged")) return true;
-        int bonus = java.util.stream.IntStream.rangeClosed(0, 10)
-                .filter(candidate -> mob.getCommandTags().contains(
-                        StaffPiglinSummonCalculator.rangedBonusTag(candidate)))
-                .findFirst().orElse(0);
-        return StaffPiglinSummonCalculator.canAcquireRangedTarget(mob.squaredDistanceTo(target), bonus);
     }
 
     private static void replaceOwnedSummonTimestampTag(MobEntity mob, String prefix, String replacement) {
