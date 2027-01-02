@@ -100,6 +100,8 @@ jobs:
       - name: Build platform jar
         working-directory: ${{ matrix.platform }}
         run: gradle --no-daemon build
+      - name: Verify packaged resource-pack metadata
+        run: python tools/validate_pack_metadata.py --platform "${{ matrix.artifact-name }}" --jar-dir "${{ matrix.platform }}/build/libs"
       - name: Upload platform jar
         uses: actions/upload-artifact@v4
         with:

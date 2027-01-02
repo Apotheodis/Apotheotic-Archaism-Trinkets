@@ -4,10 +4,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Source-accurate deterministic thorns calculation from Archaism Trinkets
- * V1.4.2 handlePlayerAsVictim.js. Random shield procs and armor-set bonuses
- * are deliberately handled by the platform layer because they require
- * equipment and attacker-family observations.
+ * Source-backed accessory and held-item retaliation/healing rules from
+ * Archaism Trinkets V1.4.2 handlePlayerAsVictim.js. Armor-piece bonuses are
+ * handled by ArmorSetRetaliationCalculator; random shield and attacker-family
+ * procs remain separate source-condition work.
  */
 public final class RetaliationCalculator {
     private static final Map<String, Double> SPIKES_MULTIPLIERS = Map.ofEntries(
