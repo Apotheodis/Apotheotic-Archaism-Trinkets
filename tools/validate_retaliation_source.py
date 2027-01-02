@@ -102,6 +102,15 @@ def main() -> int:
     )
     require_pattern(
         source,
+        r"if\s*\(\s*tags\.has\(\s*['\"]arena:wither_mask_face['\"]\s*\)\s*&&\s*"
+        r"damagecauseprojectile\.includes\(\s*damageSource\.cause\s*\)\s*&&\s*"
+        r"hurtEntity\.getComponent\(\s*['\"]minecraft:health['\"]\s*\)\.currentValue\s*<=\s*10\s*"
+        r"\?\s*-1\s*:\s*0\s*\)\s*\{\s*healthComp\.setCurrentValue\(\s*health\s*\+\s*damage\s*\)\s*;\s*\}",
+        "Wither Mask must refund projectile damage only when post-hit health is ten or lower",
+    )
+
+    require_pattern(
+        source,
         r"if\s*\(\s*tags\.has\(\s*['\"]arena:ethereal_sight_mask_face['\"]\s*\)\s*&&\s*"
         r"damagecauseprojectile\.includes\(\s*damageSource\.cause\s*\)\s*\)\s*\{\s*"
         r"healthComp\.setCurrentValue\(\s*health\s*\+\s*damage\s*\)\s*;\s*\}",

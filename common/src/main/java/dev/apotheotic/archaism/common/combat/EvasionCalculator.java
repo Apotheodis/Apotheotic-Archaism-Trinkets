@@ -26,6 +26,18 @@ public final class EvasionCalculator {
             DamageCause damageCause,
             int oneBasedRoll
     ) {
+        return calculate(activeOwnerKeys, armorSourceIds, incomingDamage, damageCause,
+                oneBasedRoll, Double.POSITIVE_INFINITY);
+    }
+
+    public static Outcome calculate(
+            Set<String> activeOwnerKeys,
+            List<String> armorSourceIds,
+            double incomingDamage,
+            DamageCause damageCause,
+            int oneBasedRoll,
+            double healthAfterDamage
+    ) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         DamageCause cause = damageCause == null ? DamageCause.OTHER : damageCause;
 
@@ -45,10 +57,14 @@ public final class EvasionCalculator {
                 || owners.contains("arena:feared_end_hat_face"));
         boolean etherealProjectileRefund = cause == DamageCause.PROJECTILE
                 && owners.contains("arena:ethereal_sight_mask_face");
+        boolean witherMaskProjectileRefund = cause == DamageCause.PROJECTILE
+                && owners.contains("arena:wither_mask_face")
+                && Double.isFinite(healthAfterDamage) && healthAfterDamage <= 10.0D;
 
         return new Outcome(chance, randomTeleport, genericItemTeleport,
                 enderRingTeleport, evasiveFire,
-                randomTeleport || etherealProjectileRefund);
+                randomTeleport || etherealProjectileRefund || witherMaskProjectileRefund,
+                witherMaskProjectileRefund);
     }
 
     /**
@@ -79,7 +95,8 @@ public final class EvasionCalculator {
             boolean itemTeleport,
             boolean enderRingTeleport,
             boolean evasiveFire,
-            boolean refundIncomingDamage
+            boolean refundIncomingDamage,
+            boolean witherMaskProjectileRefund
     ) {
         public int normalTeleportCount() {
             return (randomTeleport ? 1 : 0)

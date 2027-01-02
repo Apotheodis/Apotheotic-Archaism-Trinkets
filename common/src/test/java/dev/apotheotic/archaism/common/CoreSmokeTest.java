@@ -397,6 +397,21 @@ public final class CoreSmokeTest {
                 || !fearedProjectile.itemTeleport() || fearedProjectile.refundIncomingDamage()) {
             throw new AssertionError("Ethereal Sight and Feared End fire escape/projectile protection diverged from source");
         }
+        EvasionCalculator.Outcome witherMaskAtBoundary = EvasionCalculator.calculate(
+                Set.of("arena:wither_mask_face"), List.of(), 30.0D,
+                EvasionCalculator.DamageCause.PROJECTILE, 100, 10.0D);
+        EvasionCalculator.Outcome witherMaskAboveBoundary = EvasionCalculator.calculate(
+                Set.of("arena:wither_mask_face"), List.of(), 30.0D,
+                EvasionCalculator.DamageCause.PROJECTILE, 100, 10.01D);
+        EvasionCalculator.Outcome witherMaskWrongCause = EvasionCalculator.calculate(
+                Set.of("arena:wither_mask_face"), List.of(), 30.0D,
+                EvasionCalculator.DamageCause.OTHER, 100, 1.0D);
+        if (!witherMaskAtBoundary.witherMaskProjectileRefund()
+                || !witherMaskAtBoundary.refundIncomingDamage()
+                || witherMaskAboveBoundary.witherMaskProjectileRefund()
+                || witherMaskWrongCause.witherMaskProjectileRefund()) {
+            throw new AssertionError("Wither Mask must refund projectile damage only at or below ten current health");
+        }
         List<EvasionTeleportCalculator.Candidate> evasionCandidates =
                 EvasionTeleportCalculator.evasionCandidates(
                         0.2D, 64.9D, -0.2D,
