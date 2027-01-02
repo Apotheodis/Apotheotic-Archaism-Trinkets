@@ -353,6 +353,14 @@ public final class CoreSmokeTest {
         if (negativeEvasionChance.evasionChancePercent() != -6 || negativeEvasionChance.randomTeleport()) {
             throw new AssertionError("Negative evasion chance must not trigger a random teleport");
         }
+        if (EvasionCalculator.mapDamageCause("inFire", false) != EvasionCalculator.DamageCause.FIRE
+                || EvasionCalculator.mapDamageCause("onFire", false) != EvasionCalculator.DamageCause.FIRE_TICK
+                || EvasionCalculator.mapDamageCause("lava", false) != EvasionCalculator.DamageCause.LAVA
+                || EvasionCalculator.mapDamageCause("fall", false) != EvasionCalculator.DamageCause.FALL
+                || EvasionCalculator.mapDamageCause("generic", true) != EvasionCalculator.DamageCause.PROJECTILE
+                || EvasionCalculator.mapDamageCause("generic", false) != EvasionCalculator.DamageCause.OTHER) {
+            throw new AssertionError("Minecraft damage-source mapping to Bedrock evasion causes changed");
+        }
         EvasionCalculator.Outcome chorusProjectile = EvasionCalculator.calculate(
                 Set.of("arena:chorus_totem_talisman"), List.of(), 40.0D,
                 EvasionCalculator.DamageCause.PROJECTILE, 100);

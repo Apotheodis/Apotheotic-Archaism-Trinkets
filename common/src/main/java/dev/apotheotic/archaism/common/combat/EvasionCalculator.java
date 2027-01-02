@@ -72,6 +72,24 @@ public final class EvasionCalculator {
      * This is exposed separately so loaders can avoid consuming a random value when
      * no positive percentage chance is active.
      */
+    /**
+     * Maps common Minecraft damage-source message IDs into the five Bedrock victim-hit
+     * damage causes relevant to evasion. Projectile entity type is supplied by the loader.
+     */
+    public static DamageCause mapDamageCause(String messageId, boolean projectileSource) {
+        if (messageId != null) {
+            switch (messageId) {
+                case "inFire", "fire" -> { return DamageCause.FIRE; }
+                case "onFire", "fireTick" -> { return DamageCause.FIRE_TICK; }
+                case "lava" -> { return DamageCause.LAVA; }
+                case "fall" -> { return DamageCause.FALL; }
+                case "projectile" -> { return DamageCause.PROJECTILE; }
+                default -> { }
+            }
+        }
+        return projectileSource ? DamageCause.PROJECTILE : DamageCause.OTHER;
+    }
+
     public static int evasionChancePercent(Set<String> activeOwnerKeys, List<String> armorSourceIds) {
         Set<String> owners = activeOwnerKeys == null ? Set.of() : activeOwnerKeys;
         int chance = 0;
