@@ -3,6 +3,8 @@ import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.RandomShieldRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.EvasionCalculator;
+import dev.apotheotic.archaism.common.combat.EvasionTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -1682,6 +1684,101 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
             victim.getServer().execute(retaliation);
         } else {
             retaliation.run();
+        }
+    }
+
+    private static boolean applyPlayerEvasion(
+            ServerPlayer player, double incomingDamage, String sourceName,
+            boolean projectileSource, double healthBeforeDamage, double healthAfterDamage) {
+        if (!(incomingDamage > 0.0D) || !Double.isFinite(incomingDamage)) return false;
+        Set<String> owners = activeOwnerKeys(player);
+        List<String> armorSourceIds = List.of(
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        BuiltInRegistries.ITEM.getKey(player.getItemBySlot(EquipmentSlot.HEAD).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        BuiltInRegistries.ITEM.getKey(player.getItemBySlot(EquipmentSlot.CHEST).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        BuiltInRegistries.ITEM.getKey(player.getItemBySlot(EquipmentSlot.LEGS).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        BuiltInRegistries.ITEM.getKey(player.getItemBySlot(EquipmentSlot.FEET).getItem()).toString()));
+        int chance = EvasionCalculator.evasionChancePercent(owners, armorSourceIds);
+        int roll = chance > 0 ? player.getRandom().nextInt(100) + 1 : 0;
+        EvasionCalculator.Outcome outcome = EvasionCalculator.calculate(
+                owners, armorSourceIds, incomingDamage,
+                EvasionCalculator.mapDamageCause(sourceName, projectileSource), roll, healthAfterDamage);
+        for (int i = 0; i < outcome.normalTeleportCount(); i++) teleportPlayerEvasion(player);
+        if (outcome.evasiveFire()) teleportPlayerFromFire(player);
+        if (outcome.refundIncomingDamage()) {
+            player.setHealth((float) Math.min(player.getMaxHealth(), healthBeforeDamage));
+            return true;
+        }
+        return false;
+    }
+
+    private static void teleportPlayerEvasion(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var level = player.serverLevel();
+        double originX = player.getX();
+        double originY = player.getY();
+        double originZ = player.getZ();
+        for (int attempt = 0; attempt < EvasionTeleportCalculator.EVASION_ATTEMPTS; attempt++) {
+            double offsetX = (player.getRandom().nextDouble() - 0.5D)
+                    * EvasionTeleportCalculator.EVASION_OFFSET_RANGE * 2.0D;
+            double offsetZ = (player.getRandom().nextDouble() - 0.5D)
+                    * EvasionTeleportCalculator.EVASION_OFFSET_RANGE * 2.0D;
+            EvasionTeleportCalculator.Candidate candidate = EvasionTeleportCalculator.evasionCandidate(
+                    originX, originY, originZ, new EvasionTeleportCalculator.Offset(offsetX, offsetZ));
+            if (candidate == null) continue;
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            BlockPos below = target.below();
+            if (!level.isInWorldBounds(target) || !level.isInWorldBounds(target.above())
+                    || !level.isInWorldBounds(below) || !level.hasChunkAt(target)) continue;
+            if (!level.getBlockState(target).isAir() || level.getBlockState(below).isAir()) continue;
+            AABB destinationBox = player.getBoundingBox().move(
+                    candidate.destinationX() - player.getX(),
+                    candidate.destinationY() - player.getY(),
+                    candidate.destinationZ() - player.getZ());
+            if (!level.noCollision(player, destinationBox)) continue;
+            player.teleportTo(level, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
+                    player.getYRot(), player.getXRot());
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                    originX, originY + player.getBbHeight() * 0.5D, originZ,
+                    24, 0.35D, 0.45D, 0.35D, 0.2D);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+            return;
+        }
+    }
+
+    private static void teleportPlayerFromFire(ServerPlayer player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var level = player.serverLevel();
+        double originX = player.getX();
+        double originY = player.getY();
+        double originZ = player.getZ();
+        List<EvasionTeleportCalculator.Offset> samples = new ArrayList<>(EvasionTeleportCalculator.FIRE_ATTEMPTS);
+        for (int attempt = 0; attempt < EvasionTeleportCalculator.FIRE_ATTEMPTS; attempt++) {
+            samples.add(new EvasionTeleportCalculator.Offset(
+                    (player.getRandom().nextDouble() - 0.5D) * EvasionTeleportCalculator.FIRE_OFFSET_RANGE * 2.0D,
+                    (player.getRandom().nextDouble() - 0.5D) * EvasionTeleportCalculator.FIRE_OFFSET_RANGE * 2.0D));
+        }
+        for (EvasionTeleportCalculator.Candidate candidate
+                : EvasionTeleportCalculator.fireEscapeCandidates(originX, originY, originZ, samples)) {
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            if (!level.isInWorldBounds(target) || !level.isInWorldBounds(target.above())
+                    || !level.hasChunkAt(target)) continue;
+            if (!level.getBlockState(target).is(net.minecraft.world.level.block.Blocks.WATER)
+                    || !level.getBlockState(target.above()).isAir()) continue;
+            player.teleportTo(level, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
+                    player.getYRot(), player.getXRot());
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                    originX, originY + player.getBbHeight() * 0.5D, originZ,
+                    24, 0.35D, 0.45D, 0.35D, 0.2D);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+            return;
         }
     }
 

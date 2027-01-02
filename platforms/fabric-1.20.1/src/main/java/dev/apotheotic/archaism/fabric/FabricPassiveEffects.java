@@ -3,6 +3,8 @@ import dev.apotheotic.archaism.common.combat.RetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.ArmorSetRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.AttackerFamilyRetaliationCalculator;
 import dev.apotheotic.archaism.common.combat.RandomShieldRetaliationCalculator;
+import dev.apotheotic.archaism.common.combat.EvasionCalculator;
+import dev.apotheotic.archaism.common.combat.EvasionTeleportCalculator;
 import dev.apotheotic.archaism.common.combat.ConsciousStarCalculator;
 import dev.apotheotic.archaism.common.movement.DashImpulseCalculator;
 import dev.apotheotic.archaism.common.movement.ExtraJumpImpulseCalculator;
@@ -1815,6 +1817,102 @@ final class FabricPassiveEffects {
             victim.getServer().execute(retaliation);
         } else {
             retaliation.run();
+        }
+    }
+
+    private static boolean applyPlayerEvasion(
+            ServerPlayerEntity player, double incomingDamage, String sourceName,
+            boolean projectileSource, double healthBeforeDamage, double healthAfterDamage) {
+        if (!(incomingDamage > 0.0D) || !Double.isFinite(incomingDamage)) return false;
+        Set<String> owners = activeOwnerKeys(player);
+        List<String> armorSourceIds = List.of(
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        Registries.ITEM.getId(player.getEquippedStack(EquipmentSlot.HEAD).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        Registries.ITEM.getId(player.getEquippedStack(EquipmentSlot.CHEST).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        Registries.ITEM.getId(player.getEquippedStack(EquipmentSlot.LEGS).getItem()).toString()),
+                AccessoryEffectService.resolveSourceIdentifier(AccessoryRuntimeData.ACCESSORIES,
+                        Registries.ITEM.getId(player.getEquippedStack(EquipmentSlot.FEET).getItem()).toString()));
+        int chance = EvasionCalculator.evasionChancePercent(owners, armorSourceIds);
+        int roll = chance > 0 ? player.getRandom().nextInt(100) + 1 : 0;
+        EvasionCalculator.Outcome outcome = EvasionCalculator.calculate(
+                owners, armorSourceIds, incomingDamage,
+                EvasionCalculator.mapDamageCause(sourceName, projectileSource), roll, healthAfterDamage);
+        for (int i = 0; i < outcome.normalTeleportCount(); i++) teleportPlayerEvasion(player);
+        if (outcome.evasiveFire()) teleportPlayerFromFire(player);
+        if (outcome.refundIncomingDamage()) {
+            player.setHealth((float) Math.min(player.getMaxHealth(), healthBeforeDamage));
+            return true;
+        }
+        return false;
+    }
+
+    private static void teleportPlayerEvasion(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var world = player.getServerWorld();
+        double originX = player.getX();
+        double originY = player.getY();
+        double originZ = player.getZ();
+        for (int attempt = 0; attempt < EvasionTeleportCalculator.EVASION_ATTEMPTS; attempt++) {
+            double offsetX = (player.getRandom().nextDouble() - 0.5D)
+                    * EvasionTeleportCalculator.EVASION_OFFSET_RANGE * 2.0D;
+            double offsetZ = (player.getRandom().nextDouble() - 0.5D)
+                    * EvasionTeleportCalculator.EVASION_OFFSET_RANGE * 2.0D;
+            EvasionTeleportCalculator.Candidate candidate = EvasionTeleportCalculator.evasionCandidate(
+                    originX, originY, originZ, new EvasionTeleportCalculator.Offset(offsetX, offsetZ));
+            if (candidate == null) continue;
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            BlockPos below = target.down();
+            if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
+                    || !world.isInBuildLimit(below)
+                    || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
+            if (!world.getBlockState(target).isAir() || world.getBlockState(below).isAir()) continue;
+            var destinationBox = player.getBoundingBox().offset(
+                    candidate.destinationX() - player.getX(),
+                    candidate.destinationY() - player.getY(),
+                    candidate.destinationZ() - player.getZ());
+            if (!world.isSpaceEmpty(player, destinationBox)) continue;
+            player.teleport(world, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
+                    player.getYaw(), player.getPitch());
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,
+                    originX, originY + player.getHeight() * 0.5D, originZ,
+                    24, 0.35D, 0.45D, 0.35D, 0.2D);
+            world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sound.SoundEvents.ENTITY_ENDERMAN_TELEPORT,
+                    net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+            return;
+        }
+    }
+
+    private static void teleportPlayerFromFire(ServerPlayerEntity player) {
+        if (player.isRemoved() || !player.isAlive()) return;
+        var world = player.getServerWorld();
+        double originX = player.getX();
+        double originY = player.getY();
+        double originZ = player.getZ();
+        List<EvasionTeleportCalculator.Offset> samples = new ArrayList<>(EvasionTeleportCalculator.FIRE_ATTEMPTS);
+        for (int attempt = 0; attempt < EvasionTeleportCalculator.FIRE_ATTEMPTS; attempt++) {
+            samples.add(new EvasionTeleportCalculator.Offset(
+                    (player.getRandom().nextDouble() - 0.5D) * EvasionTeleportCalculator.FIRE_OFFSET_RANGE * 2.0D,
+                    (player.getRandom().nextDouble() - 0.5D) * EvasionTeleportCalculator.FIRE_OFFSET_RANGE * 2.0D));
+        }
+        for (EvasionTeleportCalculator.Candidate candidate
+                : EvasionTeleportCalculator.fireEscapeCandidates(originX, originY, originZ, samples)) {
+            BlockPos target = new BlockPos(candidate.blockX(), candidate.blockY(), candidate.blockZ());
+            if (!world.isInBuildLimit(target) || !world.isInBuildLimit(target.up())
+                    || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
+            if (!world.getBlockState(target).isOf(net.minecraft.block.Blocks.WATER)
+                    || !world.getBlockState(target.up()).isAir()) continue;
+            player.teleport(world, candidate.destinationX(), candidate.destinationY(), candidate.destinationZ(),
+                    player.getYaw(), player.getPitch());
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,
+                    originX, originY + player.getHeight() * 0.5D, originZ,
+                    24, 0.35D, 0.45D, 0.35D, 0.2D);
+            world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sound.SoundEvents.ENTITY_ENDERMAN_TELEPORT,
+                    net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);
+            return;
         }
     }
 
