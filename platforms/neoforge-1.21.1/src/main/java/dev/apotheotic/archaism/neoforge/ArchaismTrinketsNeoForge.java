@@ -32,7 +32,6 @@ public final class ArchaismTrinketsNeoForge {
 
     public ArchaismTrinketsNeoForge(IEventBus modEventBus) {
         ITEMS.register(modEventBus);
-        modEventBus.addListener(ArchaismNeoForgeGameTests::registerTests);
         modEventBus.addListener(NeoForgeDashNetwork::registerPayloads);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(NeoForgePassiveEffects::onRightClickItem);

@@ -49,6 +49,8 @@ def main() -> int:
         forge = read(forge_path)
         for required in (
             '@GameTestHolder("archaism_trinkets")',
+            "import net.minecraftforge.gametest.PrefixGameTestTemplate;",
+            "@PrefixGameTestTemplate(false)",
             '@GameTest(template = "empty", templateNamespace = "minecraft")',
             "GameTestHelper helper",
             "helper.succeed();",
@@ -65,15 +67,18 @@ def main() -> int:
         neo_main = read(neo_main_path)
         for required in (
             "package dev.apotheotic.archaism.neoforge;",
-            "RegisterGameTestsEvent",
-            "event.register(ArchaismNeoForgeGameTests.class);",
+            '@GameTestHolder("archaism_trinkets")',
+            "import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;",
+            "@PrefixGameTestTemplate(false)",
             '@GameTest(template = "empty", templateNamespace = "minecraft")',
             "helper.succeed();",
         ):
             if required not in neo:
                 failures.append(f"neoforge-1.21.1 GameTest: missing {required!r}")
-        if "modEventBus.addListener(ArchaismNeoForgeGameTests::registerTests);" not in neo_main:
-            failures.append("neoforge-1.21.1: GameTest class is not registered on the mod event bus")
+        if "RegisterGameTestsEvent" in neo or "registerTests(" in neo:
+            failures.append("neoforge-1.21.1: stale event-based GameTest registration remains")
+        if "modEventBus.addListener(ArchaismNeoForgeGameTests::registerTests);" in neo_main:
+            failures.append("neoforge-1.21.1: stale event registration listener remains")
     except (AssertionError, OSError, UnicodeError) as error:
         failures.append(f"neoforge-1.21.1: {error}")
 
@@ -86,6 +91,10 @@ def main() -> int:
             "-Dfabric-api.gametest",
             "-Dforge.enableGameTest=true",
             "-Dneoforge.enableGameTest=true",
+            "Stage Fabric GameTest API",
+            "gametest-api-version: '1.2.16+1802ada577'",
+            "gametest-api-version: '2.0.5+6fc22b9919'",
+            "fabric-gametest-api-v1/${api_version}",
         ):
             if required not in ci:
                 failures.append(f"runtime command missing {required!r}")

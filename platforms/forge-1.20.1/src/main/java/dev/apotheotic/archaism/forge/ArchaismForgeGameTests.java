@@ -7,6 +7,7 @@ import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.util.HashSet;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Set;
 
 /** Source-backed common gameplay checks executed by Minecraft's GameTest server. */
 @GameTestHolder("archaism_trinkets")
+@PrefixGameTestTemplate(false)
 public final class ArchaismForgeGameTests {
     @GameTest(template = "empty", templateNamespace = "minecraft")
     public static void sourceGameplayRules(GameTestHelper helper) {

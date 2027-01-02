@@ -6,17 +6,17 @@ import dev.apotheotic.archaism.common.state.SourceCounterService;
 import dev.apotheotic.archaism.common.state.TaggedSourceDynamicPropertyStore;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /** Source-backed common gameplay checks executed by Minecraft's GameTest server. */
+@GameTestHolder("archaism_trinkets")
+@PrefixGameTestTemplate(false)
 public final class ArchaismNeoForgeGameTests {
-    public static void registerTests(RegisterGameTestsEvent event) {
-        event.register(ArchaismNeoForgeGameTests.class);
-    }
     @GameTest(template = "empty", templateNamespace = "minecraft")
     public static void sourceGameplayRules(GameTestHelper helper) {
         verifySourceGameplayRules();
