@@ -130,6 +130,10 @@ final class FabricPassiveEffects {
         // server-side hook; counters are still reset on unequip and fatal hits are
         // covered by AFTER_KILLED_OTHER_ENTITY.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            ServerPlayerEntity evasionVictim = entity instanceof ServerPlayerEntity candidate
+                    && amount > 0.0F && !APPLYING_SPIKES.get()
+                    && !candidate.getCommandTags().contains("arena:cursed_active") ? candidate : null;
+            double evasionHealthBefore = evasionVictim == null ? 0.0D : evasionVictim.getHealth();
             if (amount > 0 && !APPLYING_SPIKES.get()
                     && source.getAttacker() instanceof LivingEntity attacker
                     && source.getSource() == attacker) {
@@ -169,6 +173,25 @@ final class FabricPassiveEffects {
                 applySacredSkullCritical(attacker, entity, amount);
             }
             }
+            if (evasionVictim != null && applyPlayerEvasion(
+                    evasionVictim, amount, source.getName(), source.getSource() instanceof ProjectileEntity,
+                    evasionHealthBefore, Math.max(0.0D, evasionHealthBefore - amount))) {
+                return false;
+            }
+            return true;
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
+            if (!(entity instanceof ServerPlayerEntity victim)
+                    || APPLYING_SPIKES.get()
+                    || victim.getCommandTags().contains("arena:cursed_active")) return true;
+            double healthBefore = Math.max(0.0D, victim.getHealth() + damageAmount);
+            if (healthBefore <= 0.0D) return true;
+            double fatalHealth = victim.getHealth();
+            victim.setHealth((float) healthBefore);
+            boolean refunded = applyPlayerEvasion(victim, damageAmount, source.getName(),
+                    source.getSource() instanceof ProjectileEntity, healthBefore, 0.0D);
+            if (refunded) return false;
+            victim.setHealth((float) fatalHealth);
             return true;
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

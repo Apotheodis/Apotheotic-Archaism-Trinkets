@@ -1386,6 +1386,11 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
 
     static void onLivingDamage(LivingDamageEvent.Post event) {
         if (event.getNewDamage() <= 0 || APPLYING_SPIKES.get()) return;
+        ServerPlayer evasionVictim = event.getEntity() instanceof ServerPlayer candidate
+                && !candidate.getTags().contains("arena:cursed_active") ? candidate : null;
+        double evasionHealthAfter = evasionVictim == null ? 0.0D : evasionVictim.getHealth();
+        double evasionHealthBefore = evasionVictim == null ? 0.0D
+                : evasionHealthAfter + event.getNewDamage();
         if (event.getSource().getEntity() instanceof LivingEntity attacker
                 && event.getSource().getDirectEntity() == attacker) {
             applyStraySummonMeleeEffect(attacker, event.getEntity());
@@ -1422,6 +1427,15 @@ static void onPlayerTick(PlayerTickEvent.Post event) {
             applySourceHitEffects(attacker, target,
                     event.getSource().getDirectEntity() instanceof Projectile ? "projectile" : "entityAttack");
             applySacredSkullCritical(attacker, target, event.getNewDamage());
+        }
+        if (evasionVictim != null) {
+            boolean wasFatal = evasionHealthAfter <= 0.0D;
+            if (wasFatal) evasionVictim.setHealth((float) evasionHealthBefore);
+            boolean refunded = applyPlayerEvasion(
+                    evasionVictim, event.getNewDamage(), event.getSource().getMsgId(),
+                    event.getSource().getDirectEntity() instanceof Projectile,
+                    evasionHealthBefore, evasionHealthAfter);
+            if (wasFatal && !refunded) evasionVictim.setHealth((float) evasionHealthAfter);
         }
     }
 

@@ -107,6 +107,7 @@ final class FabricPassiveEffects {
     private static final String INFERNAL_CHARGE_NEXT_DAMAGE_KEY = "archaism:infernal_charge_next_damage";
     private static final String JUMP_LAST_TICK_KEY = "archaism:jump_last_tick";
     private static final ThreadLocal<Boolean> APPLYING_SPIKES = ThreadLocal.withInitial(() -> false);
+    private static final Map<ServerPlayerEntity, Float> PENDING_EVASION_HEALTH = new java.util.WeakHashMap<>();
 
     private FabricPassiveEffects() {}
 
@@ -128,6 +129,30 @@ final class FabricPassiveEffects {
         ServerPlayNetworking.registerGlobalReceiver(DashPayload.ID, (payload, context) -> performDash(context.player()));
         PayloadTypeRegistry.playC2S().register(ExtraJumpPayload.ID, ExtraJumpPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ExtraJumpPayload.ID, (payload, context) -> performExtraJump(context.player()));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayerEntity victim && amount > 0.0F
+                    && !APPLYING_SPIKES.get()
+                    && !victim.getCommandTags().contains("arena:cursed_active")) {
+                PENDING_EVASION_HEALTH.put(victim, victim.getHealth());
+            }
+            return true;
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
+            if (!(entity instanceof ServerPlayerEntity victim) || APPLYING_SPIKES.get()
+                    || victim.getCommandTags().contains("arena:cursed_active")) return true;
+            Float savedHealth = PENDING_EVASION_HEALTH.remove(victim);
+            double healthBefore = savedHealth != null
+                    ? savedHealth.doubleValue()
+                    : Math.max(0.0D, victim.getHealth() + damageAmount);
+            if (healthBefore <= 0.0D) return true;
+            double fatalHealth = victim.getHealth();
+            victim.setHealth((float) healthBefore);
+            boolean refunded = applyPlayerEvasion(victim, damageAmount, source.getName(),
+                    source.getSource() instanceof ProjectileEntity, healthBefore, 0.0D);
+            if (refunded) return false;
+            victim.setHealth((float) fatalHealth);
+            return true;
+        });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (damageTaken > 0 && !APPLYING_SPIKES.get()
                     && source.getAttacker() instanceof LivingEntity attacker
@@ -141,6 +166,14 @@ final class FabricPassiveEffects {
                 entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER,
                         StaffSummonCalculator.CALAMITY_WITHER_DURATION_TICKS, 0, false, true, true));
             }
+            ServerPlayerEntity evasionVictim = entity instanceof ServerPlayerEntity candidate
+                    && !candidate.getCommandTags().contains("arena:cursed_active")
+                    && !APPLYING_SPIKES.get() ? candidate : null;
+            Float savedEvasionHealth = evasionVictim == null ? null : PENDING_EVASION_HEALTH.remove(evasionVictim);
+            double evasionHealthAfter = evasionVictim == null ? 0.0D : evasionVictim.getHealth();
+            double evasionHealthBefore = evasionVictim == null ? 0.0D
+                    : savedEvasionHealth != null ? savedEvasionHealth.doubleValue()
+                    : evasionHealthAfter + baseDamage;
             if (damageTaken <= 0 || APPLYING_SPIKES.get()) return;
             if (entity instanceof ServerPlayerEntity victim
                     && !victim.getCommandTags().contains("arena:cursed_active")) {
@@ -166,6 +199,11 @@ final class FabricPassiveEffects {
                 applySourceHitEffects(attacker, target,
                         source.getSource() instanceof ProjectileEntity ? "projectile" : "entityAttack");
                 applySacredSkullCritical(attacker, target, damageTaken);
+            }
+            if (evasionVictim != null) {
+                applyPlayerEvasion(evasionVictim, baseDamage, source.getName(),
+                        source.getSource() instanceof ProjectileEntity,
+                        evasionHealthBefore, evasionHealthAfter);
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

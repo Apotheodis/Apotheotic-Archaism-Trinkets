@@ -1387,9 +1387,12 @@ final class ForgePassiveEffects {
                 0, false, true, true));
     }
 
-    @SubscribeEvent(priority = EventPriority.MONITOR, receiveCanceled = false)
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
     public static void onLivingDamage(LivingDamageEvent event) {
         if (event.getAmount() <= 0 || APPLYING_SPIKES.get()) return;
+        ServerPlayer evasionVictim = event.getEntity() instanceof ServerPlayer candidate
+                && !candidate.getTags().contains("arena:cursed_active") ? candidate : null;
+        double evasionHealthBefore = evasionVictim == null ? 0.0D : evasionVictim.getHealth();
         if (event.getSource().getEntity() instanceof LivingEntity attacker
                 && event.getSource().getDirectEntity() == attacker) {
             applyStraySummonMeleeEffect(attacker, event.getEntity());
@@ -1427,6 +1430,13 @@ final class ForgePassiveEffects {
             applySourceHitEffects(attacker, target,
                     event.getSource().getDirectEntity() instanceof Projectile ? "projectile" : "entityAttack");
             applySacredSkullCritical(attacker, target, event.getAmount());
+        }
+        if (evasionVictim != null && applyPlayerEvasion(
+                evasionVictim, event.getAmount(), event.getSource().getMsgId(),
+                event.getSource().getDirectEntity() instanceof Projectile,
+                evasionHealthBefore, Math.max(0.0D, evasionHealthBefore - event.getAmount()))) {
+            evasionVictim.setHealth((float) Math.min(evasionVictim.getMaxHealth(), evasionHealthBefore));
+            event.setCanceled(true);
         }
     }
 
